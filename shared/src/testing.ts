@@ -1,0 +1,42 @@
+import { DEFAULT_SETTINGS, type Game, type Settings } from './types'
+
+const OPTS = [
+  { id: 'a', text: 'Alpha' },
+  { id: 'b', text: 'Bravo' },
+  { id: 'c', text: 'Charlie' },
+]
+
+/** Small fixture game. Answers contain ANS_SECRET and one host note is NOTE_SECRET, for the redaction tests. */
+export function testGame(settings: Partial<Settings> = {}): Game {
+  return {
+    id: 'g1',
+    version: 1,
+    title: 'Test',
+    settings: { ...DEFAULT_SETTINGS, ...settings },
+    rounds: [
+      {
+        id: 'r1',
+        name: 'R1',
+        categories: [
+          {
+            id: 'k1',
+            name: 'Cat 1',
+            clues: [
+              { id: 'open100', value: 100, kind: 'open', question: { text: 'Q open100' }, answer: { text: 'ANS_SECRET open100' }, hostNote: 'NOTE_SECRET' },
+              { id: 'all200', value: 200, kind: 'choice', choiceMode: 'all', question: { text: 'Q all200' }, answer: { text: 'ANS_SECRET all200' }, options: OPTS, correctOptionId: 'b' },
+            ],
+          },
+          {
+            id: 'k2',
+            name: 'Cat 2',
+            clues: [
+              { id: 'buzz100', value: 100, kind: 'choice', choiceMode: 'buzz', question: { text: 'Q buzz100' }, answer: { text: 'ANS_SECRET buzz100' }, options: OPTS, correctOptionId: 'c' },
+              { id: 'dd200', value: 200, kind: 'open', dailyDouble: true, question: { text: 'Q dd200' }, answer: { text: 'ANS_SECRET dd200' } },
+            ],
+          },
+        ],
+      },
+    ],
+    final: { category: 'Final cat', kind: 'open', question: { text: 'Q final' }, answer: { text: 'ANS_SECRET final' } },
+  }
+}
