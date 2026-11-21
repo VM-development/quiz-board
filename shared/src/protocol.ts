@@ -11,6 +11,14 @@ export const SettingsPatchSchema = z.object({
   wifi: AppSettingsSchema.shape.wifi.unwrap().nullable().optional(),
   hostPin: z.string().min(4).max(32).nullable().optional(),
   captivePortal: z.object({ enabled: z.boolean(), markOnlineAfterJoin: z.boolean() }).optional(),
+  glass: z
+    .object({
+      tier: z.union([z.literal('auto'), z.literal(1), z.literal(2), z.literal(3)]),
+      highContrast: z.boolean(),
+      theme: z.enum(['dark', 'light']),
+    })
+    .partial()
+    .optional(),
 })
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>
 
@@ -68,6 +76,7 @@ export interface Runtime {
   buzz: { openAt: number | null; optionsShownAt: number | null }
   lockedUntil: number | null
   buzzTest: { openAt: number | null; presses: TestPress[] } | null
+  glass: AppSettings['glass']
   host?: {
     lanIps: string[]
     lanIp: string

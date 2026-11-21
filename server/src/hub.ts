@@ -228,6 +228,7 @@ export class Hub {
         connected: this.connectedIds(),
         buzz: { openAt: this.buzzer.openAt, optionsShownAt: this.buzzer.optionsShownAt },
         buzzTest: this.buzzer.test,
+        glass: this.settings.glass,
       },
     }
   }
@@ -427,6 +428,7 @@ export class Hub {
     if (patch.hostPin === null) delete next.hostPin
     else if (patch.hostPin) next.hostPin = patch.hostPin
     if (patch.captivePortal) next.captivePortal = patch.captivePortal
+    if (patch.glass) next.glass = { ...next.glass, ...patch.glass }
     if (next.hostPin !== this.settings.hostPin)
       for (const [ws, c] of this.clients)
         if (c.role === 'host' && !c.loopback) {
