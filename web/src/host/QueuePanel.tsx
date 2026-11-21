@@ -1,0 +1,81 @@
+import { choiceModeOf, findClue, scorerOf, viewFor, type EventPayload, type HostView, type PublicView } from '@quiz/shared'
+import { Glass } from '../glass/Glass'
+import { BuzzPills } from '../ui/BuzzPills'
+import { Act, type Send } from './CluePanel'
+
+function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId: string }) {
+  const a = { view, send }
+  const scorerId = scorerOf(view.game, view.state, playerId)
+  const verdict = view.state.current?.judgments[scorerId]
+  // an already-judged scorer is flipped with judgeOverride: `wrong` could reopen buzzers and clear the queue
+  const cmd = (correct: boolean): EventPayload => (verdict === undefined ? { type: correct ? 'correct' : 'wrong', playerId } : { type: 'judgeOverride', scorerId, correct })
+  return (
+    <span className="h-judge">
+      <Act {...a} cmd={cmd(true)} off={verdict === true} testId={`judge-correct-${playerId}`} label="Correct">
+        ✓
+      </Act>
+      <Act {...a} cmd={cmd(false)} off={verdict === false} testId={`judge-wrong-${playerId}`} label="Wrong">
+        ✗
+      </Act>
+    </span>
+  )
+}
+
+/** Buzz order with judging (spec §5.4, §5.5); a Daily Double has no queue, so its player is judged here directly. */
+export function QueuePanel({ view, send, testIds = true }: { view: HostView; send: Send; testIds?: boolean }) {
+  const { game, state } = view
+  const run = state.current
+  const clue = run ? findClue(game, run.clueId)?.clue : undefined
+  if (!run || !clue) return null
+  if (!run.ddPlayerId && clue.kind === 'choice' && choiceModeOf(game, clue) === 'all') return null // no buzzing: PicksPanel instead
+  const players = (viewFor(game, state, 'board') as PublicView).players
+  if (run.ddPlayerId) {
+    const p = players.find((x) => x.id === run.ddPlayerId)
+    const verdict = run.judgments[scorerOf(game, state, run.ddPlayerId)]
+    return (
+      <Glass variant="panel" as="section" className="h-queue" aria-label="Daily Double">
+        <h2>Daily Double</h2>
+        <Glass variant="pill" tint={p?.color} className="g-pill" data-testid={testIds ? `buzz-pill-${run.ddPlayerId}` : undefined}>
+          <span>{p?.name ?? '?'}</span>
+          {verdict !== undefined && <span className="g-icon">{verdict ? '✓' : '✗'}</span>}
+          <Judge view={view} send={send} playerId={run.ddPlayerId} />
+        </Glass>
+      </Glass>
+    )
+  }
+  const q = run.queue
+  return (
+    <Glass variant="panel" as="section" className="h-queue" aria-label="Buzz order">
+      <h2>Buzz order {run.buzzOpen ? <small className="muted">· open</small> : null}</h2>
+      {q.length === 0 ? (
+        <p className="muted">{run.buzzOpen ? 'Waiting for buzzes…' : 'Buzzers closed'}</p>
+      ) : (
+        <BuzzPills queue={q} players={players} judgments={run.judgments} showTies testIds={testIds}>
+          {(e) => {
+            const i = q.indexOf(e)
+            const prev = q[i - 1]
+            const canSwap = prev && !(prev.scorerId in run.judgments) && !(e.scorerId in run.judgments)
+            return (
+              <>
+                <small className="h-unc">±{Math.round(e.uncertaintyMs)} ms</small>
+                {e.late && <small className="h-badge">late</small>}
+                <Judge view={view} send={send} playerId={e.playerId} />
+                {canSwap && (
+                  <Act
+                    view={view}
+                    send={send}
+                    cmd={{ type: 'buzzSwap', a: prev.playerId, b: e.playerId }}
+                    testId={`swap-${e.playerId}`}
+                    label={`Swap with ${players.find((x) => x.id === prev.playerId)?.name ?? 'the one above'}`}
+                  >
+                    ⇅
+                  </Act>
+                )}
+              </>
+            )
+          }}
+        </BuzzPills>
+      )}
+    </Glass>
+  )
+}
