@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
+import { rmSync } from 'node:fs'
+import { request } from 'node:http'
+import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import type { Game, GameSummary } from '@quiz/shared'
-import { apiAuth } from './api'
+import { apiAuth, createApiHandler } from './api'
 import { useServer } from './testServer'
 
 const { boot } = useServer()
@@ -31,7 +34,67 @@ describe('apiAuth', () => {
   })
 })
 
+/** Runs the handler with a request from another device; resolves with the status and JSON body. */
+function remote(handler: ReturnType<typeof createApiHandler>, headers: Record<string, string> = {}) {
+  const req = Object.assign(Readable.from([]), { socket: { remoteAddress: '192.168.1.5' }, headers: { host: '192.168.1.9:3000', ...headers }, method: 'GET', url: '/api/games' })
+  return new Promise<{ status: number; body: unknown; headers: Record<string, string> }>((resolve) => {
+    let status = 0
+    let hdrs: Record<string, string> = {}
+    const res = {
+      headersSent: false,
+      writeHead: (c: number, h: Record<string, string>) => ((status = c), (hdrs = h)),
+      end: (b: string, cb?: () => void) => (resolve({ status, body: JSON.parse(b), headers: hdrs }), cb?.()),
+    }
+    handler(req as never, res as never)
+  })
+}
+
+describe('API from another device', () => {
+  it('refuses without a PIN set, asks for the PIN, and locks out a wrong one', async () => {
+    const s = await boot()
+    const handler = createApiHandler(s.store, s.hub)
+    let r = await remote(handler)
+    expect([r.status, r.body]).toEqual([403, { error: 'local-only' }])
+    expect(r.headers.Connection).toBe('close')
+
+    s.hub.settings.hostPin = '1234'
+    r = await remote(handler)
+    expect([r.status, r.body]).toEqual([401, { error: 'pin-required' }])
+    expect(s.hub.pinLockUntil).toBe(0)
+    r = await remote(handler, { 'x-host-pin': '0000' })
+    expect([r.status, r.body]).toEqual([401, { error: 'bad-pin' }])
+    expect(s.hub.pinLockUntil).toBeGreaterThan(Date.now())
+    r = await remote(handler, { 'x-host-pin': '1234' }) // locked out
+    expect(r.status).toBe(401)
+  })
+})
+
 describe('API', () => {
+  it('refuses a GET with a foreign Host (DNS rebinding)', async () => {
+    const { s, call } = await client()
+    const status = await new Promise<number>((resolve, reject) =>
+      request({ host: '127.0.0.1', port: s.port, path: '/api/games', headers: { Host: `evil.example:${s.port}` } }, (res) => (res.resume(), resolve(res.statusCode!))).on('error', reject).end(),
+    )
+    expect(status).toBe(403)
+  })
+
+  it('rejects a PUT that references an unsafe image name', async () => {
+    const { call } = await client()
+    const game = (await (await call('GET', '/api/games/sample')).json()) as Game
+    const bad = { ...game, final: { ...game.final!, question: { text: 'q', image: 'images/a b.svg' } } }
+    const r = await call('PUT', '/api/games/sample', bad)
+    expect(r.status).toBe(400)
+    expect(await r.json()).toMatchObject({ error: 'invalid', issues: [expect.stringContaining('a b.svg')] })
+  })
+
+  it('refuses to export a game whose image is missing on disk', async () => {
+    const { s, call } = await client()
+    rmSync(s.store.imagePath('sample', 'planet.svg'))
+    const r = await call('GET', '/api/games/sample/export')
+    expect(r.status).toBe(409)
+    expect(await r.json()).toEqual({ error: 'missing-image', issues: ['images/planet.svg'] })
+  })
+
   it('lists, creates, gets, puts and deletes games', async () => {
     const { call } = await client()
     let r = await call('GET', '/api/games')
@@ -98,7 +161,7 @@ describe('API', () => {
     const { call } = await client()
     let r = await call('GET', '/api/games/sample/export')
     expect(r.headers.get('content-type')).toBe('application/zip')
-    expect(r.headers.get('content-disposition')).toBe('attachment; filename="Sample Quiz.quizboard.zip"')
+    expect(r.headers.get('content-disposition')).toBe('attachment; filename="Sample Quiz.quizboard.zip"; filename*=UTF-8\'\'Sample%20Quiz.quizboard.zip')
     const zip = new Uint8Array(await r.arrayBuffer())
 
     r = await call('POST', '/api/import', zip)

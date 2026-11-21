@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -129,6 +129,16 @@ describe('Store', () => {
     const again = new Store(dir)
     again.close()
     store = new Store(dir) // afterEach closes it
+  })
+
+  it('loadSession finishes a startSession that crashed between the archive and the swap', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    const d = join(dir, 'games', 'sample', 'session')
+    renameSync(join(d, 'events.jsonl'), join(d, 'events-1.jsonl'))
+    writeFileSync(join(d, 'events.jsonl.next'), `${JSON.stringify(ev(1))}\n`)
+    expect(store.loadSession('sample')!.events).toEqual([ev(1)])
+    expect(readdirSync(d)).not.toContain('events.jsonl.next')
   })
 
   it('startSession archives the old log and writes the seed', () => {

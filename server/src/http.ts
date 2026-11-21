@@ -20,7 +20,7 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
 }
 /** Uploaded images are untrusted (an SVG can carry script): lock them down. */
-const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff' }
+const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff' }
 const APP_ROUTES = new Set(['/', '/host', '/board', '/play', '/style'])
 
 function text(res: ServerResponse, status: number, body: string): void {

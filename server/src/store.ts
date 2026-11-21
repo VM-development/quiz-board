@@ -147,6 +147,10 @@ export class Store {
     return readFileSync(this.imagePath(gameId, name))
   }
 
+  imageExists(gameId: Id, name: string): boolean {
+    return existsSync(this.imagePath(gameId, name))
+  }
+
   imagePath(gameId: Id, name: string): string {
     if (!SAFE_FILE.test(name)) throw new Error(`unsafe image name: ${name}`)
     return join(this.gameDir(gameId), 'images', name)
@@ -171,6 +175,7 @@ export class Store {
     if (!existsSync(sp)) return null
     const session = SessionFileSchema.parse(JSON.parse(readFileSync(sp, 'utf8')))
     const ep = join(d, 'events.jsonl')
+    if (!existsSync(ep) && existsSync(`${ep}.next`)) renameSync(`${ep}.next`, ep) // a startSession that crashed mid-swap
     const raw = existsSync(ep) ? readFileSync(ep, 'utf8') : ''
     const partial = raw !== '' && !raw.endsWith('\n')
     const lines = raw.split('\n').filter((l) => l.trim() !== '')
@@ -199,15 +204,17 @@ export class Store {
     const d = this.sessionDir(gameId)
     mkdirSync(d, { recursive: true })
     const log = join(d, 'events.jsonl')
+    const t = Date.now()
+    const events = seed.map((p, i) => EventSchema.parse({ ...p, seq: i + 1, t, by: 'server' }))
+    const session: SessionFile = { gameId, roomCode: code, createdAt: t }
+    // Crash-safe order: seed -> events.jsonl.next, old log -> archive, .next -> log. loadSession finishes a half-done swap.
+    atomicWrite(`${log}.next`, events.map((e) => `${JSON.stringify(e)}\n`).join(''))
     if (existsSync(log) && statSync(log).size > 0) {
       let ts = Date.now()
       while (existsSync(join(d, `events-${ts}.jsonl`))) ts++
       renameSync(log, join(d, `events-${ts}.jsonl`)) // never truncate an old log
     }
-    const t = Date.now()
-    const events = seed.map((p, i) => EventSchema.parse({ ...p, seq: i + 1, t, by: 'server' }))
-    const session: SessionFile = { gameId, roomCode: code, createdAt: t }
-    atomicWrite(log, events.map((e) => `${JSON.stringify(e)}\n`).join(''))
+    renameSync(`${log}.next`, log)
     atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
     return { session, events }
   }

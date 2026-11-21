@@ -278,7 +278,7 @@ describe('server', () => {
     const img = await fetch(`${base}/games/sample/images/planet.svg`)
     expect(img.status).toBe(200)
     expect(img.headers.get('content-type')).toBe('image/svg+xml')
-    expect(img.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'")
+    expect(img.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox")
     expect(img.headers.get('x-content-type-options')).toBe('nosniff')
     expect((await fetch(`${base}/games/sample/images/..%2Fgame.json`)).status).toBe(404)
     expect((await fetch(`${base}/nope.js`)).status).toBe(404)

@@ -37,8 +37,9 @@ describe('zip', () => {
   })
 
   it.each(['../x', '/x', 'a\\b', 'images/../../x'])('rejects the entry name %s', (name) => {
-    const bytes = zipSync({ 'game.json': gameJson(), [name]: strToU8('x') })
-    expect(() => importZip(bytes, new Set())).toThrow(ZipError)
+    const imgs = Object.fromEntries(Object.keys(images).map((n) => [`images/${n}`, read(n)]))
+    const bytes = zipSync({ 'game.json': gameJson(), ...imgs, [name]: strToU8('x') })
+    expect(() => importZip(bytes, new Set())).toThrow(/unsafe/i)
   })
 
   it('rejects a missing referenced image', () => {
@@ -49,11 +50,25 @@ describe('zip', () => {
   it('rejects an unsafe image reference', () => {
     const g = { ...game, rounds: [], final: { ...game.final!, question: { text: 'q', image: 'images/a b.svg' } } }
     const bytes = zipSync({ 'game.json': gameJson(g), 'images/a b.svg': strToU8('x') })
-    expect(() => importZip(bytes, new Set())).toThrow(ZipError)
+    expect(() => importZip(bytes, new Set())).toThrow(/unsafe/i)
   })
 
   it('rejects a declared size over the cap before inflating', () => {
     expect(() => importZip(exportZip(game, read), new Set(), 100)).toThrow(ZipError)
+  })
+
+  it('rejects a lying central directory (declared size over the cap) before inflating', () => {
+    const bytes = exportZip(game, read)
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    let patched = 0
+    for (let i = 0; i + 4 <= bytes.length; i++) {
+      if (dv.getUint32(i, true) === 0x02014b50) {
+        dv.setUint32(i + 24, 0x7fffffff, true) // central directory originalSize
+        patched++
+      }
+    }
+    expect(patched).toBeGreaterThan(0)
+    expect(() => importZip(bytes, new Set())).toThrow(/size limit/)
   })
 
   it('rejects a missing, malformed or invalid game.json and non-zip bytes', () => {

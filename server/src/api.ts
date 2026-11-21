@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
-import { blankGame, GameSchema, type Game } from '@quiz/shared'
+import { blankGame, GameSchema, referencedImages } from '@quiz/shared'
 import { pinCheck, type HostAccess, type Hub } from './hub'
 import { isLoopback } from './lan'
 import { allowedUpgrade } from './origin'
-import type { Store } from './store'
+import { SAFE_FILE, type Store } from './store'
 import { exportZip, importZip, ZipError } from './zip'
 
 const MB = 1024 * 1024
@@ -37,16 +37,18 @@ export function apiAuth(
   return { error: r.access === 'ok' ? null : r.access, lockUntil: r.lockUntil }
 }
 
-/** Reads the whole body; past `limit` the rest is drained and discarded, then 413. */
+/** Reads the whole body; past `limit` it stops listening and rejects 413 (the error handler drains a bounded rest). */
 function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
     req.on('data', (c: Buffer) => {
       size += c.length
-      if (size <= limit) chunks.push(c)
+      if (size <= limit) return void chunks.push(c)
+      req.removeAllListeners('data')
+      reject(new HttpError(413, 'too-large'))
     })
-    req.on('end', () => (size > limit ? reject(new HttpError(413, 'too-large')) : resolve(Buffer.concat(chunks))))
+    req.on('end', () => resolve(Buffer.concat(chunks)))
     req.on('error', reject)
   })
 }
@@ -62,9 +64,9 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 const issuesOf = (e: z.ZodError) => e.issues.map((i) => `${i.path.join('.') || '(body)'}: ${i.message}`)
 
-function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
-  res.end(JSON.stringify(body))
+function send(res: ServerResponse, status: number, body: unknown, extra: Record<string, string> = {}, done?: () => void): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra })
+  res.end(JSON.stringify(body), done)
 }
 
 const CreateSchema = z.object({ title: z.string().max(200).optional(), from: z.string().optional() })
@@ -82,7 +84,10 @@ export function createApiHandler(store: Store, hub: Hub) {
     hub.pinLockUntil = auth.lockUntil
     if (auth.error) throw new HttpError(auth.error === 'local-only' ? 403 : 401, auth.error)
     const method = req.method === 'HEAD' ? 'GET' : req.method
-    if (method !== 'GET' && !allowedUpgrade(req.headers.host, req.headers.origin)) throw new HttpError(403, 'origin')
+    // The Host check covers GET too (DNS rebinding could otherwise read answers). A missing Origin is accepted on
+    // non-GET: browsers always send Origin cross-origin, curl from another device still needs the PIN above, and a
+    // loopback request without Origin is the local user.
+    if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin)) throw new HttpError(403, 'origin')
 
     const id = parts[1]!
     /** Method and path match; `*` matches any one segment. */
@@ -110,6 +115,8 @@ export function createApiHandler(store: Store, hub: Hub) {
       const parsed = GameSchema.safeParse(await readJson(req))
       if (!parsed.success) throw new HttpError(400, 'invalid', issuesOf(parsed.error))
       if (parsed.data.id !== id) throw new HttpError(400, 'invalid', ['id: must match the URL'])
+      const bad = referencedImages(parsed.data).filter((r) => !SAFE_FILE.test(r.slice('images/'.length)))
+      if (bad.length) throw new HttpError(400, 'invalid', bad.map((r) => `image: unsafe file name ${r}`))
       if (hub.setGame(parsed.data)) throw new HttpError(409, 'locked')
       return send(res, 200, { ok: true })
     }
@@ -131,9 +138,16 @@ export function createApiHandler(store: Store, hub: Hub) {
     if (at('GET', 'games', '*', 'export')) {
       need(id)
       const game = store.loadGame(id)
+      const missing = referencedImages(game).filter((r) => !store.imageExists(id, r.slice('images/'.length)))
+      if (missing.length) throw new HttpError(409, 'missing-image', missing)
       const zip = exportZip(game, (n) => store.readImage(id, n))
       const title = game.title.replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 100) || 'quiz'
-      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${title}.quizboard.zip"`, 'Content-Length': zip.length })
+      const utf8 = encodeURIComponent(game.title.trim().slice(0, 100) || 'quiz')
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="${title}.quizboard.zip"; filename*=UTF-8''${utf8}.quizboard.zip`,
+        'Content-Length': zip.length,
+      })
       return void res.end(zip)
     }
     if (at('POST', 'import')) {
@@ -170,7 +184,17 @@ export function createApiHandler(store: Store, hub: Hub) {
     }
     if (!path.startsWith('/api/')) return false
     route(req, res, path.slice('/api/'.length).split('/')).catch((e: unknown) => {
-      req.resume() // drain an unread body so the response can go out
+      const gate = e instanceof HttpError && (e.status === 401 || e.status === 403)
+      if (gate) {
+        // Never read the body of an unauthenticated request: answer, close the connection, drop the socket.
+        return send(res, e.status, { error: e.error }, { Connection: 'close' }, () => req.destroy())
+      }
+      let drained = 0 // drain at most 1 MB of an unread body so the response can go out, then drop the connection
+      req.on('data', (c: Buffer) => {
+        drained += c.length
+        if (drained > MB) req.destroy()
+      })
+      req.resume()
       if (e instanceof HttpError) return send(res, e.status, e.issues ? { error: e.error, issues: e.issues } : { error: e.error })
       console.warn('[api] request failed:', e)
       if (!res.headersSent) send(res, 500, { error: 'internal' })
