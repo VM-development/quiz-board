@@ -20,6 +20,14 @@ describe('guard: amounts', () => {
   })
 })
 
+describe('guard: finalReveal', () => {
+  it('refuses to reveal while final answers are still open', () => {
+    const l = started().host({ type: 'adjust', scorerId: 'p1', delta: 100 }).host({ type: 'finalStart' }).host({ type: 'finalShowQuestion' })
+    expect(() => l.host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' })).toThrow(/phase/)
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' })
+  })
+})
+
 describe('guard: round and override', () => {
   it('open only accepts a clue in the active round', () => {
     const l = new Log(testGame({}, { rounds: 2 })).join('Anna', 'Ben').host({ type: 'gameStart' })

@@ -80,7 +80,7 @@ describe('viewFor', () => {
     expect(v.final!.revealed).toEqual({})
     expect(v.final!.answer).toBeNull()
     expect(player(l, 'p1').final!.myWager).toBe(300)
-    l.host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
     v = board(l)
     expect(v.final!.revealed).toEqual({ p1: { answer: { text: 'Bell' } } })
     expect(v.scores.p1).toBe(500) // mark is hidden until the wager is revealed

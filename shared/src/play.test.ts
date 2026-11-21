@@ -117,7 +117,7 @@ describe('phoneScreen', () => {
     expect(screen(l, 'p1')).toEqual({ kind: 'finalAnswer', choice: false })
     l.add('p1', { type: 'finalAnswer', playerId: 'p1', text: 'x' })
     expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', text: 'Answer locked in' })
-    l.host({ type: 'finalReveal', scorerId: 'p1', what: 'answer' } as never)
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', what: 'answer' } as never)
     expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Reveal' })
   })
 

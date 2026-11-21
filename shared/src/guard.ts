@@ -160,6 +160,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     }
     case 'finalReveal':
       if (!s.final || s.final.stage === 'category') return 'phase'
+      if (s.final.stage === 'question' && !s.final.closed) return 'phase'
       return s.final.eligible.includes(e.scorerId) ? null : 'not-eligible'
     case 'finalMark':
       return s.final?.eligible.includes(e.scorerId) ? null : 'not-eligible'

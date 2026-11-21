@@ -191,6 +191,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'answersClose':
       if (run) closeAnswers(game, run)
       else if (s.final) s.final.closed = true
+      if (e.reason !== 'timer') s.timer = idleTimer()
       return
     case 'correct':
     case 'wrong':
@@ -209,6 +210,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       closeAnswers(game, run)
       run.revealed = true
       run.buzzOpen = false
+      s.timer = idleTimer()
       return
     case 'timerStart':
       s.timer = { status: 'running', durationMs: e.durationMs, remainingMs: null }
@@ -268,6 +270,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       if (!f || !f.eligible.includes(e.scorerId)) return
       f.stage = 'reveal'
       f.closed = true
+      s.timer = idleTimer()
       const r = (f.revealed[e.scorerId] ??= { answer: false, wager: false })
       r[e.step] = true
       if (e.step === 'answer' && game.final?.kind === 'choice' && !(e.scorerId in f.marks))
