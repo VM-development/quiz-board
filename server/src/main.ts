@@ -17,6 +17,7 @@ export interface ServerOptions {
   captive?: boolean
   heartbeatMs?: number
   pinDelayMs?: number
+  graceMs?: number // how long a dropped phone is waited for before "everyone answered" is re-checked
 }
 export interface RunningServer {
   port: number
@@ -46,7 +47,7 @@ function listen(server: Server, port: number, tries: number): Promise<number> {
 export async function startServer(o: ServerOptions): Promise<RunningServer> {
   const store = new Store(o.dataDir)
   let port = o.port
-  const hub = new Hub(store, () => port, o.pinDelayMs ?? 1000)
+  const hub = new Hub(store, () => port, o.pinDelayMs ?? 1000, o.graceMs)
   const http = createServer(createHttpHandler(o.webDir, store, hub))
   const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 })
   hub.attach(wss)

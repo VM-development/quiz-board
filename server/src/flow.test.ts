@@ -62,6 +62,43 @@ describe('Flow', () => {
     expect(h.events().at(-1)).toMatchObject({ type: 'answersClose', reason: 'all' })
   })
 
+  it('closes answers when the only scorer still to pick is kicked or merged away', () => {
+    for (const gone of [{ type: 'playerKick', playerId: 'p2' } as const, { type: 'playerMerge', from: 'p2', into: 'p1' } as const]) {
+      const h = rig()
+      h.connected.push('p1', 'p2')
+      h.host({ type: 'open', clueId: 'all200' })
+      h.host({ type: 'optionsShow' })
+      h.append('p1', pick('p1', 'a'))
+      expect(h.state().current!.answersClosed).toBe(false)
+      h.host(gone)
+      expect(h.events().at(-1)).toMatchObject({ type: 'answersClose', reason: 'all' })
+    }
+  })
+
+  it('an all-mode choice Daily Double gets no automatic timer', () => {
+    const h = rig({ timerSec: 20 })
+    Object.assign(findClue(h.l.game, 'dd200')!.clue, {
+      kind: 'choice',
+      options: [
+        { id: 'a', text: 'A' },
+        { id: 'b', text: 'B' },
+      ],
+      correctOptionId: 'a',
+    })
+    h.host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    h.append('p1', { type: 'ddWager', playerId: 'p1', amount: 100 })
+    h.host({ type: 'ddConfirm' })
+    h.host({ type: 'optionsShow' })
+    expect(h.state().timer.status).toBe('idle')
+  })
+
+  it('remainingMs never exceeds the duration during the options lead', () => {
+    const h = rig({ timerSec: 20 })
+    h.host({ type: 'open', clueId: 'all200' })
+    h.host({ type: 'optionsShow' }) // the timer ends 150 ms after now, beyond its 20 s
+    expect(h.flow.remainingMs()).toBe(20_000)
+  })
+
   it('shows options automatically after optionsAutoShowSec, and after ddConfirm for a Daily Double', () => {
     const h = rig({ optionsAutoShowSec: 3 })
     h.host({ type: 'open', clueId: 'all200' })

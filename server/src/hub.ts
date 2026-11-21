@@ -75,6 +75,9 @@ interface SharedRuntime {
   base: Omit<Runtime, 'wifiQr' | 'lockedUntil' | 'host'>
 }
 
+/** A dropped phone (Wi-Fi blip, screen lock) is not waited for forever, but not written off at once either. */
+export const DISCONNECT_GRACE_MS = 5000
+
 /** The live game: one session, its event log and state, the buzzer timing, and every connected screen. */
 export class Hub {
   settings: AppSettings
@@ -91,6 +94,7 @@ export class Hub {
   private clients = new Map<WebSocket, Client>()
   private health = new Map<Id, PlayerHealth>()
   private beat?: NodeJS.Timeout
+  private graceTimers = new Map<Id, NodeJS.Timeout>() // per player: the everyone-answered re-check after a disconnect
   private pinLockUntil = 0 // ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
   private flushQueued = false
   private flushAll = false
@@ -99,6 +103,7 @@ export class Hub {
     private store: Store,
     private port: () => number,
     private pinDelayMs = 1000,
+    private graceMs = DISCONNECT_GRACE_MS,
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
@@ -188,20 +193,31 @@ export class Hub {
       ws.on('close', () => {
         this.clients.delete(ws)
         if (c.playerId && !this.connectedIds().includes(c.playerId)) this.health.delete(c.playerId)
-        if (ws === this.boardSocket) {
-          this.boardSocket = this.boardHealth = null
-          this.broadcast(true)
-        }
-        if (c.playerId) this.flow.checkAllAnswered() // the last one still to answer may have left
+        if (ws === this.boardSocket) this.boardSocket = this.boardHealth = null // the broadcast below reaches the hosts
+        if (c.playerId) this.afterDisconnect(c.playerId)
         if (c.role) this.broadcast()
       })
     })
+  }
+
+  /** The last one still to answer may have left, but only for good if still gone after the grace. */
+  private afterDisconnect(id: Id): void {
+    clearTimeout(this.graceTimers.get(id))
+    this.graceTimers.set(
+      id,
+      setTimeout(() => {
+        this.graceTimers.delete(id)
+        if (!this.connectedIds().includes(id)) this.flow.checkAllAnswered()
+      }, this.graceMs),
+    )
   }
 
   close(): void {
     clearInterval(this.beat)
     this.buzzer.close()
     this.flow.close()
+    for (const t of this.graceTimers.values()) clearTimeout(t)
+    this.graceTimers.clear()
     for (const ws of this.clients.keys()) ws.terminate()
     this.clients.clear()
   }
@@ -364,6 +380,10 @@ export class Hub {
         return c.role === 'host' ? this.command(ws, m.cmd) : this.error(ws, 'host-only')
       case 'settings':
         return c.role === 'host' ? this.updateSettings(m.patch) : this.error(ws, 'host-only')
+      default: {
+        const _exhaustive: never = m
+        return _exhaustive
+      }
     }
   }
 

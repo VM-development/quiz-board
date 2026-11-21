@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { EventPayload, Id, Settings } from '@quiz/shared'
+import { playerById, type EventPayload, type Id, type Settings } from '@quiz/shared'
 import { Log, testGame } from '../../shared/src/testing'
 import { Buzzer } from './buzzer'
 import { Flow } from './flow'
@@ -35,7 +35,7 @@ export function rig(settings: Partial<Settings> = {}, pre?: (l: Log) => void, st
     state: () => l.state,
     events: () => l.events,
     append,
-    connectedScorers: () => connected,
+    connectedScorers: () => connected.filter((id) => playerById(l.state, id)), // like the hub: a removed player has no scorer
     optionsShownAt: () => b.optionsShownAt,
     now,
   })

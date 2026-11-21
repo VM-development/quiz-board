@@ -113,4 +113,50 @@ describe('play mode over real sockets', () => {
     board.ws.close()
     await h.next('view', (m) => m.runtime.host?.board === null)
   })
+
+  describe('a dropped phone and "everyone answered"', () => {
+    const setup = async (graceMs: number) => {
+      const s = await boot({}, graceMs)
+      const h = await host(s)
+      const a = await player(s, 'Anna')
+      const b = await player(s, 'Ben')
+      await a.c.warmUp(10)
+      h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0)
+      h.send({ type: 'cmd', cmd: { type: 'open', clueId: 'space-200' } }, 0)
+      h.send({ type: 'cmd', cmd: { type: 'optionsShow' } }, 0)
+      const ov = await h.next('view', (m) => m.runtime.buzz.optionsShownAt !== null)
+      await sleep(Math.max(0, ov.runtime.buzz.optionsShownAt! + 50 - a.c.serverTime()))
+      a.c.send({ type: 'pick', optionId: 'b', pressAt: a.c.serverTime(), uncertaintyMs: 1 }, 0)
+      await h.next('view', (m) => (hv(m).state.current?.picks.length ?? 0) === 1)
+      return { s, h, a, b }
+    }
+    const closes = (s: { hub: { events: { type: string }[] } }) => s.hub.events.filter((e) => e.type === 'answersClose').length
+
+    it('does not close answers when the last one to answer blips away and back within the grace', async () => {
+      const { s, b } = await setup(400)
+      const token = s.hub.state.players[1]!.token
+      b.c.ws.close()
+      await sleep(100)
+      expect(closes(s)).toBe(0)
+      const c = await SimClient.open(s.port)
+      c.send({ type: 'hello', v: 1, role: 'player', room: s.hub.session.roomCode, token }, 0)
+      await c.next('welcome')
+      await sleep(600)
+      expect(closes(s)).toBe(0)
+    })
+
+    it('closes answers once the last one to answer stays away past the grace', async () => {
+      const { s, h, b } = await setup(150)
+      b.c.ws.close()
+      await h.next('view', (m) => hv(m).state.current?.answersClosed === true)
+      expect(s.hub.events.at(-1)).toMatchObject({ type: 'answersClose', reason: 'all' })
+    })
+
+    it('closes answers when the last one to answer is kicked', async () => {
+      const { s, h, b } = await setup(5000)
+      h.send({ type: 'cmd', cmd: { type: 'playerKick', playerId: b.id } }, 0)
+      await h.next('view', (m) => hv(m).state.current?.answersClosed === true)
+      expect(s.hub.events.at(-1)).toMatchObject({ type: 'answersClose', reason: 'all' })
+    })
+  })
 })

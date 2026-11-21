@@ -91,14 +91,14 @@ export function useServer() {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  async function boot(settings: Partial<Settings> = {}): Promise<RunningServer> {
+  async function boot(settings: Partial<Settings> = {}, graceMs?: number): Promise<RunningServer> {
     dir = mkdtempSync(join(tmpdir(), 'quiz-buzz-'))
     const st = new Store(dir)
     st.ensureSample()
     const g = st.loadGame('sample')
     st.saveGame({ ...g, settings: { ...g.settings, ...settings } })
     st.close()
-    srv = await startServer({ dataDir: dir, webDir, port: 0, captive: false })
+    srv = await startServer({ dataDir: dir, webDir, port: 0, captive: false, graceMs })
     return srv
   }
   const restart = async () => {

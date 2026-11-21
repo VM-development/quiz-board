@@ -152,7 +152,7 @@ describe('buzzer engine over real sockets', () => {
     await c.warmUp(10)
     c.send({ type: 'pick', optionId: 'b', pressAt: c.serverTime(), uncertaintyMs: 1 }, 0)
     await h2.next('view', (m) => (hv(m).state.current?.picks.length ?? 0) === 1)
-    expect(s2.hub.events[n]!.type).toBe('choicePick') // the only phone picked, so everyone answered closes after it
+    expect(s2.hub.events.slice(n).map((e) => e.type)).toEqual(['choicePick', 'answersClose']) // the only phone picked, so everyone answered closes after it
   })
 
   it('reopens after a wrong answer when afterWrong is "reopen"', async () => {

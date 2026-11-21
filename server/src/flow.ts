@@ -52,7 +52,7 @@ export class Flow {
         }
       }
     }
-    if (e.type === 'choicePick' || e.type === 'finalAnswer') this.checkAllAnswered()
+    if (e.type === 'choicePick' || e.type === 'finalAnswer' || e.type === 'playerKick' || e.type === 'playerMerge') this.checkAllAnswered()
   }
 
   /** Re-derive timers from state (start-up, undo). */
@@ -94,7 +94,7 @@ export class Flow {
   remainingMs(): number | null {
     const s = this.d.state()
     if (s.timer.status !== 'running') return null
-    if (this.endsAt !== null) return Math.max(0, Math.round(this.endsAt - this.now()))
+    if (this.endsAt !== null) return Math.max(0, Math.min(s.timer.durationMs, Math.round(this.endsAt - this.now())))
     const start = this.latestTimerStart()
     return start ? Math.max(0, Math.round(s.timer.durationMs - (this.wallNow() - start.t))) : null
   }
@@ -130,7 +130,7 @@ export class Flow {
   private allMode(): boolean {
     const run = this.d.state().current
     const clue = run ? findClue(this.d.game(), run.clueId)?.clue : undefined
-    return clue?.kind === 'choice' && choiceModeOf(this.d.game(), clue) === 'all'
+    return !run?.ddPlayerId && clue?.kind === 'choice' && choiceModeOf(this.d.game(), clue) === 'all' // a Daily Double is one player's, never timed automatically
   }
 
   /** A choice clue with options still hidden, not revealed, and not a Daily Double waiting for its wager. */
