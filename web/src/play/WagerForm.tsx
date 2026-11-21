@@ -5,7 +5,7 @@ import { errorText } from '../ui/errors'
 /** Wager entry. Daily Double: can be re-sent until the host confirms. Final: locks once sent. */
 export function WagerForm(p: { max: number; current: number | null; lockOnSend: boolean; error: { code: string } | null; onSubmit: (amount: number) => void }) {
   const [text, setText] = useState(p.current === null ? '' : String(p.current))
-  const [sent, setSent] = useState(false)
+  const [sent, setSent] = useState<{ error: object | null } | null>(null) // the error seen when sent
   const [local, setLocal] = useState<string | null>(null)
   const [stale] = useState(p.error) // an error from before this form opened is not about it
   const submit = (e: FormEvent) => {
@@ -16,10 +16,13 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
       return
     }
     setLocal(null)
-    setSent(true)
+    setSent({ error: p.error })
     p.onSubmit(n)
   }
-  const locked = p.lockOnSend && sent
+  // a newer error after sending is the server refusing it: unlock so it can be corrected
+  const rejected = !!sent && p.error !== sent.error && p.error !== null
+  const isSent = !!sent && !rejected
+  const locked = p.lockOnSend && isSent
   const err = local ?? (p.error && p.error !== stale ? errorText(p.error.code) : null)
   return (
     <Glass variant="panel" as="form" className="join play-form" onSubmit={submit}>
@@ -40,12 +43,12 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
           }}
           onChange={(e) => {
             setText(e.target.value)
-            setSent(false)
+            setSent(null)
           }}
         />
       </label>
       {err && <p className="warn">{err}</p>}
-      {sent && !err && <p className="muted">{p.lockOnSend ? 'Wager sent' : 'Wager sent. You can change it until the host confirms.'}</p>}
+      {isSent && !err && <p className="muted">{p.lockOnSend ? 'Wager sent' : 'Wager sent. You can change it until the host confirms.'}</p>}
       <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="wager-submit" disabled={locked}>
         {p.lockOnSend ? 'Lock in wager' : 'Send wager'}
       </Glass>

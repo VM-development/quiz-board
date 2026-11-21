@@ -7,8 +7,10 @@ import { OptionGrid } from '../ui/OptionGrid'
 /** Final answer: a text box, or the options for a choice final. Locks locally once sent. */
 export function FinalAnswerForm(p: { options: Option[] | null; error: { code: string } | null; onSend: (a: { text?: string; optionId?: string }) => void }) {
   const [text, setText] = useState('')
-  const [sent, setSent] = useState<string | boolean>(false)
+  const [sentRaw, setSent] = useState<{ v: string | true; error: object | null } | null>(null)
   const [stale] = useState(p.error) // an error from before this form opened is not about it
+  // a newer error after sending is the server refusing it: unlock so it can be corrected
+  const sent: string | boolean = sentRaw && (p.error === sentRaw.error || p.error === null) ? sentRaw.v : false
   const err = p.error && p.error !== stale ? errorText(p.error.code) : null
   if (p.options)
     return (
@@ -19,7 +21,7 @@ export function FinalAnswerForm(p: { options: Option[] | null; error: { code: st
           size="phone"
           disabled={sent !== false}
           onPick={(optionId) => {
-            setSent(optionId)
+            setSent({ v: optionId, error: p.error })
             p.onSend({ optionId })
           }}
         />
@@ -29,7 +31,7 @@ export function FinalAnswerForm(p: { options: Option[] | null; error: { code: st
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim() || sent) return
-    setSent(true)
+    setSent({ v: true, error: p.error })
     p.onSend({ text: text.trim() })
   }
   return (
