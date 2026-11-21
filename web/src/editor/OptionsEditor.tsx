@@ -5,13 +5,27 @@ import { Btn, ImageField, withImage } from './ImageField'
 export type OptionsPatch = Pick<Clue, 'options' | 'correctOptionId'>
 
 /** MC options (spec §6.1, §8): add, remove, reorder, correct radio, per-option image. Shared by clues and the final. */
-export function OptionsEditor({ item, gameId, readOnly, onChange }: { item: Clue | Final; gameId: string; readOnly: boolean; onChange: (p: OptionsPatch) => void }) {
+export function OptionsEditor(p: {
+  item: Clue | Final
+  gameId: string
+  readOnly: boolean
+  onChange: (p: OptionsPatch) => void
+  /** Patch built from the latest clue/final (async image uploads); null leaves the game unchanged. */
+  onLatest: (f: (latest: Clue | Final) => OptionsPatch | null) => void
+}) {
+  const { item, gameId, readOnly, onChange } = p
   const name = useId()
   const opts = item.options ?? []
   const apply = (next: Clue | Final) => {
     if (next !== item) onChange({ options: next.options, correctOptionId: next.correctOptionId })
   }
   const setOpt = (i: number, o: Option) => onChange({ options: opts.map((x, j) => (j === i ? o : x)), correctOptionId: item.correctOptionId })
+  const setImage = (optionId: string, img: string | undefined) =>
+    p.onLatest((l) =>
+      l.options?.some((x) => x.id === optionId)
+        ? { options: l.options.map((x) => (x.id === optionId ? withImage(x, img) : x)), correctOptionId: l.correctOptionId }
+        : null,
+    )
   return (
     <fieldset className="ce-options">
       <legend>Options</legend>
@@ -42,7 +56,7 @@ export function OptionsEditor({ item, gameId, readOnly, onChange }: { item: Clue
                   Remove
                 </Btn>
               </span>
-              <ImageField gameId={gameId} value={o.image} readOnly={readOnly} label={`Option ${letter} image`} onChange={(img) => setOpt(i, withImage(o, img))} />
+              <ImageField gameId={gameId} value={o.image} readOnly={readOnly} label={`Option ${letter} image`} onChange={(img) => setImage(o.id, img)} />
             </li>
           )
         })}

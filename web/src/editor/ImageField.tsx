@@ -6,7 +6,9 @@ import { imageUrl } from '../board/ImageZoom'
 import { downscale } from './image'
 
 /** A small glass button used across the clue panel. */
-export const Btn = (p: Omit<ComponentProps<typeof Glass>, 'variant' | 'as'>) => <Glass variant="button" as="button" pressable {...p} />
+export const Btn = ({ className, ...p }: Omit<ComponentProps<typeof Glass>, 'variant' | 'as'>) => (
+  <Glass variant="button" as="button" pressable className={className ? `ce-btn ${className}` : 'ce-btn'} {...p} />
+)
 
 /** The same object with `image` set, or without the key when cleared. */
 export function withImage<T extends { image?: string }>(o: T, image: string | undefined): T {
@@ -30,16 +32,22 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
   const [error, setError] = useState<string | null>(null)
   const latest = useRef(p)
   latest.current = p
+  const busyRef = useRef(false)
 
   const upload = async (file: Blob) => {
+    if (busyRef.current || latest.current.readOnly) return
+    // the onChange of upload start: it targets the clue/side/option this field showed then
     const { gameId, onChange } = latest.current
+    busyRef.current = true
     setBusy(true)
     setError(null)
     try {
-      onChange(await api.uploadImage(gameId, await downscale(file)))
+      const path = await api.uploadImage(gameId, await downscale(file))
+      if (!latest.current.readOnly) onChange(path)
     } catch (e) {
       setError(e instanceof Error ? `Upload failed: ${e.message}` : 'Upload failed')
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -50,6 +58,9 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
     const onPaste = (e: ClipboardEvent) => {
       // the innermost zone wins: a deeper field already handled it
       if (e.defaultPrevented || latest.current.readOnly) return
+      // Word/Excel/Keynote put text and a PNG on the clipboard: in a text box, paste the text
+      const t = e.target as HTMLElement
+      if ((t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && e.clipboardData?.types.includes('text/plain')) return
       const file = imageIn(e.clipboardData)
       if (!file) return
       e.preventDefault()
@@ -114,14 +125,23 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
  * Question or answer: text plus image. With `paste` the group is its own paste zone; without it pastes fall
  * through to the panel's zone, so the question side also catches pastes from anywhere else in the panel.
  */
-export function SideFields(p: { gameId: string; name: string; side: Side; readOnly: boolean; onChange: (s: Side) => void; paste?: boolean }) {
+export function SideFields(p: {
+  gameId: string
+  name: string
+  side: Side
+  readOnly: boolean
+  onText: (text: string) => void
+  /** May arrive after an upload: apply it to the latest game. */
+  onImage: (image: string | undefined) => void
+  paste?: boolean
+}) {
   return (
     <div className="ce-side" data-paste={p.paste ? '' : undefined}>
       <label>
         {p.name}
-        <textarea rows={2} value={p.side.text} onChange={(e) => p.onChange({ ...p.side, text: e.target.value })} />
+        <textarea rows={2} value={p.side.text} onChange={(e) => p.onText(e.target.value)} />
       </label>
-      <ImageField gameId={p.gameId} value={p.side.image} readOnly={p.readOnly} label={`${p.name} image`} onChange={(img) => p.onChange(withImage(p.side, img))} />
+      <ImageField gameId={p.gameId} value={p.side.image} readOnly={p.readOnly} label={`${p.name} image`} onChange={p.onImage} />
     </div>
   )
 }

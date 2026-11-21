@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { clueProblems, neighbour, setKind, updateClue, type ChoiceMode, type Clue, type Game } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { Btn, SideFields } from './ImageField'
+import { Btn, SideFields, withImage } from './ImageField'
 import { KindSwitch, OptionsEditor, Problems } from './OptionsEditor'
 import { Preview } from './Preview'
 
 export { FinalEditor } from './FinalEditor'
+
+/** The editors' onChange: a new game, or an updater applied to the latest game (late async results such as uploads). */
+export type GameChange = (g: Game | ((latest: Game) => Game)) => void
 
 const MODE_NAMES: Record<ChoiceMode, string> = { buzz: 'Buzz & choose', all: 'Everyone answers' }
 
@@ -38,7 +41,7 @@ function ValueInput({ value, onChange }: { value: number; onChange: (v: number) 
 }
 
 /** The clue side panel (spec §8). Alt+ArrowUp/Down move to the previous/next clue. */
-export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { game: Game; clueId: string; readOnly: boolean; onChange: (g: Game) => void; onNavigate: (clueId: string | null) => void }) {
+export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { game: Game; clueId: string; readOnly: boolean; onChange: GameChange; onNavigate: (clueId: string | null) => void }) {
   const [preview, setPreview] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const prev = neighbour(game, clueId, -1)
@@ -48,9 +51,12 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return // their own Alt+arrow behaviour
       const to = e.key === 'ArrowUp' ? keys.current.prev : keys.current.next
+      if (!to) return
       e.preventDefault()
-      if (to) keys.current.onNavigate(to)
+      keys.current.onNavigate(to)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -60,6 +66,13 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
   if (!found) return null
   const { clue, category } = found
   const set = (patch: Partial<Omit<Clue, 'id'>>) => onChange(updateClue(game, clueId, patch))
+  // async results (image uploads): patch the latest game; this render's clueId is the one the upload started on
+  const setLatest = (f: (c: Clue) => Partial<Omit<Clue, 'id'>> | null) =>
+    onChange((latest) => {
+      const c = find(latest, clueId)?.clue
+      const patch = c && f(c)
+      return patch ? updateClue(latest, clueId, patch) : latest
+    })
   return (
     <Glass variant="panel" as="section" className="ce-panel" aria-label="Clue" data-paste data-testid="clue-editor">
       <header className="ce-head">
@@ -68,7 +81,7 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
         </h2>
         <Btn onClick={() => onNavigate(null)}>Close</Btn>
       </header>
-      <nav className="ce-row" aria-label="Clue navigation">
+      <nav className="ce-row ce-nav" aria-label="Clue navigation">
         <Btn disabled={!prev} title="Alt+Up" onClick={() => prev && onNavigate(prev)} data-testid="clue-prev">
           Previous
         </Btn>
@@ -85,10 +98,25 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
         )}
       </nav>
       {preview && <Preview game={game} clueId={clueId} revealed={revealed} />}
-      <fieldset className="ce-form" disabled={readOnly}>
+      <fieldset key={clueId} className="ce-form" disabled={readOnly}>
         <Problems list={clueProblems(clue)} />
-        <SideFields gameId={game.id} name="Question" side={clue.question} readOnly={readOnly} onChange={(question) => set({ question })} />
-        <SideFields gameId={game.id} name="Answer" side={clue.answer} readOnly={readOnly} onChange={(answer) => set({ answer })} paste />
+        <SideFields
+          gameId={game.id}
+          name="Question"
+          side={clue.question}
+          readOnly={readOnly}
+          onText={(text) => set({ question: { ...clue.question, text } })}
+          onImage={(img) => setLatest((c) => ({ question: withImage(c.question, img) }))}
+        />
+        <SideFields
+          gameId={game.id}
+          name="Answer"
+          side={clue.answer}
+          readOnly={readOnly}
+          onText={(text) => set({ answer: { ...clue.answer, text } })}
+          onImage={(img) => setLatest((c) => ({ answer: withImage(c.answer, img) }))}
+          paste
+        />
         <label>
           Host note
           <textarea rows={2} value={clue.hostNote ?? ''} onChange={(e) => set({ hostNote: e.target.value || undefined })} />
@@ -102,7 +130,7 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
         <KindSwitch kind={clue.kind} onChange={(k) => onChange(setKind(game, clueId, k))} />
         {clue.kind === 'choice' && (
           <>
-            <OptionsEditor item={clue} gameId={game.id} readOnly={readOnly} onChange={set} />
+            <OptionsEditor item={clue} gameId={game.id} readOnly={readOnly} onChange={set} onLatest={(f) => setLatest((c) => f(c))} />
             <div className="ce-row">
               <label>
                 Mode

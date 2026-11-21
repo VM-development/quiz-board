@@ -1,6 +1,7 @@
-import { blankFinal, clueProblems, OPTION_IDS, setFinal, type Final, type Game, type Kind, type Side } from '@quiz/shared'
+import { blankFinal, clueProblems, OPTION_IDS, setFinal, type Final, type Game, type Kind } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { Btn, SideFields } from './ImageField'
+import type { GameChange } from './ClueEditor'
+import { Btn, SideFields, withImage } from './ImageField'
 import { KindSwitch, OptionsEditor, Problems } from './OptionsEditor'
 
 /** Open/MC switch for the final, with the same defaults as setKind for clues (4 blank options, A correct). */
@@ -14,9 +15,15 @@ function finalKind(f: Final, kind: Kind): Final {
 }
 
 /** The final round (spec §7): category, Open/MC, question and answer with images, options; remove. */
-export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game; readOnly: boolean; onChange: (g: Game) => void; onClose: () => void }) {
+export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game; readOnly: boolean; onChange: GameChange; onClose: () => void }) {
   const f = game.final
   const set = (patch: Partial<Final>) => f && onChange(setFinal(game, { ...f, ...patch }))
+  // async results (image uploads): patch the latest final, if there still is one
+  const setLatest = (fn: (l: Final) => Partial<Final> | null) =>
+    onChange((latest) => {
+      const patch = latest.final && fn(latest.final)
+      return patch ? setFinal(latest, { ...latest.final!, ...patch }) : latest
+    })
   return (
     <Glass variant="panel" as="section" className="ce-panel" aria-label="Final round" data-paste data-testid="final-editor">
       <header className="ce-head">
@@ -35,9 +42,24 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
             <input value={f.category} onChange={(e) => set({ category: e.target.value })} />
           </label>
           <KindSwitch kind={f.kind} onChange={(k) => onChange(setFinal(game, finalKind(f, k)))} />
-          <SideFields gameId={game.id} name="Question" side={f.question} readOnly={readOnly} onChange={(question: Side) => set({ question })} />
-          <SideFields gameId={game.id} name="Answer" side={f.answer} readOnly={readOnly} onChange={(answer: Side) => set({ answer })} paste />
-          {f.kind === 'choice' && <OptionsEditor item={f} gameId={game.id} readOnly={readOnly} onChange={set} />}
+          <SideFields
+            gameId={game.id}
+            name="Question"
+            side={f.question}
+            readOnly={readOnly}
+            onText={(text) => set({ question: { ...f.question, text } })}
+            onImage={(img) => setLatest((l) => ({ question: withImage(l.question, img) }))}
+          />
+          <SideFields
+            gameId={game.id}
+            name="Answer"
+            side={f.answer}
+            readOnly={readOnly}
+            onText={(text) => set({ answer: { ...f.answer, text } })}
+            onImage={(img) => setLatest((l) => ({ answer: withImage(l.answer, img) }))}
+            paste
+          />
+          {f.kind === 'choice' && <OptionsEditor item={f} gameId={game.id} readOnly={readOnly} onChange={set} onLatest={setLatest} />}
           <Btn
             className="danger"
             onClick={() => {

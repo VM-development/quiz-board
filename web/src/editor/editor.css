@@ -4,12 +4,12 @@
 .ce-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ce-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ce-head h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
-.ce-panel .glass--button { padding: 6px 14px; }
+.ce-btn.glass--button { padding: 6px 14px; }
 .ce-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ce-panel label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-.ce-panel label.check { flex-direction: row; align-items: center; gap: 8px; }
-.ce-panel label.check input, .ce-panel input[type='radio'] { width: auto; }
-.ce-panel textarea {
+.ce-form label, .ce-nav label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.ce-form label.check, .ce-nav label.check { flex-direction: row; align-items: center; gap: 8px; }
+.ce-form label.check input, .ce-nav label.check input, .ce-form input[type='radio'] { width: auto; }
+.ce-form textarea {
   font: inherit; width: 100%; padding: 0.6em 0.8em; border-radius: 14px; resize: vertical;
   background: var(--glass-base); background: color-mix(in srgb, var(--glass-base) 55%, transparent);
   color: var(--glass-text); border: 1px solid var(--rim-lo);
@@ -31,7 +31,7 @@
 .ce-options ol { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .ce-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--rim-lo); }
 .ce-option > .ce-row, .ce-option > .ce-image { grid-column: 2; }
-.ce-panel .ce-correct { flex-direction: row; align-items: center; gap: 6px; }
+.ce-form .ce-correct { flex-direction: row; align-items: center; gap: 6px; }
 
 /* Preview: the board laid out at window size, scaled to the panel's width (transform only) */
 .ce-preview { position: relative; width: 100%; overflow: hidden; border-radius: 16px; border: 1px solid var(--rim-lo); background: var(--page); }
