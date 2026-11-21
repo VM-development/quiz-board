@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { gameProblems, updateSettings, type Game, type HostView } from '@quiz/shared'
 import { api, ApiError } from '../net/api'
 import { Glass } from '../glass/Glass'
@@ -6,11 +6,10 @@ import { ClueEditor, FinalEditor } from './ClueEditor'
 import { EditorGrid } from './EditorGrid'
 import { GameSettingsForm } from './GameSettingsForm'
 import { StructureBar } from './StructureBar'
-import { useAutosave, type SaveStatus } from './useAutosave'
+import { useAutosave } from './useAutosave'
 import './editor.css'
 
-const statusText = (s: SaveStatus) =>
-  s.state === 'error' ? `Couldn't save: ${s.error instanceof Error ? s.error.message : String(s.error)}` : s.state === 'saving' ? 'Saving…' : 'Saved'
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const roundOf = (g: Game, clueId: string) => g.rounds.findIndex((r) => r.categories.some((c) => c.clues.some((x) => x.id === clueId)))
 
@@ -19,7 +18,7 @@ export function Editor({ view }: { view: HostView }) {
   const [draft, setDraft] = useState(view.game)
   const [ri, setRi] = useState(0)
   const [sel, setSel] = useState<string | null>(null) // a clue id or 'final'
-  const [locked, setLocked] = useState(false) // the server refused a save: the game has started
+  const [locked, setLocked] = useState(false) // the server refused a save: the game has started and those edits are lost
   const phase = view.state.phase
   const readOnly = phase !== 'lobby' || locked
 
@@ -36,8 +35,10 @@ export function Editor({ view }: { view: HostView }) {
     500,
   )
 
-  useEffect(() => setLocked(false), [phase])
-  // take the server's copy on mount, on a game switch, whenever read-only, and otherwise only with no unsaved edits
+  useEffect(() => {
+    if (phase === 'lobby') setLocked(false) // after "Reset board and scores"
+  }, [phase])
+  // take the server's copy on a game switch, whenever read-only, and otherwise only with no unsaved or in-flight edits
   useEffect(() => {
     if (view.game === draft) return
     if (readOnly || view.game.id !== draft.id || !auto.dirty()) {
@@ -48,9 +49,12 @@ export function Editor({ view }: { view: HostView }) {
   }, [view.game, readOnly])
 
   const r = Math.min(ri, draft.rounds.length - 1)
-  const edit = (g: Game) => {
-    if (!readOnly && g !== draft) setDraft(g)
-  }
+  const ro = useRef(readOnly)
+  ro.current = readOnly
+  /** Applies `f` to the newest draft (safe after an await, e.g. a late image upload); ignored while read-only. Returning the same object is no change. */
+  const update = (f: (latest: Game) => Game) => setDraft((d) => (ro.current ? d : f(d)))
+  /** A whole new game, or an updater of the latest draft (the ClueEditor/FinalEditor contract). */
+  const edit = (x: Game | ((latest: Game) => Game)) => update(typeof x === 'function' ? x : () => x)
   const navigate = (id: string | null) => {
     setSel(id)
     const i = id ? roundOf(draft, id) : -1
@@ -65,27 +69,44 @@ export function Editor({ view }: { view: HostView }) {
       <Glass variant="panel" as="header" className="ed-head">
         <label className="ed-title">
           <span className="sr-only">Game title</span>
-          <input value={draft.title} disabled={readOnly} data-testid="editor-title" onChange={(e) => edit({ ...draft, title: e.target.value })} />
+          <input value={draft.title} disabled={readOnly} data-testid="editor-title" onChange={(e) => {
+              const title = e.target.value
+              update((g) => ({ ...g, title }))
+            }} />
         </label>
-        <Glass variant="pill" as="span" className={problems ? 'ed-warn-pill' : undefined} data-testid="editor-problems">
-          {problems ? `${problems} problem${problems === 1 ? '' : 's'} to fix` : 'No problems'}
+        <Glass variant="pill" as="span" data-testid="editor-problems">
+          {problems ? (
+            <>
+              <small className="ed-badge ed-warn">!</small> {problems} problem{problems === 1 ? '' : 's'} to fix
+            </>
+          ) : (
+            'No problems'
+          )}
         </Glass>
-        <Glass variant="pill" as="span" role="status" className={auto.status.state === 'error' ? 'ed-warn-pill' : undefined} data-testid="editor-save-status">
-          {readOnly && auto.status.state !== 'error' ? 'Read-only' : statusText(auto.status)}
-        </Glass>
+        {auto.status.state === 'error' ? (
+          <span role="alert">
+            <Glass variant="pill" as="button" pressable data-testid="editor-save-status" title="Try saving again now" onClick={auto.retryNow}>
+              <small className="ed-badge ed-warn">!</small> Couldn't save: {errorText(auto.status.error)} · Retry
+            </Glass>
+          </span>
+        ) : (
+          <Glass variant="pill" as="span" data-testid="editor-save-status">
+            {readOnly ? 'Read-only' : auto.status.state === 'saving' ? 'Saving…' : 'Saved'}
+          </Glass>
+        )}
       </Glass>
       {readOnly && (
         <Glass variant="pill" as="p" className="warn ed-banner" role="note" data-testid="editor-readonly">
-          The game has started. Reset the board and scores to edit.
+          {locked ? "Your last edits weren't saved: the game has started." : 'The game has started.'} Reset the board and scores to edit.
         </Glass>
       )}
-      <StructureBar key={draft.rounds[r]!.id} game={draft} ri={r} readOnly={readOnly} onChange={edit} onRound={setRi} />
+      <StructureBar key={draft.rounds[r]!.id} game={draft} ri={r} readOnly={readOnly} onChange={update} onRound={setRi} />
       <div className={clueOpen || finalOpen ? 'ed-main ed-main--panel' : 'ed-main'}>
         <EditorGrid game={draft} ri={r} sel={sel} readOnly={readOnly} onChange={edit} onRound={setRi} onSelect={navigate} />
         {clueOpen && sel && <ClueEditor game={draft} clueId={sel} readOnly={readOnly} onChange={edit} onNavigate={navigate} />}
         {finalOpen && <FinalEditor game={draft} readOnly={readOnly} onChange={edit} onClose={() => setSel(null)} />}
       </div>
-      <GameSettingsForm settings={draft.settings} readOnly={readOnly} onChange={(p) => edit(updateSettings(draft, p))} />
+      <GameSettingsForm settings={draft.settings} readOnly={readOnly} onChange={(p) => update((g) => updateSettings(g, p))} />
     </div>
   )
 }

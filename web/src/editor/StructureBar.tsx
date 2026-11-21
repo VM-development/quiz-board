@@ -7,7 +7,7 @@ import { Num } from './GameSettingsForm'
 export const hasContent = (clues: Clue[]) => clues.some((c) => c.question.text.trim() || c.answer.text.trim() || c.question.image || c.answer.image)
 
 /** Round name, add/remove round and row, add category, value ladder, CSV round import/export (spec §8, §11.4). */
-export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: Game; ri: number; readOnly: boolean; onChange: (g: Game) => void; onRound: (ri: number) => void }) {
+export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: Game; ri: number; readOnly: boolean; onChange: (f: (g: Game) => Game) => void; onRound: (ri: number) => void }) {
   const round = game.rounds[ri]!
   const first = round.categories[0]?.clues ?? []
   const [start, setStart] = useState(first[0]?.value ?? 100)
@@ -17,18 +17,19 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
 
   const delRound = () => {
     if (hasContent(round.categories.flatMap((c) => c.clues)) && !confirm(`Remove "${round.name}" and all its clues?`)) return
-    onChange(removeRound(game, ri))
+    onChange((g) => removeRound(g, ri))
     onRound(Math.max(0, ri - 1))
   }
   const delRow = () => {
     if (hasContent(round.categories.map((c) => c.clues.at(-1)!).filter(Boolean)) && !confirm('Remove the last row and its clues?')) return
-    onChange(removeRow(game, ri))
+    onChange((g) => removeRow(g, ri))
   }
   const importCsv = async (f: File) => {
-    const { round: r, errors } = csvToRound(await f.text(), f.name.replace(/\.csv$/i, ''))
+    const text = await f.text()
+    const { round: r, errors } = csvToRound(text, f.name.replace(/\.csv$/i, ''))
     setCsvErrors(errors)
     if (!r) return
-    onChange(addCsvRound(game, r))
+    onChange((g) => addCsvRound(g, r)) // the newest draft, not the one from before the await
     onRound(game.rounds.length)
   }
   const exportCsv = () => {
@@ -36,7 +37,7 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
     a.href = URL.createObjectURL(new Blob([roundToCsv(round)], { type: 'text/csv' }))
     a.download = `${game.title}-${round.name}.csv`
     a.click()
-    URL.revokeObjectURL(a.href)
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000) // the download must start first
   }
 
   return (
@@ -44,10 +45,13 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
       <fieldset disabled={readOnly} className="ed-row">
         <label className="ed-field ed-grow">
           Round name
-          <input value={round.name} onChange={(e) => onChange(renameRound(game, ri, e.target.value))} data-testid="editor-round-name" />
+          <input value={round.name} onChange={(e) => {
+              const name = e.target.value
+              onChange((g) => renameRound(g, ri, name))
+            }} data-testid="editor-round-name" />
         </label>
         <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-round" onClick={() => {
-          onChange(addRound(game))
+          onChange(addRound)
           onRound(game.rounds.length)
         }}>
           Add round
@@ -55,10 +59,10 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
         <Glass variant="button" as="button" pressable disabled={readOnly || game.rounds.length < 2} onClick={delRound}>
           Remove round
         </Glass>
-        <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-category" onClick={() => onChange(addCategory(game, ri))}>
+        <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-category" onClick={() => onChange((g) => addCategory(g, ri))}>
           Add category
         </Glass>
-        <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-row" onClick={() => onChange(addRow(game, ri))}>
+        <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-row" onClick={() => onChange((g) => addRow(g, ri))}>
           Add row
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly || first.length < 2} onClick={delRow}>
@@ -70,7 +74,7 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
           aria-label="Value ladder"
           onSubmit={(e) => {
             e.preventDefault()
-            onChange(applyLadder(game, ri, start, step))
+            onChange((g) => applyLadder(g, ri, start, step))
           }}
         >
           <fieldset disabled={readOnly} className="ed-row">

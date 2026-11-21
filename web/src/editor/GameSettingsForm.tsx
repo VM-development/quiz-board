@@ -27,6 +27,7 @@ export function Num({ value, min, max = Number.MAX_SAFE_INTEGER, int = true, onC
       max={max}
       step={int ? 1 : 'any'}
       value={text}
+      onBlur={() => setText(String(value))}
       onChange={(e) => {
         setText(e.target.value)
         const n = e.target.valueAsNumber

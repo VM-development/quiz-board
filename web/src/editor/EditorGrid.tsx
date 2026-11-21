@@ -33,14 +33,14 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
 
   return (
     <Glass variant="panel" as="section" className="ed-board" aria-label="Board">
-      <div className="ed-rounds" role="tablist" aria-label="Rounds">
+      <div className="ed-rounds" role="group" aria-label="Rounds">
         {game.rounds.map((r, i) => (
-          <Glass key={r.id} variant="button" as="button" pressable role="tab" aria-selected={i === ri} className="ed-round" onClick={() => onRound(i)}>
+          <Glass key={r.id} variant="button" as="button" pressable aria-pressed={i === ri} className="ed-round" onClick={() => onRound(i)}>
             {r.name || `Round ${i + 1}`}
           </Glass>
         ))}
       </div>
-      <div className="ed-grid" role="tabpanel" style={{ '--cols': round.categories.length } as CSSProperties}>
+      <div className="ed-grid" style={{ '--cols': round.categories.length } as CSSProperties}>
         {round.categories.map((c, ci) => (
           <Glass key={c.id} variant="tile" className="ed-cat">
             <input
