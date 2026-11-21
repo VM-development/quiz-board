@@ -26,6 +26,7 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<void>, ms: numb
   const queue = useRef(Promise.resolve())
   const timer = useRef<number | undefined>(undefined)
   const backoff = useRef(0)
+  const alive = useRef(true) // after unmount: one final flush, but no retries that could later overwrite newer edits
 
   // stable: it reads only refs
   const [flush] = useState(() => () => {
@@ -46,7 +47,7 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<void>, ms: numb
         (error: unknown) => {
           if (g !== gen.current || latest.current !== v) return // a newer edit has its own save coming
           setStatus({ state: 'error', error })
-          if (!retryable(error)) return
+          if (!alive.current || !retryable(error)) return
           backoff.current = Math.min(backoff.current ? backoff.current * 2 : FIRST_RETRY_MS, MAX_RETRY_MS)
           timer.current = window.setTimeout(flush, backoff.current)
         },
@@ -62,9 +63,11 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<void>, ms: numb
   }, [value, ms, flush])
 
   useEffect(() => {
+    alive.current = true // StrictMode re-mounts after a cleanup
     window.addEventListener('pagehide', flush)
     return () => {
       window.removeEventListener('pagehide', flush)
+      alive.current = false
       flush() // unmount: do not lose the last edits
     }
   }, [flush])
