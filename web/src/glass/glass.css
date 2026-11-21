@@ -4,6 +4,7 @@
   --font: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   --spring: linear(0, 0.22 5%, 0.62 13%, 0.92 22%, 1.06 32%, 1.08 38%, 1.03 50%, 0.99 64%, 1 80%, 1);
   --glass-blur: 22px;
+  --glass-lens-blur: 8px;
   --glass-saturate: 175%;
   --glass-base: #0b0d12;
   --glass-text: #ffffff;
@@ -89,11 +90,11 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 /* Tier 3: lens refraction at the edges, hero surfaces only */
-:root[data-glass-tier='3'] .glass--tile[data-hero] { backdrop-filter: url(#lens-tile) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
-:root[data-glass-tier='3'] .glass--card[data-hero] { backdrop-filter: url(#lens-card) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
-:root[data-glass-tier='3'] .glass--pill[data-hero] { backdrop-filter: url(#lens-pill) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
-:root[data-glass-tier='3'] .glass--button[data-hero] { backdrop-filter: url(#lens-button) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
-:root[data-glass-tier='3'] .glass--panel[data-hero] { backdrop-filter: url(#lens-panel) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--tile[data-hero] { backdrop-filter: url(#lens-tile) blur(var(--glass-lens-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--card[data-hero] { backdrop-filter: url(#lens-card) blur(var(--glass-lens-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--pill[data-hero] { backdrop-filter: url(#lens-pill) blur(var(--glass-lens-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--button[data-hero] { backdrop-filter: url(#lens-button) blur(var(--glass-lens-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--panel[data-hero] { backdrop-filter: url(#lens-panel) blur(var(--glass-lens-blur)) saturate(var(--glass-saturate)); }
 /* Tier 1: solid, same shapes, rims and shadows */
 :root[data-glass-tier='1'] .glass {
   background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface);

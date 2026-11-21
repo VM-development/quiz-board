@@ -2,11 +2,11 @@ import type { GlassVariant } from '@quiz/shared'
 
 /** Fraction of the surface that bends at the edges, and how far (in bounding-box units), per variant. */
 const LENS: Record<GlassVariant, { edge: number; scale: number }> = {
-  tile: { edge: 0.18, scale: 0.035 },
-  card: { edge: 0.1, scale: 0.04 },
-  pill: { edge: 0.3, scale: 0.05 },
-  button: { edge: 0.3, scale: 0.06 },
-  panel: { edge: 0.08, scale: 0.03 },
+  tile: { edge: 0.18, scale: 0.06 },
+  card: { edge: 0.1, scale: 0.08 },
+  pill: { edge: 0.3, scale: 0.12 },
+  button: { edge: 0.3, scale: 0.12 },
+  panel: { edge: 0.08, scale: 0.06 },
 }
 
 /**

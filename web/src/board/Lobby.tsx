@@ -1,34 +1,35 @@
-import type { CSSProperties } from 'react'
 import type { HostView, PublicView, Runtime } from '@quiz/shared'
+import { Glass } from '../glass/Glass'
 import { Qr } from '../ui/Qr'
 
 export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime: Runtime }) {
   const players: { id: string; name: string; color: string }[] = view.role === 'host' ? view.state.players : view.players
   return (
     <main className="lobby">
-      <h1>Quiz Board</h1>
+      <Glass variant="pill" hero as="header" className="lobby-title">
+        Quiz Board
+      </Glass>
       <p className="tip">Airplane mode on → Wi-Fi on → scan</p>
       <div className="qrs">
         {runtime.wifiQr && (
-          <figure>
+          <Glass variant="card" hero as="figure" className="qr-card">
             <Qr text={runtime.wifiQr} />
             <figcaption>1 · Join the Wi-Fi</figcaption>
-          </figure>
+          </Glass>
         )}
-        <figure>
+        <Glass variant="card" hero as="figure" className="qr-card">
           <Qr text={runtime.joinUrl} />
           <figcaption>{runtime.wifiQr ? '2 · ' : ''}Open the game</figcaption>
-        </figure>
+        </Glass>
       </div>
-      <p className="url">{runtime.joinUrl}</p>
-      <p className="room">
-        Room <b>{runtime.roomCode}</b>
-      </p>
+      <Glass variant="pill" className="url">
+        {runtime.joinUrl} · Room <b>{runtime.roomCode}</b>
+      </Glass>
       <ul className="players">
         {players.map((p) => (
-          <li key={p.id} className={runtime.connected.includes(p.id) ? 'on' : 'off'} style={{ '--c': p.color } as CSSProperties}>
+          <Glass key={p.id} variant="pill" as="li" tint={p.color} className={runtime.connected.includes(p.id) ? 'on' : 'off'}>
             {p.name}
-          </li>
+          </Glass>
         ))}
       </ul>
     </main>

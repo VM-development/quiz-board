@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
+import { Glass } from '../glass/Glass'
 import { PRESS_MAX_AGE_MS, type ServerClock } from '../net/useServer'
 
 interface Props {
@@ -53,14 +54,18 @@ export function BuzzButton(p: Props) {
   }
 
   return (
-    <button
+    <Glass
+      variant="button"
+      as="button"
+      hero
+      pressable
+      tint={p.color}
       className={`buzz${armed && !pressed && !locked ? ' armed' : ''}${locked ? ' locked' : ''}`}
-      style={{ '--c': p.color } as CSSProperties}
       disabled={p.disabled}
       onPointerDown={down}
       onContextMenu={(e) => e.preventDefault()}
     >
       {text}
-    </button>
+    </Glass>
   )
 }
