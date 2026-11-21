@@ -1,0 +1,15 @@
+{
+  "name": "quiz-board",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["shared"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p shared"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}
