@@ -46,6 +46,21 @@ export function hostAccess(loopback: boolean, pin: string | undefined, hostPin: 
   return pin === hostPin ? 'ok' : 'bad-pin'
 }
 
+/** hostAccess plus a lockout: after a wrong PIN every non-loopback attempt is refused (without checking the PIN) until `delayMs` passes. */
+export function pinCheck(
+  now: number,
+  lockUntil: number,
+  loopback: boolean,
+  pin: string | undefined,
+  hostPin: string | undefined,
+  delayMs: number,
+): { access: HostAccess; lockUntil: number } {
+  if (loopback) return { access: 'ok', lockUntil }
+  if (now < lockUntil) return { access: 'bad-pin', lockUntil }
+  const access = hostAccess(false, pin, hostPin)
+  return { access, lockUntil: access === 'bad-pin' ? now + delayMs : lockUntil }
+}
+
 /** The live game: one session, its event log and state, and every connected screen. */
 export class Hub {
   settings: AppSettings
@@ -57,6 +72,7 @@ export class Hub {
   private clients = new Map<WebSocket, Client>()
   private rtt = new Map<Id, number>()
   private beat?: NodeJS.Timeout
+  private pinLockUntil = 0 // ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
 
   constructor(
     private store: Store,
@@ -83,6 +99,10 @@ export class Hub {
   }
   hasJoined(ip: string): boolean {
     return this.state.players.some((p) => p.ip === ip)
+  }
+  /** Connected from an IP other than `ip`: a socket from the same IP is presumed stale (a phone that switched networks or slept). */
+  private connectedElsewhere(id: Id, ip: string): boolean {
+    return [...this.clients.values()].some((c) => c.playerId === id && c.ip !== ip)
   }
   connectedIds(): Id[] {
     return [...new Set([...this.clients.values()].flatMap((c) => (c.playerId ? [c.playerId] : [])))]
@@ -218,11 +238,12 @@ export class Hub {
       this.error(ws, code, message)
       ws.close()
     }
+    if (c.role) return this.error(ws, 'already-hello')
     if (m.v !== PROTOCOL_VERSION) return refuse('version', 'Please reload the page')
     if (m.role === 'host') {
-      const access = hostAccess(c.loopback, m.pin, this.settings.hostPin)
-      if (access === 'bad-pin') return void setTimeout(() => refuse(access), this.pinDelayMs) // slow down brute force
-      if (access !== 'ok') return refuse(access)
+      const r = pinCheck(Date.now(), this.pinLockUntil, c.loopback, m.pin, this.settings.hostPin, this.pinDelayMs)
+      this.pinLockUntil = r.lockUntil
+      if (r.access !== 'ok') return refuse(r.access)
     }
     if (m.role === 'player') {
       if (m.room?.toUpperCase() !== this.session.roomCode) return refuse('room', 'This game code is not running here')
@@ -231,8 +252,7 @@ export class Hub {
         c.playerId = p.id
         if (p.ip !== c.ip) this.append('server', { type: 'playerToken', playerId: p.id, token: p.token, ip: c.ip })
       } else {
-        const connected = this.connectedIds()
-        c.offered = this.state.players.find((x) => x.ip === c.ip && !connected.includes(x.id))?.id
+        c.offered = this.state.players.find((x) => x.ip === c.ip && !this.connectedElsewhere(x.id, c.ip))?.id
       }
     }
     c.role = m.role
@@ -258,7 +278,7 @@ export class Hub {
   }
 
   private resume(ws: WebSocket, c: Client, playerId: Id): void {
-    if (c.role !== 'player' || c.offered !== playerId || this.connectedIds().includes(playerId)) return this.error(ws, 'no-resume')
+    if (c.role !== 'player' || c.offered !== playerId || this.connectedElsewhere(playerId, c.ip)) return this.error(ws, 'no-resume')
     const token = newToken()
     c.playerId = playerId
     let err: string | null = 'internal'
@@ -269,6 +289,7 @@ export class Hub {
     }
     if (err) return this.error(ws, err)
     c.offered = undefined
+    for (const [other, oc] of this.clients) if (other !== ws && oc.playerId === playerId && oc.ip === c.ip) other.terminate() // stale socket of the same phone
     this.welcome(ws, c, token)
   }
 
@@ -307,6 +328,12 @@ export class Hub {
     if (patch.hostPin === null) delete next.hostPin
     else if (patch.hostPin) next.hostPin = patch.hostPin
     if (patch.captivePortal) next.captivePortal = patch.captivePortal
+    if (next.hostPin !== this.settings.hostPin)
+      for (const [ws, c] of this.clients)
+        if (c.role === 'host' && !c.loopback) {
+          this.error(ws, 'pin-required') // remote hosts must re-enter the new PIN
+          ws.close()
+        }
     this.saveSettings(next)
     this.broadcast()
   }

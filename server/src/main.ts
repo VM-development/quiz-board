@@ -61,7 +61,13 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     if (pathname !== '/ws' || !allowedUpgrade(req.headers.host, req.headers.origin)) return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
   })
-  port = await listen(http, o.port, o.portTries ?? 1)
+  try {
+    port = await listen(http, o.port, o.portTries ?? 1)
+  } catch (e) {
+    hub.close()
+    store.close()
+    throw e
+  }
 
   const extras: { close(): void }[] = []
   if (o.captive !== false && hub.settings.captivePortal.enabled) {
@@ -93,6 +99,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     close: () =>
       new Promise<void>((resolve) => {
         hub.close()
+        store.close()
         wss.close()
         for (const x of extras) x.close()
         http.closeAllConnections()
@@ -104,8 +111,18 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const dataDir = join(root, 'data')
-  const port = Number(process.env.PORT) || new Store(dataDir).loadSettings().port
-  const s = await startServer({ dataDir, webDir: join(root, 'web', 'dist'), port, portTries: 10 })
+  let s: RunningServer
+  let wanted: number
+  try {
+    const peek = new Store(dataDir) // also fails fast when another server holds the lock
+    wanted = Number(process.env.PORT) || peek.loadSettings().port
+    peek.close()
+    s = await startServer({ dataDir, webDir: join(root, 'web', 'dist'), port: wanted, portTries: 10 })
+  } catch (e) {
+    console.error(`\n${(e as Error).message}\n`)
+    process.exit(1)
+  }
+  if (s.port !== wanted) console.warn(`\nWarning: port ${wanted} was busy, so the server is on ${s.port}. Phones that joined before must scan the QR code again.`)
   console.log(
     `\nQuiz Board is running\n  Host:   http://localhost:${s.port}/host\n  Board:  http://localhost:${s.port}/board\n  Phones: ${s.hub.joinUrl()}\n`,
   )

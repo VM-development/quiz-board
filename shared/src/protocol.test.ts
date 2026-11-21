@@ -27,5 +27,6 @@ describe('parseClientMsg', () => {
     expect(r.ok).toBe(true)
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Q', password: 'p', security: 'WPA3' } } })).ok).toBe(false)
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '' } })).ok).toBe(false)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '123' } })).ok).toBe(false)
   })
 })

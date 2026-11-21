@@ -155,6 +155,24 @@ describe('server', () => {
     expect(old.welcome.you.playerId).toBeUndefined()
   })
 
+  it('offers resume by IP even while the old same-IP socket is still open, and closes it on resume', async () => {
+    const a = await joined('Anna')
+    const { tc } = await phone()
+    const offer = await tc.next('resumeOffer')
+    expect(offer.playerId).toBe(a.playerId)
+    tc.send({ type: 'resume', playerId: a.playerId })
+    await tc.next('welcome', (m) => m.you.playerId === a.playerId)
+    await a.tc.closed()
+  })
+
+  it('refuses a second hello on the same socket', async () => {
+    const tc = await TC.open(srv.port)
+    tc.send({ type: 'hello', v: 1, role: 'board' })
+    await tc.next('welcome')
+    tc.send({ type: 'hello', v: 1, role: 'board' })
+    expect((await tc.next('error')).code).toBe('already-hello')
+  })
+
   it('host commands go through the guard; players cannot send them', async () => {
     const h = await host()
     const p = await joined('Anna')
@@ -218,7 +236,7 @@ describe('server', () => {
     expect(pv.runtime.wifiQr).toBeNull()
     expect(pv.runtime.host).toBeUndefined()
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).wifi.ssid).toBe('Quiz')
-    p.tc.send({ type: 'settings', patch: { hostPin: '1' } })
+    p.tc.send({ type: 'settings', patch: { hostPin: '1234' } })
     expect((await p.tc.next('error')).code).toBe('host-only')
   })
 
@@ -250,6 +268,8 @@ describe('server', () => {
     const img = await fetch(`${base}/games/sample/images/planet.svg`)
     expect(img.status).toBe(200)
     expect(img.headers.get('content-type')).toBe('image/svg+xml')
+    expect(img.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'")
+    expect(img.headers.get('x-content-type-options')).toBe('nosniff')
     expect((await fetch(`${base}/games/sample/images/..%2Fgame.json`)).status).toBe(404)
     expect((await fetch(`${base}/nope.js`)).status).toBe(404)
   })

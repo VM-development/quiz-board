@@ -9,7 +9,7 @@ const num = () => z.number().finite()
 export const SettingsPatchSchema = z.object({
   lanIp: z.string().max(64).optional(),
   wifi: AppSettingsSchema.shape.wifi.unwrap().nullable().optional(),
-  hostPin: z.string().min(1).max(32).nullable().optional(),
+  hostPin: z.string().min(4).max(32).nullable().optional(),
   captivePortal: z.object({ enabled: z.boolean(), markOnlineAfterJoin: z.boolean() }).optional(),
 })
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>

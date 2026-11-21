@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,10 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'quiz-store-'))
   store = new Store(dir)
 })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
+afterEach(() => {
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
 
 const ev = (seq: number): Event => ({ seq, t: 1, by: 'host', type: 'adjust', scorerId: 'p1', delta: seq })
 
@@ -106,5 +109,32 @@ describe('Store', () => {
     expect(() => store.loadGame('../etc')).toThrow(/unsafe/)
     expect(() => store.imagePath('sample', '../game.json')).toThrow(/unsafe/)
     expect(() => store.imagePath('sample', '.hidden')).toThrow(/unsafe/)
+  })
+
+  it('keeps an existing non-empty events log instead of truncating it', () => {
+    store.ensureSample()
+    const d = join(dir, 'games', 'sample', 'session')
+    mkdirSync(d, { recursive: true })
+    writeFileSync(join(d, 'events.jsonl'), `${JSON.stringify(ev(1))}\n`)
+    store.createSession('sample')
+    const kept = readdirSync(d).filter((f) => /^events-\d+\.jsonl$/.test(f))
+    expect(kept).toHaveLength(1)
+    expect(readFileSync(join(d, kept[0]!), 'utf8')).toBe(`${JSON.stringify(ev(1))}\n`)
+    expect(readFileSync(join(d, 'events.jsonl'), 'utf8')).toBe('')
+  })
+
+  it('locks the data dir: a second Store throws until the first closes', () => {
+    expect(() => new Store(dir)).toThrow(/already using/)
+    store.close()
+    const again = new Store(dir)
+    again.close()
+    store = new Store(dir) // afterEach closes it
+  })
+
+  it('takes over a lock left by a dead process', () => {
+    store.close()
+    writeFileSync(join(dir, '.lock'), '999999')
+    store = new Store(dir)
+    expect(readFileSync(join(dir, '.lock'), 'utf8')).toBe(String(process.pid))
   })
 })

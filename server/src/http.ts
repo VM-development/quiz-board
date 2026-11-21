@@ -18,6 +18,8 @@ const MIME: Record<string, string> = {
   '.json': 'application/json',
   '.ico': 'image/x-icon',
 }
+/** Uploaded images are untrusted (an SVG can carry script): lock them down. */
+const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff' }
 const APP_ROUTES = new Set(['/', '/host', '/board', '/play', '/style'])
 
 function text(res: ServerResponse, status: number, body: string): void {
@@ -25,11 +27,11 @@ function text(res: ServerResponse, status: number, body: string): void {
   res.end(body)
 }
 
-function file(res: ServerResponse, path: string): void {
+function file(res: ServerResponse, path: string, extra: Record<string, string> = {}): void {
   const type = MIME[extname(path).toLowerCase()] ?? 'application/octet-stream'
   createReadStream(path)
     .on('error', () => (res.headersSent ? res.destroy() : text(res, 500, 'Internal error')))
-    .once('open', () => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' })) // headers wait for a successful open so a failed read can still 500
+    .once('open', () => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ...extra })) // headers wait for a successful open so a failed read can still 500
     .pipe(res)
 }
 
@@ -49,7 +51,7 @@ export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
     if (img) {
       try {
         const p = store.imagePath(img[1]!, img[2]!)
-        return existsSync(p) ? file(res, p) : text(res, 404, 'Not found')
+        return existsSync(p) ? file(res, p, IMAGE_HEADERS) : text(res, 404, 'Not found')
       } catch {
         return text(res, 404, 'Not found')
       }

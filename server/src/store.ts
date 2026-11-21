@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, unlinkSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { AppSettingsSchema, EventSchema, GameSchema, roomCode, sampleGame, type AppSettings, type Event, type Game, type Id } from '@quiz/shared'
@@ -24,8 +24,49 @@ function atomicWrite(path: string, data: string | Buffer): void {
 
 // ponytail: synchronous fs on purpose; events arrive at human speed and must hit disk before the broadcast
 export class Store {
+  private lockPath: string
+
   constructor(readonly dir: string) {
     mkdirSync(join(dir, 'games'), { recursive: true })
+    this.lockPath = join(dir, '.lock')
+    this.lock()
+  }
+
+  /** One server per data dir: `.lock` holds the owner's pid; a dead owner's lock is taken over. */
+  private lock(): void {
+    for (let i = 0; i < 2; i++) {
+      try {
+        const fd = openSync(this.lockPath, 'wx')
+        try {
+          writeFileSync(fd, String(process.pid))
+        } finally {
+          closeSync(fd)
+        }
+        return
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+        const pid = Number(readFileSync(this.lockPath, 'utf8'))
+        let alive = false
+        try {
+          process.kill(pid, 0)
+          alive = true
+        } catch (k) {
+          alive = (k as NodeJS.ErrnoException).code === 'EPERM' // exists but not ours
+        }
+        if (alive && Number.isInteger(pid) && pid > 0) throw new Error(`Another Quiz Board server is already using ${this.dir}`)
+        unlinkSync(this.lockPath) // stale
+      }
+    }
+    throw new Error(`Could not lock ${this.dir}`)
+  }
+
+  /** Release the data-dir lock. */
+  close(): void {
+    try {
+      unlinkSync(this.lockPath)
+    } catch {
+      // already gone
+    }
   }
 
   private gameDir(id: Id): string {
@@ -105,6 +146,8 @@ export class Store {
     const d = this.sessionDir(gameId)
     if (existsSync(join(d, 'session.json'))) throw new Error(`session already exists for ${gameId}`)
     mkdirSync(d, { recursive: true })
+    const log = join(d, 'events.jsonl')
+    if (existsSync(log) && statSync(log).size > 0) renameSync(log, join(d, `events-${Date.now()}.jsonl`)) // never truncate an old log
     const session: SessionFile = { gameId, roomCode: roomCode(), createdAt: Date.now() }
     atomicWrite(join(d, 'events.jsonl'), '')
     atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
