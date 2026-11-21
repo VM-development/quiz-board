@@ -1,1 +1,50 @@
-/* Editor styles (Task 3). Task 4 appends a delimited ClueEditor block at the end. */
+/* Editor styles (Task 3). Task 4 appends a delimited ClueEditor block at the end.
+   Never opacity/filter/mask on glass or its ancestors; states use --glass-surface, --a or outlines. */
+.editor { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.editor h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.editor .glass--button { padding: 8px 16px; }
+
+/* Header: title, problem count, save status */
+.ed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ed-title { flex: 1 1 280px; }
+.ed-title input { font-size: 1.4rem; font-weight: 800; }
+.ed-banner { margin: 0; }
+.ed-head .ed-badge { font-size: 0.75rem; vertical-align: 1px; }
+
+/* Structure bar */
+.ed-structure { display: flex; flex-direction: column; gap: 12px; }
+.ed-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.ed-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.ed-grow { flex: 1 1 200px; }
+.ed-num input { width: 8em; }
+.ed-spacer { flex: 1; }
+.ed-csv-errors p { margin: 0; }
+.ed-csv-errors ul { margin: 4px 0 0; padding-left: 1.4em; font-weight: 500; }
+
+/* Board */
+.ed-main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.ed-main--panel { grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr); }
+@media (max-width: 1000px) { .ed-main--panel { grid-template-columns: minmax(0, 1fr); } }
+.ed-board { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ed-rounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-round[aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); }
+.ed-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
+.ed-cat { --pad: 6px; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ed-cat input { padding: 0.4em 0.5em; font-size: 0.8rem; font-weight: 700; text-align: center; min-width: 0; }
+.editor .ed-x { flex: none; padding: 2px 9px; font-size: 1rem; line-height: 1.2; }
+.ed-tile { --pad: 4px; height: clamp(56px, 7vw, 92px); font-size: 1.1rem; font-weight: 800; display: grid; place-items: center; position: relative; }
+.ed-tile[aria-pressed='true'], .ed-final[aria-pressed='true'] { outline: 3px solid var(--glass-text); outline-offset: 2px; }
+.ed-badges { position: absolute; top: 4px; right: 6px; display: flex; gap: 3px; }
+.ed-final { position: relative; padding: 12px 20px; padding-right: 80px; font-size: 1rem; font-weight: 800; cursor: pointer; }
+.ed-badge { font-size: 0.6rem; font-weight: 800; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 99px; }
+.ed-warn { background: #fbbf24; color: #0b0d12; border-color: #0b0d12; }
+
+/* Game settings */
+.ed-settings { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+.ed-settings h2 { grid-column: 1 / -1; margin: 0; }
+.ed-settings fieldset { display: flex; flex-direction: column; gap: 10px; }
+.ed-settings legend { font-weight: 800; margin-bottom: 8px; }
+.ed-settings label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.ed-settings label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
+.ed-settings label.check input { width: auto; margin-top: 0.2em; }
