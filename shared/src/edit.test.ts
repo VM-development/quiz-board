@@ -170,3 +170,67 @@ describe('edit', () => {
     expect(JSON.stringify(g)).toBe(snap)
   })
 })
+
+describe('edit follow-ups', () => {
+  const withDd = () => {
+    const g = E.blankGame('T')
+    return E.updateClue(g, firstClue(g).id, { dailyDouble: true, hostNote: 'note' })
+  }
+  const keeps = (g: Game) => {
+    const c = firstClue(g)
+    expect([c.dailyDouble, c.hostNote]).toEqual([true, 'note'])
+  }
+  it('dailyDouble and hostNote survive structural edits', () => {
+    const g = withDd()
+    keeps(E.addRow(g, 0))
+    keeps(E.addCategory(g, 0))
+    keeps(E.applyLadder(g, 0, 5, 5))
+    keeps(E.renameRound(g, 0, 'x'))
+    keeps(E.renameCategory(g, 0, 0, 'x'))
+  })
+  it('minimum removals return the same object', () => {
+    let g = E.blankGame('T')
+    for (let i = 0; i < 4; i++) g = E.removeCategory(g, 0, 0)
+    for (let i = 0; i < 4; i++) g = E.removeRow(g, 0)
+    expect(E.removeRound(g, 0)).toBe(g)
+    expect(E.removeCategory(g, 0, 0)).toBe(g)
+    expect(E.removeRow(g, 0)).toBe(g)
+  })
+  it('out-of-range or negative indices return the input', () => {
+    const g = E.addRound(E.blankGame('T'))
+    for (const i of [-1, 9]) {
+      expect(E.removeRound(g, i)).toBe(g)
+      expect(E.renameRound(g, i, 'x')).toBe(g)
+      expect(E.removeCategory(g, i, 0)).toBe(g)
+      expect(E.removeCategory(g, 0, i)).toBe(g)
+      expect(E.renameCategory(g, 0, i, 'x')).toBe(g)
+      expect(E.renameCategory(g, i, 0, 'x')).toBe(g)
+      expect(E.removeRow(g, i)).toBe(g)
+      expect(E.addRow(g, i)).toBe(g)
+      expect(E.addCategory(g, i)).toBe(g)
+      expect(E.applyLadder(g, i, 1, 1)).toBe(g)
+    }
+  })
+  it('addCategory on a round with no categories uses the default ladder', () => {
+    const g = E.blankGame('T')
+    g.rounds[0]!.categories = []
+    expect(vals(E.addCategory(g, 0), 0)).toEqual([100, 200, 300, 400, 500])
+  })
+  it('neighbour with an unknown id is null', () => {
+    expect(E.neighbour(E.blankGame('T'), 'nope', 1)).toBeNull()
+  })
+  it('no-op edits return the same object', () => {
+    const g = E.blankGame('T')
+    expect(E.updateClue(g, 'nope', { value: 1 })).toBe(g)
+    expect(E.setKind(g, 'nope', 'choice')).toBe(g)
+    const six = [...'abcdef'].map((id) => ({ id, text: '' }))
+    const c6: Clue = { ...E.blankClue(1, 'choice'), options: six, correctOptionId: 'a' }
+    expect(E.addOption(c6)).toBe(c6)
+    const c2: Clue = { ...c6, options: six.slice(0, 2) }
+    expect(E.removeOption(c2, 'a')).toBe(c2)
+    expect(E.removeOption(c6, 'zz')).toBe(c6)
+    expect(E.moveOption(c6, 'a', -1)).toBe(c6)
+    expect(E.moveOption(c6, 'f', 1)).toBe(c6)
+    expect(E.moveOption(c6, 'zz', 1)).toBe(c6)
+  })
+})

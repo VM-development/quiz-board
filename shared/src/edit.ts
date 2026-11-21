@@ -34,7 +34,7 @@ export const blankGame = (title: string): Game => ({
   version: 1,
   title,
   rounds: [blankRound('Round 1', 5, 5, 100, 100)],
-  settings: { ...DEFAULT_SETTINGS },
+  settings: structuredClone(DEFAULT_SETTINGS),
 })
 export const blankFinal = (): Final => ({ category: '', kind: 'open', question: { text: '' }, answer: { text: '' } })
 
@@ -47,25 +47,24 @@ export const addRound = (g: Game): Game =>
     d.rounds.push(r)
   })
 export const removeRound = (g: Game, ri: number): Game =>
-  g.rounds.length < 2 ? g : edit(g, (d) => void d.rounds.splice(ri, 1))
+  g.rounds.length < 2 || !g.rounds[ri] ? g : edit(g, (d) => void d.rounds.splice(ri, 1))
 export const renameRound = (g: Game, ri: number, name: string): Game =>
-  edit(g, (d) => void (d.rounds[ri] && (d.rounds[ri]!.name = name)))
+  !g.rounds[ri] ? g : edit(g, (d) => void (d.rounds[ri]!.name = name))
 
 export const addCategory = (g: Game, ri: number): Game =>
-  edit(g, (d) => {
-    const r = d.rounds[ri]
-    if (!r) return
+  !g.rounds[ri] ? g : edit(g, (d) => {
+    const r = d.rounds[ri]!
     const vals = r.categories[0]?.clues.map((c) => c.value) ?? [100, 200, 300, 400, 500]
     r.categories.push({ id: newId(), name: `Category ${r.categories.length + 1}`, clues: vals.map((v) => blankClue(v)) })
   })
 export const removeCategory = (g: Game, ri: number, ci: number): Game =>
-  (g.rounds[ri]?.categories.length ?? 0) < 2 ? g : edit(g, (d) => void d.rounds[ri]!.categories.splice(ci, 1))
+  (g.rounds[ri]?.categories.length ?? 0) < 2 || !g.rounds[ri]!.categories[ci] ? g : edit(g, (d) => void d.rounds[ri]!.categories.splice(ci, 1))
 export const renameCategory = (g: Game, ri: number, ci: number, name: string): Game =>
-  edit(g, (d) => void (d.rounds[ri]?.categories[ci] && (d.rounds[ri]!.categories[ci]!.name = name)))
+  !g.rounds[ri]?.categories[ci] ? g : edit(g, (d) => void (d.rounds[ri]!.categories[ci]!.name = name))
 
 export const addRow = (g: Game, ri: number): Game =>
-  edit(g, (d) => {
-    for (const c of d.rounds[ri]?.categories ?? []) {
+  !g.rounds[ri] ? g : edit(g, (d) => {
+    for (const c of d.rounds[ri]!.categories) {
       const [b, a] = [c.clues.at(-2)?.value, c.clues.at(-1)?.value]
       const last = a ?? 0
       c.clues.push(blankClue(last + (b === undefined ? 100 : last - b)))
@@ -78,19 +77,17 @@ export const removeRow = (g: Game, ri: number): Game =>
         for (const c of d.rounds[ri]!.categories) c.clues.pop()
       })
 export const applyLadder = (g: Game, ri: number, start: number, step: number): Game =>
-  edit(g, (d) => {
-    for (const c of d.rounds[ri]?.categories ?? []) c.clues.forEach((x, r) => (x.value = start + r * step))
+  !g.rounds[ri] ? g : edit(g, (d) => {
+    for (const c of d.rounds[ri]!.categories) c.clues.forEach((x, r) => (x.value = start + r * step))
   })
 
 export const updateClue = (g: Game, clueId: string, patch: Partial<Omit<Clue, 'id'>>): Game =>
-  edit(g, (d) => {
-    const c = clueIn(d, clueId)
-    if (c) Object.assign(c, patch)
-  })
+  !clueIn(g, clueId)
+    ? g
+    : edit(g, (d) => void Object.assign(clueIn(d, clueId)!, patch))
 export const setKind = (g: Game, clueId: string, kind: Kind): Game =>
-  edit(g, (d) => {
-    const c = clueIn(d, clueId)
-    if (!c) return
+  !clueIn(g, clueId) ? g : edit(g, (d) => {
+    const c = clueIn(d, clueId)!
     c.kind = kind
     if (kind === 'choice') {
       if (!c.options?.length) {
@@ -106,25 +103,26 @@ export const setKind = (g: Game, clueId: string, kind: Kind): Game =>
   })
 
 export function addOption(c: Clue | Final): Clue | Final {
+  const id = OPTION_IDS.find((x) => !c.options?.some((o) => o.id === x))
+  if ((c.options?.length ?? 0) >= 6 || !id) return c
   const d = structuredClone(c)
-  const opts = (d.options ??= [])
-  const id = OPTION_IDS.find((x) => !opts.some((o) => o.id === x))
-  if (opts.length < 6 && id) opts.push({ id, text: '' })
+  ;(d.options ??= []).push({ id, text: '' })
   return d
 }
 export function removeOption(c: Clue | Final, optionId: string): Clue | Final {
+  if (!c.options || c.options.length <= 2 || !c.options.some((o) => o.id === optionId)) return c
   const d = structuredClone(c)
-  if (!d.options || d.options.length <= 2) return d
-  d.options = d.options.filter((o) => o.id !== optionId)
+  d.options = d.options!.filter((o) => o.id !== optionId)
   if (d.correctOptionId === optionId) d.correctOptionId = d.options[0]!.id
   return d
 }
 export function moveOption(c: Clue | Final, optionId: string, dir: -1 | 1): Clue | Final {
-  const d = structuredClone(c)
-  const o = d.options
-  const i = o?.findIndex((x) => x.id === optionId) ?? -1
+  const i = c.options?.findIndex((x) => x.id === optionId) ?? -1
   const j = i + dir
-  if (o && i >= 0 && j >= 0 && j < o.length) [o[i], o[j]] = [o[j]!, o[i]!]
+  if (i < 0 || j < 0 || j >= c.options!.length) return c
+  const d = structuredClone(c)
+  const o = d.options!
+  ;[o[i], o[j]] = [o[j]!, o[i]!]
   return d
 }
 

@@ -130,6 +130,35 @@ describe('csv M6 fixes', () => {
     expect(back.categories[0]!.clues[0]!.options!.map((o) => o.text)).toEqual(['A|B', 'C\\D'])
     expect(back.categories[0]!.clues[0]!.correctOptionId).toBe('b')
   })
+  it('round-trips trailing backslash, \\| and CRLF inside a quoted field', () => {
+    const texts = (opts: string[]) =>
+      csvToRound(
+        roundToCsv({
+          id: 'r',
+          name: 'R',
+          categories: [
+            {
+              id: 'c',
+              name: 'C',
+              clues: [
+                {
+                  id: 'k',
+                  value: 1,
+                  kind: 'choice',
+                  question: { text: 'q' },
+                  answer: { text: 'a' },
+                  options: opts.map((text, i) => ({ id: 'ab'[i]!, text })),
+                  correctOptionId: 'a',
+                },
+              ],
+            },
+          ],
+        }),
+      ).round!.categories[0]!.clues[0]!.options!.map((o) => o.text)
+    expect(texts(['x\\', '\\|'])).toEqual(['x\\', '\\|'])
+    expect(parseCsv('a,"x\r\ny",z')).toEqual([['a', 'x\r\ny', 'z']])
+    expect(parseCsvRows('"x\r\ny",1\r\nnext,2').map((r) => r.line)).toEqual([1, 3])
+  })
   it('header only is an error', () => {
     expect(csvToRound(head + '\n')).toEqual({ round: null, errors: ['no clues: add rows under the header'] })
   })
