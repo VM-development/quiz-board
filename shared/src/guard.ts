@@ -122,6 +122,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'timerEnd':
       return s.timer.status === 'running' ? null : 'phase'
     case 'ddWager': {
+      if (!Number.isInteger(e.amount) || e.amount < 0) return 'bad-amount'
       if (!run?.ddPlayerId || run.ddConfirmed) return 'phase'
       const id = sc(e.playerId)
       if (id !== sc(run.ddPlayerId)) return 'not-yours'
@@ -135,6 +136,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'finalShowQuestion':
       return s.final?.stage === 'category' ? null : 'phase'
     case 'finalWager': {
+      if (!Number.isInteger(e.amount) || e.amount < 0) return 'bad-amount'
       const f = s.final
       if (f?.stage !== 'category') return 'phase'
       const id = sc(e.playerId)
@@ -159,6 +161,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'showPodium':
       return s.phase === 'final' || s.phase === 'board' ? null : 'phase'
     case 'adjust':
+      return Number.isInteger(e.delta) ? null : 'bad-amount'
     case 'undo':
       return null
   }

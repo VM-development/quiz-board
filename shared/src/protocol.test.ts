@@ -19,4 +19,14 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg('{"type":"ping","t0":1e999}').ok).toBe(false)
     expect(parseClientMsg('"' + 'x'.repeat(70000) + '"')).toEqual({ ok: false, error: 'too-large' })
   })
+  it('accepts a host PIN and settings patches', () => {
+    expect(parseClientMsg('{"type":"hello","v":1,"role":"host","pin":"1234"}').ok).toBe(true)
+    const r = parseClientMsg(
+      JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Quiz', password: 'pw', security: 'WPA' }, hostPin: null, lanIp: '192.168.1.10' } }),
+    )
+    expect(r.ok).toBe(true)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Q', password: 'p', security: 'WPA3' } } })).ok).toBe(false)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '' } })).ok).toBe(false)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '123' } })).ok).toBe(false)
+  })
 })
