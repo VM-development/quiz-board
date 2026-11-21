@@ -1,5 +1,5 @@
 import { choiceModeOf, findClue, orderOptions } from './game'
-import { scores } from './scoring'
+import { ddMaxWager, scores } from './scoring'
 import { scorerOf, type BuzzEntry, type ClueRun, type FinalAnswer, type FinalRun, type Phase, type PickEntry, type State, type TimerState } from './state'
 import type { ChoiceMode, Final, Game, Id, Kind, Option, Side, Team } from './types'
 
@@ -10,6 +10,7 @@ export interface GridClue {
   value: number
 }
 export interface Grid {
+  gameId: string
   title: string
   rounds: { id: Id; name: string; categories: { id: Id; name: string; clues: GridClue[] }[] }[]
   hasFinal: boolean
@@ -32,6 +33,8 @@ export interface CurrentView {
   ddPlayerId: Id | null
   ddWager: number | null
   ddConfirmed: boolean
+  /** Wager limit, only for the Daily Double scorer's own phones; null otherwise. */
+  ddMax: number | null
   question: Side | null
   options: Option[] | null
   answer: Side | null
@@ -92,6 +95,7 @@ const pickKeys = <T,>(rec: Record<Id, T>, keep: (id: Id) => boolean): Record<Id,
 
 function grid(game: Game): Grid {
   return {
+    gameId: game.id,
     title: game.title,
     rounds: game.rounds.map((r) => ({
       id: r.id,
@@ -126,6 +130,7 @@ function currentView(game: Game, s: State, run: ClueRun, me: Me): CurrentView | 
     ddPlayerId: run.ddPlayerId,
     ddWager: run.ddConfirmed || ddMine ? run.ddWager : null,
     ddConfirmed: run.ddConfirmed,
+    ddMax: ddMine && !run.ddConfirmed ? ddMaxWager(game, s, me!.scorerId, run.clueId) : null,
     question: run.ddPlayerId !== null && !run.ddConfirmed ? null : clue.question,
     options: run.optionsShown && clue.options ? orderOptions(clue.options, run.optionOrder) : null,
     answer: r ? clue.answer : null,

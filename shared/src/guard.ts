@@ -55,6 +55,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
       if (s.phase !== 'board') return 'phase'
       const hit = findClue(game, e.clueId)
       if (!hit) return 'no-clue'
+      if (hit.roundIndex !== s.roundIndex) return 'other-round'
       const resumed = s.runs.some((r) => r.clueId === e.clueId)
       if (hit.clue.dailyDouble && !resumed) return e.ddPlayerId && playerById(s, e.ddPlayerId) ? null : 'dd-player'
       return e.ddPlayerId ? 'not-dd' : null
@@ -114,8 +115,12 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
         if (!run.ddConfirmed) return 'dd-unconfirmed'
       }
       return null
-    case 'judgeOverride':
-      return run ?? s.runs.at(-1) ? null : 'no-clue'
+    case 'judgeOverride': {
+      const r = run ?? s.runs.at(-1)
+      if (!r) return 'no-clue'
+      const known = e.scorerId in r.judgments || r.picks.some((p) => p.scorerId === e.scorerId) || r.queue.some((q) => q.scorerId === e.scorerId)
+      return known ? null : 'no-judgement'
+    }
     case 'timerStart':
       return s.phase === 'clue' || s.phase === 'final' ? null : 'phase'
     case 'timerStop':
@@ -155,6 +160,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     }
     case 'finalReveal':
       if (!s.final || s.final.stage === 'category') return 'phase'
+      if (s.final.stage === 'question' && !s.final.closed) return 'phase'
       return s.final.eligible.includes(e.scorerId) ? null : 'not-eligible'
     case 'finalMark':
       return s.final?.eligible.includes(e.scorerId) ? null : 'not-eligible'

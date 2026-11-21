@@ -156,7 +156,9 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       return
     }
     case 'buzzClose':
-      if (run) run.buzzOpen = false
+      if (!run) return
+      run.buzzOpen = false
+      if (currentAnswerer(run)) run.buzzLocked = true // closing mid-grace fixes #1 instead of leaving the queue unlocked
       return
     case 'choicePick': {
       if (!run || !run.optionsShown) return
@@ -189,6 +191,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'answersClose':
       if (run) closeAnswers(game, run)
       else if (s.final) s.final.closed = true
+      if (e.reason !== 'timer') s.timer = idleTimer()
       return
     case 'correct':
     case 'wrong':
@@ -207,15 +210,16 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       closeAnswers(game, run)
       run.revealed = true
       run.buzzOpen = false
+      s.timer = idleTimer()
       return
     case 'timerStart':
-      s.timer = { status: 'running', durationMs: e.durationMs }
+      s.timer = { status: 'running', durationMs: e.durationMs, remainingMs: null }
       return
     case 'timerStop':
-      if (s.timer.status === 'running') s.timer.status = 'stopped'
+      if (s.timer.status === 'running') s.timer = { ...s.timer, status: 'stopped', remainingMs: e.remainingMs ?? null }
       return
     case 'timerEnd':
-      if (s.timer.status === 'running') s.timer.status = 'ended'
+      if (s.timer.status === 'running') s.timer = { ...s.timer, status: 'ended', remainingMs: 0 }
       return
     case 'ddWager':
       if (!run?.ddPlayerId || run.ddConfirmed || sc(e.playerId) !== sc(run.ddPlayerId)) return
@@ -266,6 +270,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       if (!f || !f.eligible.includes(e.scorerId)) return
       f.stage = 'reveal'
       f.closed = true
+      s.timer = idleTimer()
       const r = (f.revealed[e.scorerId] ??= { answer: false, wager: false })
       r[e.step] = true
       if (e.step === 'answer' && game.final?.kind === 'choice' && !(e.scorerId in f.marks))

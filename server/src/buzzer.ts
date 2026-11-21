@@ -63,6 +63,8 @@ export class Buzzer {
       this.openAtBySeq.set(e.seq, this.now() + e.leadMs)
       this.clearGrace() // a grace timer from the previous window must not lock this one
     }
+    // scheduled one lead ahead like buzzOpen, so every screen shows options at the same instant and speed scoring is fair
+    if (e.type === 'optionsShow') this.optionsShownAt = this.now() + this.leadMs()
     this.sync()
     // Side effects that append more events come last: they re-enter afterEvent.
     const run = this.d.state().current
@@ -75,7 +77,7 @@ export class Buzzer {
   /**
    * Re-derive timing state from the game and keep the timers consistent with it: after every event, and on start-up.
    * - openAt: the window of the latest buzzOpen still in effect (a window with no recorded time is closed, see below).
-   * - optionsShownAt: options shown but no time known (restart, undo) means picks are timed from now.
+   * - optionsShownAt: set at optionsShow; options shown but no time known (restart, undo) means picks are timed from now.
    * - grace: an open, unlocked queue with someone to answer has a pending lock; nothing to lock means no timer.
    * - afterSec: armed while the clue has never opened and isn't played or done.
    */
@@ -109,7 +111,7 @@ export class Buzzer {
     return this.d.append(by, { type: 'buzzOpen', leadMs: this.leadMs() })
   }
 
-  private leadMs(): number {
+  leadMs(): number {
     const lead = this.d.game().settings.buzzLeadMs
     return lead === 'auto' ? autoLeadMs(this.d.rtts()) : lead
   }

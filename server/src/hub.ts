@@ -10,6 +10,7 @@ import {
   parseClientMsg,
   playerById,
   PROTOCOL_VERSION,
+  scorerOf,
   reduce,
   undoTarget,
   viewFor,
@@ -29,6 +30,7 @@ import {
   type State,
 } from '@quiz/shared'
 import { Buzzer } from './buzzer'
+import { Flow } from './flow'
 import { cleanIp, isLoopback, lanIps } from './lan'
 import type { SessionFile, Store } from './store'
 
@@ -73,6 +75,9 @@ interface SharedRuntime {
   base: Omit<Runtime, 'wifiQr' | 'lockedUntil' | 'host'>
 }
 
+/** A dropped phone (Wi-Fi blip, screen lock) is not waited for forever, but not written off at once either. */
+export const DISCONNECT_GRACE_MS = 5000
+
 /** The live game: one session, its event log and state, the buzzer timing, and every connected screen. */
 export class Hub {
   settings: AppSettings
@@ -83,9 +88,13 @@ export class Hub {
   captive: CaptiveStatus = { dns: 'off', http: 'off' }
   readonly bootId = newId() // changes on every server start; phones reset their clock sync when it changes
   readonly buzzer: Buzzer
+  readonly flow: Flow
+  private boardHealth: { tier: 1 | 2 | 3; fps: number } | null = null
+  private boardSocket: WebSocket | null = null // the socket that last reported boardHealth; its close clears it
   private clients = new Map<WebSocket, Client>()
   private health = new Map<Id, PlayerHealth>()
   private beat?: NodeJS.Timeout
+  private graceTimers = new Map<Id, NodeJS.Timeout>() // per player: the everyone-answered re-check after a disconnect
   private pinLockUntil = 0 // ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
   private flushQueued = false
   private flushAll = false
@@ -94,6 +103,7 @@ export class Hub {
     private store: Store,
     private port: () => number,
     private pinDelayMs = 1000,
+    private graceMs = DISCONNECT_GRACE_MS,
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
@@ -108,15 +118,31 @@ export class Hub {
       state: () => this.state,
       events: () => this.events,
       append: (by, p) => this.append(by, p),
-      rtts: () => this.connectedIds().flatMap((id) => (this.health.has(id) ? [this.health.get(id)!.rttMs] : [])),
+      // the worst recent link, jitter included, so the automatic lead covers jittery phones
+      rtts: () =>
+        this.connectedIds().flatMap((id) => {
+          const h = this.health.get(id)
+          return h ? [h.rttMs + h.jitterMs] : []
+        }),
     })
-    // spec §10.5: the server clock restarted, so an open buzz window comes back closed and a running timer paused
-    if (this.state.current?.buzzOpen) this.append('server', { type: 'buzzClose' })
-    if (this.state.timer.status === 'running') this.append('server', { type: 'timerStop' })
-    // a restart mid-grace fixes #1 now, rather than leaving a queue nothing will ever lock
+    this.flow = new Flow({
+      game: () => this.game,
+      state: () => this.state,
+      events: () => this.events,
+      append: (by, p) => this.append(by, p),
+      connectedScorers: () => [...new Set(this.connectedIds().flatMap((id) => (playerById(this.state, id) ? [scorerOf(this.game, this.state, id)] : [])))],
+      optionsShownAt: () => this.buzzer.optionsShownAt,
+    })
+    // spec §10.5: the server clock restarted. A running timer comes back paused with what the wall clock says was left.
+    // First: any other append runs flow.sync(), which would stop a timer it cannot time with nothing left.
+    if (this.state.timer.status === 'running') this.append('server', { type: 'timerStop', remainingMs: this.flow.remainingMs() ?? undefined })
     const cur = this.state.current
-    if (cur && !cur.buzzLocked && !isDone(cur) && currentAnswerer(cur)) this.append('server', { type: 'buzzLock' })
+    // an open buzz window comes back closed; buzzClose itself fixes #1 of an unjudged queue (a restart mid-grace)
+    if (cur?.buzzOpen) this.append('server', { type: 'buzzClose' })
+    // a window that was not open can still hold an unlocked queue (a clue closed mid-grace and reopened): lock it now
+    else if (cur && !cur.buzzLocked && !isDone(cur) && currentAnswerer(cur)) this.append('server', { type: 'buzzLock' })
     this.buzzer.sync() // options shown → picks timed from now; afterSec re-armed for a clue that never opened
+    this.flow.sync() // options auto-show re-armed from now
     if (this.settings.lastGameId !== gameId) this.saveSettings({ ...this.settings, lastGameId: gameId })
   }
 
@@ -167,14 +193,31 @@ export class Hub {
       ws.on('close', () => {
         this.clients.delete(ws)
         if (c.playerId && !this.connectedIds().includes(c.playerId)) this.health.delete(c.playerId)
+        if (ws === this.boardSocket) this.boardSocket = this.boardHealth = null // the broadcast below reaches the hosts
+        if (c.playerId) this.afterDisconnect(c.playerId)
         if (c.role) this.broadcast()
       })
     })
   }
 
+  /** The last one still to answer may have left, but only for good if still gone after the grace. */
+  private afterDisconnect(id: Id): void {
+    clearTimeout(this.graceTimers.get(id))
+    this.graceTimers.set(
+      id,
+      setTimeout(() => {
+        this.graceTimers.delete(id)
+        if (!this.connectedIds().includes(id)) this.flow.checkAllAnswered()
+      }, this.graceMs).unref(), // sockets closed by close() must not keep a dead hub alive
+    )
+  }
+
   close(): void {
     clearInterval(this.beat)
     this.buzzer.close()
+    this.flow.close()
+    for (const t of this.graceTimers.values()) clearTimeout(t)
+    this.graceTimers.clear()
     for (const ws of this.clients.keys()) ws.terminate()
     this.clients.clear()
   }
@@ -188,6 +231,7 @@ export class Hub {
     this.events.push(e)
     this.state = reduce(this.game, this.events) // ponytail: full replay per event; events are human-paced
     this.buzzer.afterEvent(e)
+    this.flow.afterEvent(e)
     this.broadcast()
     return null
   }
@@ -228,6 +272,7 @@ export class Hub {
         connected: this.connectedIds(),
         buzz: { openAt: this.buzzer.openAt, optionsShownAt: this.buzzer.optionsShownAt },
         buzzTest: this.buzzer.test,
+        timer: { endsAt: this.flow.endsAt },
         glass: this.settings.glass,
       },
     }
@@ -246,6 +291,7 @@ export class Hub {
         health: Object.fromEntries(this.health),
         settings: this.settings,
         captive: this.captive,
+        board: this.boardHealth,
       }
     return rt
   }
@@ -300,10 +346,31 @@ export class Hub {
         return
       case 'buzz':
         if (c.role !== 'player' || !c.playerId) return this.error(ws, 'not-joined')
+        // a press re-sent into the next clue must not count (as early, or at all)
+        if (m.clueId !== undefined && m.clueId !== this.state.current?.clueId) return this.error(ws, 'stale')
         return this.pressResult(ws, c, this.buzzer.press(c.playerId, m.pressAt, m.uncertaintyMs, m.seq, recv))
       case 'pick':
         if (c.role !== 'player' || !c.playerId) return this.error(ws, 'not-joined')
+        if (m.clueId !== undefined && m.clueId !== this.state.current?.clueId) return this.error(ws, 'stale')
         return this.pressResult(ws, c, this.buzzer.pick(c.playerId, m.optionId, m.pressAt, m.uncertaintyMs, recv))
+      case 'wager': {
+        if (c.role !== 'player' || !c.playerId) return this.error(ws, 'not-joined')
+        const playerId = c.playerId
+        let err: string | null = 'phase'
+        if (this.state.current?.ddPlayerId) err = this.append(playerId, { type: 'ddWager', playerId, amount: m.amount })
+        else if (this.state.final?.stage === 'category') err = this.append(playerId, { type: 'finalWager', playerId, amount: m.amount })
+        return err ? this.error(ws, err) : undefined
+      }
+      case 'finalAnswer': {
+        if (c.role !== 'player' || !c.playerId) return this.error(ws, 'not-joined')
+        const err = this.append(c.playerId, { type: 'finalAnswer', playerId: c.playerId, text: m.text, optionId: m.optionId })
+        return err ? this.error(ws, err) : undefined
+      }
+      case 'boardHealth':
+        if (c.role !== 'board' && c.role !== 'host') return this.error(ws, 'forbidden') // the host may run the board (/board?host=1)
+        this.boardHealth = { tier: m.tier, fps: m.fps }
+        this.boardSocket = ws
+        return this.broadcast(true)
       case 'buzzTest':
         if (c.role !== 'host') return this.error(ws, 'host-only')
         if (m.action !== 'off' && this.state.phase !== 'lobby') return this.error(ws, 'phase')
@@ -313,8 +380,10 @@ export class Hub {
         return c.role === 'host' ? this.command(ws, m.cmd) : this.error(ws, 'host-only')
       case 'settings':
         return c.role === 'host' ? this.updateSettings(m.patch) : this.error(ws, 'host-only')
-      default:
-        return this.error(ws, 'unsupported', `${m.type} is not available yet`)
+      default: {
+        const _exhaustive: never = m
+        return _exhaustive
+      }
     }
   }
 
@@ -353,6 +422,7 @@ export class Hub {
     c.role = m.role
     this.welcome(ws, c)
     if (c.offered) this.send(ws, { type: 'resumeOffer', playerId: c.offered, name: playerById(this.state, c.offered)!.name })
+    if (c.playerId) this.flow.checkAllAnswered()
     this.broadcast()
   }
 
@@ -384,6 +454,7 @@ export class Hub {
     }
     if (err) return this.error(ws, err)
     c.offered = undefined
+    this.flow.checkAllAnswered()
     for (const [other, oc] of this.clients) if (other !== ws && oc.playerId === playerId && oc.ip === c.ip) other.terminate() // stale socket of the same phone
     this.welcome(ws, c, token)
   }
@@ -395,6 +466,8 @@ export class Hub {
       return
     }
     let p = cmd
+    if (cmd.type === 'timerStop') p = { type: 'timerStop', remainingMs: this.flow.remainingMs() ?? undefined } // the server's clock, never the client's
+    if (cmd.type === 'timerStart' && cmd.durationMs <= 0) p = { type: 'timerStart', durationMs: this.game.settings.timerSec * 1000 }
     if (cmd.type === 'undo') {
       const target = undoTarget(this.events) // never trust the client's targetSeq
       if (target === null) return this.error(ws, 'nothing-to-undo')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scores } from './scoring'
+import { ddMaxWager, scores } from './scoring'
 import { Log, testGame } from './testing'
 import type { EventPayload } from './types'
 import { judgmentsSecret, viewFor, type HostView, type PublicView } from './view'
@@ -7,6 +7,15 @@ import { judgmentsSecret, viewFor, type HostView, type PublicView } from './view
 const started = () => new Log(testGame()).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
 const board = (l: Log) => viewFor(l.game, l.state, 'board') as PublicView
 const player = (l: Log, id: string) => viewFor(l.game, l.state, 'player', id) as PublicView
+
+describe('ddMax', () => {
+  it('goes only to the Daily Double player', () => {
+    const l = started().host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    expect(player(l, 'p1').current!.ddMax).toBe(ddMaxWager(l.game, l.state, 'p1', 'dd200'))
+    expect(player(l, 'p2').current!.ddMax).toBeNull()
+    expect(board(l).current!.ddMax).toBeNull()
+  })
+})
 
 describe('viewFor', () => {
   it('board hides answer, correct option, picks and notes until reveal', () => {
@@ -71,7 +80,7 @@ describe('viewFor', () => {
     expect(v.final!.revealed).toEqual({})
     expect(v.final!.answer).toBeNull()
     expect(player(l, 'p1').final!.myWager).toBe(300)
-    l.host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
     v = board(l)
     expect(v.final!.revealed).toEqual({ p1: { answer: { text: 'Bell' } } })
     expect(v.scores.p1).toBe(500) // mark is hidden until the wager is revealed

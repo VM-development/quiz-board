@@ -7,6 +7,39 @@ import type { Settings } from './types'
 const started = (settings: Partial<Settings> = {}) =>
   new Log(testGame(settings)).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
 
+describe('timer and buzz close', () => {
+  it('timerStop keeps the remaining time and timerStart resumes it', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' })
+    l.host({ type: 'timerStart', durationMs: 20_000 }).host({ type: 'timerStop', remainingMs: 12_345 })
+    expect(l.state.timer).toEqual({ status: 'stopped', durationMs: 20_000, remainingMs: 12_345 })
+    l.host({ type: 'timerStart', durationMs: 12_345 })
+    expect(l.state.timer).toEqual({ status: 'running', durationMs: 12_345, remainingMs: null })
+    l.server({ type: 'timerEnd' })
+    expect(l.state.timer).toEqual({ status: 'ended', durationMs: 12_345, remainingMs: 0 })
+  })
+
+  it('buzzClose during the grace window fixes #1', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).server({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 300).host({ type: 'buzzClose' })
+    expect(l.state.current!.buzzOpen).toBe(false)
+    expect(l.state.current!.buzzLocked).toBe(true)
+  })
+
+  it('a buzzOpen after a locking buzzClose resets the lock and ranks the new wave by press time', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).server({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 300).host({ type: 'buzzClose' })
+    expect(l.state.current!.buzzLocked).toBe(true)
+    l.host({ type: 'buzzOpen', leadMs: 0 })
+    expect(l.state.current!.buzzLocked).toBe(false)
+    l.buzz('p2', 500).buzz('p1', 200).buzz('p3', 350)
+    expect(l.state.current!.queue.map((q) => [q.playerId, q.late])).toEqual([
+      ['p1', false],
+      ['p3', false],
+      ['p2', false],
+    ])
+  })
+})
+
 describe('open clue buzzing', () => {
   it('orders buzzes by reaction time, not arrival order', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 200 })
@@ -133,6 +166,14 @@ describe('MC Everyone answers', () => {
     expect(l.scores).toEqual({ p1: 200, p2: 0, p3: 0 })
   })
 
+  it('answersClose idles the timer unless the timer closed it; reveal idles it', () => {
+    const t = () => openAll().server({ type: 'timerStart', durationMs: 20000 })
+    expect(t().server({ type: 'answersClose', reason: 'all' }).state.timer.status).toBe('idle')
+    const l = t().server({ type: 'timerEnd' }).server({ type: 'answersClose', reason: 'timer' })
+    expect(l.state.timer.status).toBe('ended')
+    expect(l.host({ type: 'reveal' }).state.timer.status).toBe('idle')
+  })
+
   it('mcWrongSubtracts', () => {
     const l = openAll({ mcWrongSubtracts: true }).pick('p2', 'a').host({ type: 'answersClose', reason: 'host' })
     expect(l.scores.p2).toBe(-200)
@@ -197,7 +238,7 @@ describe('final round', () => {
     l.host({ type: 'finalShowQuestion' })
     expect(() => l.add('p1', { type: 'finalAnswer', playerId: 'p1', text: '  ' })).toThrow(/empty/)
     l.add('p1', { type: 'finalAnswer', playerId: 'p1', text: 'Bell' }).add('p2', { type: 'finalAnswer', playerId: 'p2', text: 'Edison' })
-    l.host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p1', correct: true })
     l.host({ type: 'finalReveal', scorerId: 'p2', step: 'answer' }).host({ type: 'finalMark', scorerId: 'p2', correct: false })
     expect(l.scores).toEqual({ p1: 200, p2: 150, p3: 0 })
     l.host({ type: 'showPodium' })
@@ -220,7 +261,7 @@ describe('final round', () => {
     const l = new Log(game).join('Anna').host({ type: 'gameStart' }).host({ type: 'adjust', scorerId: 'p1', delta: 300 })
     l.host({ type: 'finalStart' }).add('p1', { type: 'finalWager', playerId: 'p1', amount: 100 }).host({ type: 'finalShowQuestion' })
     expect(() => l.add('p1', { type: 'finalAnswer', playerId: 'p1', optionId: 'z' })).toThrow(/no-option/)
-    l.add('p1', { type: 'finalAnswer', playerId: 'p1', optionId: 'y' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' })
+    l.add('p1', { type: 'finalAnswer', playerId: 'p1', optionId: 'y' }).host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' })
     expect(l.state.final!.marks).toEqual({ p1: true })
     expect(l.scores.p1).toBe(400)
   })
@@ -323,7 +364,7 @@ describe('final review fixes', () => {
 
   it('a buzz after the clue is done is refused', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
-    l.host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
+    l.buzz('p1', 100).host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
     expect(() => l.buzz('p2', 100)).toThrow(/done/)
   })
 

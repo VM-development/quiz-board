@@ -1,11 +1,18 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import type { PublicView, Runtime } from '@quiz/shared'
+import { optionMarks, phoneScreen, type PublicPlayer, type PublicView, type Runtime } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
+import { useAt } from '../net/useAt'
 import { useServer, type ServerClock } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
+import { Countdown } from '../ui/Countdown'
 import { errorText } from '../ui/errors'
 import { BuzzButton } from './BuzzButton'
+import { FinalAnswerForm } from './FinalAnswerForm'
+import { OptionsPanel } from './OptionsPanel'
+import { StatusCard } from './StatusCard'
+import { WagerForm } from './WagerForm'
+import './play.css'
 
 function Center({ text }: { text: string }) {
   return (
@@ -123,6 +130,12 @@ export function PlayPage() {
   const [declined, setDeclined] = useState(false)
   const [hiddenError, setHiddenError] = useState<typeof s.error>(null)
   useEffect(() => {
+    document.documentElement.dataset.still = '' // static mesh on phones (battery); play.css stops the blobs
+    return () => {
+      delete document.documentElement.dataset.still
+    }
+  }, [])
+  useEffect(() => {
     if (!s.error) return
     const t = window.setTimeout(() => setHiddenError(s.error), 4000) // each error is a new object, so a repeat shows again
     return () => window.clearTimeout(t)
@@ -157,42 +170,94 @@ export function PlayPage() {
 
   const me = s.view.players.find((p) => p.id === s.playerId)
   if (!me) return shell(<Center text="Connecting…" />)
-  const press = (pressAt: number) =>
-    s.sendPress({ type: 'buzz', pressAt, uncertaintyMs: s.clock.uncertainty(), seq: Math.floor(performance.timeOrigin + performance.now()) })
-  const panel = s.runtime
-    ? BuzzPanel({ view: s.view, rt: s.runtime, meId: me.id, color: me.color, clock: s.clock, error: s.error, onPress: press })
-    : null
-  const score = s.view.scores[me.scorerId] ?? 0
-  if (panel)
-    return shell(
-      <main className="phone joined buzzing" style={{ '--c': me.color } as CSSProperties}>
-        <Glass variant="pill" as="header" tint={me.color} className="me">
+  const shownError = s.error && s.error !== hiddenError ? s.error : null
+  return shell(<Joined s={s} view={s.view} me={me} shownError={shownError} />)
+}
+
+type Server = ReturnType<typeof useServer>
+
+/** The in-game phone: header (name, score, countdown) over whatever `phoneScreen` says to show. */
+function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: PublicPlayer; shownError: Server['error'] }) {
+  const rt = s.runtime
+  const { clock } = s
+  const optionsVisible = useAt(rt?.buzz.optionsShownAt ?? null, clock)
+  const score = view.scores[me.scorerId] ?? 0
+  const cur = view.current
+  const screen = phoneScreen(view, optionsVisible)
+  const testing = !!rt?.buzzTest
+  const err = shownError?.code ?? null
+  const formErr = err && ['too-high', 'already', 'phase', 'unsupported'].includes(err) ? shownError : null
+  const style = { '--c': me.color } as CSSProperties
+
+  if (!testing && screen.kind === 'lobby')
+    return (
+      <main className="phone joined" style={style}>
+        <Glass variant="card" hero tint={me.color} className="me-card">
+          <p className="muted">You're in</p>
+          <h1>{me.name}</h1>
+          <p className="score">{score}</p>
+          <p className="muted">Keep this page open, and turn off auto-lock so your screen stays on.</p>
+          {s.status !== 'open' && <p className="warn">Reconnecting…</p>}
+        </Glass>
+      </main>
+    )
+
+  const buzz = (pressAt: number) =>
+    s.sendPress({
+      type: 'buzz',
+      pressAt,
+      uncertaintyMs: clock.uncertainty(),
+      seq: Math.floor(performance.timeOrigin + performance.now()),
+      ...(testing || !cur ? {} : { clueId: cur.clueId }),
+    })
+  const pick = (optionId: string, pressAt: number) => s.sendPress({ type: 'pick', optionId, pressAt, uncertaintyMs: clock.uncertainty(), clueId: cur?.clueId })
+
+  let body: ReactNode = null
+  if (testing || screen.kind === 'buzz') {
+    body = rt ? BuzzPanel({ view, rt, meId: me.id, color: me.color, clock, error: s.error, onPress: buzz }) : null
+  } else if (screen.kind === 'answering') body = <StatusCard text={`${screen.name} is answering`} />
+  else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={screen.text} />
+  else if (screen.kind === 'options') {
+    const options = cur?.options ?? null
+    body = options && cur && (
+      <OptionsPanel key={cur.clueId} options={options} marks={optionMarks(cur)} canPick={screen.canPick} gameId={view.board.gameId} clock={clock} error={s.error} onPick={pick} />
+    )
+  } else if (screen.kind === 'ddWager')
+    body = <WagerForm key={`${cur?.clueId}-${s.status}`} offline={s.status !== 'open'} max={screen.max} current={screen.current} lockOnSend={false} error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
+  else if (screen.kind === 'finalWager')
+    body = <WagerForm key={s.status} offline={s.status !== 'open'} max={screen.max} current={null} lockOnSend error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
+  else if (screen.kind === 'finalAnswer')
+    body = <FinalAnswerForm key={s.status} offline={s.status !== 'open'} gameId={view.board.gameId} options={screen.choice ? (view.final?.options ?? null) : null} error={formErr} onSend={(a) => s.send({ type: 'finalAnswer', ...a })} />
+  else if (screen.kind === 'podium')
+    body = (
+      <Glass variant="card" hero tint={me.color} className="me-card" data-testid="phone-status">
+        <p className="muted">{screen.place ? `Place ${screen.place}` : 'Thanks for playing'}</p>
+        <p className="score">{score}</p>
+      </Glass>
+    )
+
+  const inForm = screen.kind === 'ddWager' || screen.kind === 'finalWager' || screen.kind === 'finalAnswer'
+  return (
+    <main className="phone joined buzzing" style={style}>
+      <header className="play-head">
+        <Glass variant="pill" tint={me.color} className="me">
           <span>{me.name}</span>
           <b>{score}</b>
         </Glass>
-        {panel}
-        {s.status !== 'open' ? (
-          <Glass variant="pill" as="p" className="warn">
-            Reconnecting…
-          </Glass>
-        ) : s.error && s.error !== hiddenError ? (
-          <Glass variant="pill" as="p" className="warn">
-            {errorText(s.error.code)}
-          </Glass>
-        ) : (
-          <span />
-        )}
-      </main>,
-    )
-  return shell(
-    <main className="phone joined" style={{ '--c': me.color } as CSSProperties}>
-      <Glass variant="card" hero tint={me.color} className="me-card">
-        <p className="muted">You're in</p>
-        <h1>{me.name}</h1>
-        <p className="score">{score}</p>
-        <p className="muted">Keep this page open, and turn off auto-lock so your screen stays on.</p>
-        {s.status !== 'open' && <p className="warn">Reconnecting…</p>}
-      </Glass>
-    </main>,
+        <Countdown timer={view.timer} endsAt={rt?.timer.endsAt ?? null} clock={clock} size="phone" />
+      </header>
+      <div className="play-body">{body}</div>
+      {s.status !== 'open' ? (
+        <Glass variant="pill" as="p" className="warn">
+          Reconnecting…
+        </Glass>
+      ) : shownError && !(inForm && formErr) ? (
+        <Glass variant="pill" as="p" className="warn">
+          {errorText(shownError.code)}
+        </Glass>
+      ) : (
+        <span />
+      )}
+    </main>
   )
 }

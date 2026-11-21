@@ -83,7 +83,7 @@ input, select {
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .glass.buzz.armed { --glass-surface: var(--player); --a: 100%; --sheen: transparent; color: var(--player-text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--player) 45%, transparent), 0 0 60px var(--player), var(--drop); }
-.buzz.locked { filter: grayscale(1); }
+.glass.buzz.locked { --glass-surface: var(--glass-base); color: var(--glass-muted); cursor: default; }
 .buzz-msg { font-size: 2rem; font-weight: 800; text-align: center; margin: 0; }
 
 /* Host buzzer test */
