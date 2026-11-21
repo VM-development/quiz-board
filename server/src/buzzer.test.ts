@@ -1,30 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EventPayload, Settings } from '@quiz/shared'
-import { Log, testGame } from '../../shared/src/testing'
-import { Buzzer } from './buzzer'
-
-/** A Buzzer over an in-memory event log (guarded like the hub), with a manual server clock. */
-function rig(settings: Partial<Settings> = {}, pre?: (l: Log) => void, start = true) {
-  const l = new Log(testGame(settings)).join('Anna', 'Ben', 'Chris', 'Dan')
-  if (start) l.host({ type: 'gameStart' })
-  pre?.(l)
-  let t = 10_000
-  const append = (by: string, p: EventPayload): string | null => {
-    try {
-      l.add(by, p)
-    } catch (e) {
-      return (e as Error).message.split(': ').pop() ?? 'error'
-    }
-    b.afterEvent(l.events.at(-1)!)
-    return null
-  }
-  const b: Buzzer = new Buzzer({ game: () => l.game, state: () => l.state, events: () => l.events, rtts: () => [40, 80], now: () => t, append })
-  const undo = () => {
-    l.undo()
-    b.afterEvent(l.events.at(-1)!)
-  }
-  return { l, b, host: (p: EventPayload) => append('host', p), undo, advance: (ms: number) => (t += ms), now: () => t }
-}
+import { rig } from './testHarness'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -170,9 +145,11 @@ describe('Buzzer', () => {
     expect(r.b.pick('p1', 'b', r.now(), 4, r.now())).toBe('not-shown')
     r.host({ type: 'optionsShow' })
     const shown = r.b.optionsShownAt!
-    expect(shown).toBe(r.now())
-    expect(r.b.pick('p1', 'b', shown + 1234, 4, shown + 1300)).toBeNull()
-    expect(r.l.state.current!.picks[0]!.elapsedMs).toBe(1234)
+    expect(shown).toBe(r.now() + 150) // scheduled one lead ahead, so every screen shows options at the same instant
+    expect(r.b.pick('p1', 'b', r.now(), 4, r.now())).toBeNull() // before options appear: clock error, counted as 0
+    expect(r.l.state.current!.picks[0]!.elapsedMs).toBe(0)
+    expect(r.b.pick('p3', 'b', shown + 1234, 4, shown + 1300)).toBeNull()
+    expect(r.l.state.current!.picks[1]!.elapsedMs).toBe(1234)
     expect(r.b.pick('p2', 'a', shown, 4, shown + 2500)).toBe('stale')
   })
 
