@@ -4,7 +4,7 @@ import { Glass } from '../glass/Glass'
 import { Act, type Send } from './CluePanel'
 
 /** Mini grid of the active round (click to open; a Daily Double first asks who plays it), round switcher, final, podium, undo. */
-export function HostGrid({ view, send }: { view: HostView; send: Send }) {
+export function HostGrid({ view, send, testIds = true }: { view: HostView; send: Send; testIds?: boolean }) {
   const { game, state } = view
   const [ask, setAsk] = useState<string | null>(null) // Daily Double tile waiting for a player
   const round = game.rounds[state.roundIndex]
@@ -51,7 +51,7 @@ export function HostGrid({ view, send }: { view: HostView; send: Send }) {
               const err = guard(game, state, { type: 'open', clueId: x.id }, 'host')
               const disabled = !!err && err !== 'dd-player' // a Daily Double only lacks its player here
               return (
-                <div key={x.id} data-testid={`tile-${x.id}`} className="h-tile-wrap">
+                <div key={x.id} data-testid={testIds ? `tile-${x.id}` : undefined} className="h-tile-wrap">
                   <Glass
                     variant="tile"
                     as="button"

@@ -1,16 +1,20 @@
-import { choiceModeOf, findClue, scorerOf, viewFor, type HostView, type PublicView } from '@quiz/shared'
+import { choiceModeOf, findClue, scorerOf, viewFor, type EventPayload, type HostView, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { BuzzPills } from '../ui/BuzzPills'
 import { Act, type Send } from './CluePanel'
 
 function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId: string }) {
   const a = { view, send }
+  const scorerId = scorerOf(view.game, view.state, playerId)
+  const verdict = view.state.current?.judgments[scorerId]
+  // an already-judged scorer is flipped with judgeOverride: `wrong` could reopen buzzers and clear the queue
+  const cmd = (correct: boolean): EventPayload => (verdict === undefined ? { type: correct ? 'correct' : 'wrong', playerId } : { type: 'judgeOverride', scorerId, correct })
   return (
     <span className="h-judge">
-      <Act {...a} cmd={{ type: 'correct', playerId }} testId={`judge-correct-${playerId}`} label="Correct">
+      <Act {...a} cmd={cmd(true)} off={verdict === true} testId={`judge-correct-${playerId}`} label="Correct">
         ✓
       </Act>
-      <Act {...a} cmd={{ type: 'wrong', playerId }} testId={`judge-wrong-${playerId}`} label="Wrong">
+      <Act {...a} cmd={cmd(false)} off={verdict === false} testId={`judge-wrong-${playerId}`} label="Wrong">
         ✗
       </Act>
     </span>
@@ -18,7 +22,7 @@ function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId:
 }
 
 /** Buzz order with judging (spec §5.4, §5.5); a Daily Double has no queue, so its player is judged here directly. */
-export function QueuePanel({ view, send }: { view: HostView; send: Send }) {
+export function QueuePanel({ view, send, testIds = true }: { view: HostView; send: Send; testIds?: boolean }) {
   const { game, state } = view
   const run = state.current
   const clue = run ? findClue(game, run.clueId)?.clue : undefined
@@ -31,7 +35,7 @@ export function QueuePanel({ view, send }: { view: HostView; send: Send }) {
     return (
       <Glass variant="panel" as="section" className="h-queue" aria-label="Daily Double">
         <h2>Daily Double</h2>
-        <Glass variant="pill" tint={p?.color} className="g-pill" data-testid={`buzz-pill-${run.ddPlayerId}`}>
+        <Glass variant="pill" tint={p?.color} className="g-pill" data-testid={testIds ? `buzz-pill-${run.ddPlayerId}` : undefined}>
           <span>{p?.name ?? '?'}</span>
           {verdict !== undefined && <span className="g-icon">{verdict ? '✓' : '✗'}</span>}
           <Judge view={view} send={send} playerId={run.ddPlayerId} />
@@ -46,7 +50,7 @@ export function QueuePanel({ view, send }: { view: HostView; send: Send }) {
       {q.length === 0 ? (
         <p className="muted">{run.buzzOpen ? 'Waiting for buzzes…' : 'Buzzers closed'}</p>
       ) : (
-        <BuzzPills queue={q} players={players} judgments={run.judgments} showTies>
+        <BuzzPills queue={q} players={players} judgments={run.judgments} showTies testIds={testIds}>
           {(e) => {
             const i = q.indexOf(e)
             const prev = q[i - 1]

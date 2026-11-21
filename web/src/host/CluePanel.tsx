@@ -34,7 +34,7 @@ export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: 
       className="h-act"
       data-testid={p.testId}
       disabled={!!err || p.off}
-      title={p.label ?? err ?? undefined}
+      title={p.label ? `${p.label}${err ? ` (${err})` : ''}` : (err ?? undefined)}
       onClick={() => p.send({ type: 'cmd', cmd: p.cmd })}
     >
       {p.children}
@@ -70,7 +70,7 @@ export function SideView({ game, side, label }: { game: Game; side: Side; label:
 const MODE = { open: 'Open', buzz: 'Buzz & choose', all: 'Everyone answers' } as const
 
 /** The open clue: everything the host needs to see, and its controls (spec §5.5, §6.1, §7). */
-export function CluePanel({ view, runtime, send, clock }: { view: HostView; runtime: Runtime; send: Send; clock: ServerClock }) {
+export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: HostView; runtime: Runtime; send: Send; clock: ServerClock; hideSecrets?: boolean }) {
   const { game, state } = view
   const run = state.current
   const hit = run ? findClue(game, run.clueId) : null
@@ -83,11 +83,17 @@ export function CluePanel({ view, runtime, send, clock }: { view: HostView; runt
   const ddName = state.players.find((p) => p.id === dd)?.name
   const options = clue.options ? orderOptions(clue.options, run.optionOrder) : []
   const marks: Record<string, OptionMark> = Object.fromEntries(
-    options.map((o) => [o.id, o.id === clue.correctOptionId ? 'correct' : run.greyed.includes(o.id) ? 'greyed' : 'idle']),
+    options.map((o) => [o.id, o.id === clue.correctOptionId && !hideSecrets ? 'correct' : run.greyed.includes(o.id) ? 'greyed' : 'idle']),
   )
   const pub = run.revealed ? (viewFor(game, state, 'board') as PublicView) : null
   const dist = pub?.current ? distribution(pub.current, pub.players) : null
   const a = { view, send }
+  const answer = <SideView game={game} side={clue.answer} label="Answer" />
+  const note = clue.hostNote && (
+    <p className="h-note">
+      <small className="muted">Note</small> {clue.hostNote}
+    </p>
+  )
 
   return (
     <Glass variant="panel" as="section" className="h-clue" aria-label="Clue">
@@ -108,17 +114,25 @@ export function CluePanel({ view, runtime, send, clock }: { view: HostView; runt
         </p>
       )}
       <SideView game={game} side={clue.question} label="Question" />
-      <SideView game={game} side={clue.answer} label="Answer" />
-      {clue.hostNote && (
-        <p className="h-note">
-          <small className="muted">Note</small> {clue.hostNote}
-        </p>
-      )}
+      {!hideSecrets && answer}
+      {!hideSecrets && note}
       {options.length > 0 && (
         <>
           {!run.optionsShown && <small className="muted">Options (not shown yet)</small>}
           <OptionGrid options={options} marks={marks} size="host" {...(dist ? { distribution: dist } : {})} />
         </>
+      )}
+      {hideSecrets && (
+        <details className="h-secrets">
+          <summary>Show answer</summary>
+          {answer}
+          {note}
+          {clue.correctOptionId && (
+            <p>
+              <small className="muted">Correct option</small> {options.findIndex((o) => o.id === clue.correctOptionId) + 1 > 0 ? String.fromCharCode(65 + options.findIndex((o) => o.id === clue.correctOptionId)) : '?'}
+            </p>
+          )}
+        </details>
       )}
       <div className="h-actions">
         {dd && (

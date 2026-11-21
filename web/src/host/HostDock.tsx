@@ -15,7 +15,7 @@ export function HostDock({ view, runtime, send, clock }: { view: HostView; runti
   const { state } = view
   const p = { view, runtime, send, clock }
   return (
-    <details className="h-dock" open>
+    <details className="h-dock">
       <summary>
         <Glass variant="pill" as="span">
           Host
@@ -30,12 +30,12 @@ export function HostDock({ view, runtime, send, clock }: { view: HostView; runti
           <FinalPanel {...p} />
         ) : state.current ? (
           <>
-            <CluePanel {...p} />
-            <QueuePanel view={view} send={send} />
+            <CluePanel {...p} hideSecrets />
+            <QueuePanel view={view} send={send} testIds={false} />
             <PicksPanel view={view} send={send} />
           </>
         ) : (
-          <HostGrid view={view} send={send} />
+          <HostGrid view={view} send={send} testIds={false} />
         )}
       </div>
     </details>

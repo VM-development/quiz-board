@@ -8,6 +8,7 @@ export function BuzzPills(p: {
   players: PublicPlayer[]
   judgments: Record<string, boolean>
   showTies?: boolean
+  testIds?: boolean
   children?: (e: BuzzEntry) => ReactNode
 }) {
   const ref = useRef<HTMLOListElement>(null)
@@ -20,7 +21,7 @@ export function BuzzPills(p: {
         const player = p.players.find((x) => x.id === e.playerId)
         const verdict = p.judgments[e.scorerId]
         return (
-          <li key={e.playerId} data-flip={e.playerId} data-testid={`buzz-pill-${e.playerId}`}>
+          <li key={e.playerId} data-flip={e.playerId} data-testid={p.testIds === false ? undefined : `buzz-pill-${e.playerId}`}>
             <Glass variant="pill" hero tint={player?.color} className="g-pill">
               <span>
                 {i + 1}. {player?.name ?? '?'} {line.tie && p.showTies ? '≈' : ''}
