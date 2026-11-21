@@ -137,8 +137,8 @@ export const EventPayloadSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('buzz'),
     playerId: pid,
-    reactionMs: z.number(),
-    uncertaintyMs: z.number().min(0),
+    reactionMs: z.number().finite(),
+    uncertaintyMs: z.number().finite().min(0),
     late: z.boolean(),
   }),
   z.object({ type: z.literal('buzzLock') }),
@@ -148,8 +148,8 @@ export const EventPayloadSchema = z.discriminatedUnion('type', [
     type: z.literal('choicePick'),
     playerId: pid,
     optionId: pid,
-    elapsedMs: z.number().min(0),
-    uncertaintyMs: z.number().min(0),
+    elapsedMs: z.number().finite().min(0),
+    uncertaintyMs: z.number().finite().min(0),
   }),
   z.object({ type: z.literal('answersClose'), reason: z.enum(['host', 'timer', 'all']) }),
   z.object({ type: z.literal('correct'), playerId: pid }),
@@ -178,6 +178,6 @@ export const EventPayloadSchema = z.discriminatedUnion('type', [
 ])
 export type EventPayload = z.infer<typeof EventPayloadSchema>
 
-export const EventBaseSchema = z.object({ seq: z.number().int().min(1), t: z.number(), by: z.string().min(1) })
+export const EventBaseSchema = z.object({ seq: z.number().int().min(1), t: z.number().finite(), by: z.string().min(1) })
 export const EventSchema = z.intersection(EventBaseSchema, EventPayloadSchema)
 export type Event = z.infer<typeof EventSchema>
