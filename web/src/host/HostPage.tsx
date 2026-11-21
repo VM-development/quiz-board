@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { PALETTES, gameProblems, type EventPayload } from '@quiz/shared'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
@@ -57,8 +57,16 @@ export function HostPage() {
     }
   }
   const [confirmStart, setConfirmStart] = useState(false)
+  const anyway = useRef<HTMLElement>(null)
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
+  const phase = s.view?.role === 'host' ? s.view.state.phase : undefined
+  useEffect(() => {
+    if (phase !== 'lobby') setConfirmStart(false)
+  }, [phase])
+  useEffect(() => {
+    if (confirmStart) anyway.current?.focus()
+  }, [confirmStart])
   const err = s.error
   const [hidden, setHidden] = useState<typeof err>(null)
   useEffect(() => {
@@ -141,9 +149,11 @@ export function HostPage() {
         ))}
       </Glass>
       {confirmStart && state.phase === 'lobby' && (
-        <Glass variant="panel" as="section" role="alert">
-          <p>{problems} clues have problems. Start anyway?</p>
-          <Glass variant="button" as="button" pressable data-testid="host-start-anyway" onClick={start}>
+        <Glass variant="panel" as="section" role="group" aria-label="Start warning">
+          <p>
+            {problems === 1 ? '1 clue has problems' : `${problems} clues have problems`}. Start anyway?
+          </p>
+          <Glass variant="button" as="button" pressable ref={anyway} data-testid="host-start-anyway" onClick={start}>
             Start anyway
           </Glass>{' '}
           <Glass
