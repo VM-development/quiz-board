@@ -1,0 +1,34 @@
+/* Game widgets (M5). Never opacity/filter/mask on glass; states use tint and strike-through. */
+.g-countdown { position: relative; display: inline-grid; place-items: center; width: 6rem; aspect-ratio: 1; padding: 0; }
+.g-countdown--board { width: max(9vh, 4rem); font-size: max(3vh, 2.2vh); }
+.g-countdown--host { width: 4rem; }
+.g-countdown svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.g-ring-track { fill: none; stroke: color-mix(in srgb, currentColor 25%, transparent); stroke-width: 8; }
+.g-ring { fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; }
+.g-countdown[data-status='stopped'] .g-ring { stroke: #ffd23f; }
+.g-countdown-num { position: relative; font-weight: 800; font-size: 1.8em; font-variant-numeric: tabular-nums; }
+
+.g-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.g-pill { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g-icon { font-weight: 800; }
+
+.g-options { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, 1fr); }
+.g-options--board { grid-template-columns: repeat(auto-fit, minmax(30vw, 1fr)); gap: 1.5vh; font-size: max(3vh, 2.2vh); font-weight: 700; }
+.g-options--host { font-size: 1rem; }
+.g-option-face { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; }
+.g-letter { font-weight: 800; }
+.g-option-text { flex: 1; }
+.g-option--greyed .g-option-text, .g-option--wrong .g-option-text { text-decoration: line-through 0.12em; }
+.g-option--mine .g-option-face:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
+.g-dist { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+.g-bar { height: 0.5rem; border-radius: 99px; background: #fff; min-width: 2px; }
+.g-dots { display: flex; gap: 3px; }
+.g-dots i { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid #fff; }
+
+.g-scores { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.g-score { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 700; }
+.g-score-val { font-variant-numeric: tabular-nums; }
+.g-score-sub { font-weight: 500; }
+.g-score[data-highlight]:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
+
+.style-game { display: grid; gap: 1rem; }

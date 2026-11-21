@@ -1,7 +1,38 @@
 import { useState } from 'react'
-import { PALETTES, PLAYER_COLORS } from '@quiz/shared'
+import { PALETTES, PLAYER_COLORS, type BuzzEntry, type PublicPlayer, type TimerState } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import type { ServerClock } from '../net/useServer'
+import { BuzzPills } from '../ui/BuzzPills'
+import { Countdown } from '../ui/Countdown'
+import { OptionGrid, type OptionMark } from '../ui/OptionGrid'
+import { ScoreStrip } from '../ui/ScoreStrip'
 import { GlassShell, useGlass, type GlassSettings } from '../glass/GlassProvider'
+
+// the style page has no server: a clock on performance.now() stands in
+const clock: ServerClock = { now: () => performance.now(), uncertainty: () => 0 }
+const players: PublicPlayer[] = ['Anna', 'Ben', 'Chris'].map((name, i) => ({ id: `p${i}`, name, color: PLAYER_COLORS[i * 4]!, scorerId: `p${i}` }))
+const queue: BuzzEntry[] = [
+  { playerId: 'p0', scorerId: 'p0', reactionMs: 412, uncertaintyMs: 20, late: false },
+  { playerId: 'p1', scorerId: 'p1', reactionMs: 496, uncertaintyMs: 60, late: false },
+  { playerId: 'p2', scorerId: 'p2', reactionMs: 722, uncertaintyMs: 20, late: false },
+]
+const options = ['Oxygen', 'Carbon dioxide', 'Nitrogen', 'Hydrogen', 'Helium'].map((text, i) => ({ id: `o${i}`, text }))
+const marks: Record<string, OptionMark> = { o0: 'idle', o1: 'mine', o2: 'greyed', o3: 'correct', o4: 'wrong' }
+const distribution = Object.fromEntries(options.map((o, i) => [o.id, { count: i + 1, colors: PLAYER_COLORS.slice(0, i + 1) as unknown as string[] }]))
+
+function GameWidgets() {
+  const [endsAt] = useState(() => performance.now() + 15000)
+  return (
+    <div className="style-game">
+      <Countdown timer={{ status: 'running', durationMs: 15000 }} endsAt={endsAt} clock={clock} size="board" />
+      <Countdown timer={{ status: 'stopped', durationMs: 15000, remainingMs: 7000 } as TimerState} endsAt={null} clock={clock} size="host" />
+      <BuzzPills queue={queue} players={players} judgments={{ p0: false }} showTies />
+      <OptionGrid options={options} marks={marks} distribution={distribution} size="phone" />
+      <OptionGrid options={options.slice(0, 2)} marks={{}} onPick={() => {}} size="phone" />
+      <ScoreStrip players={players} teams={[]} teamMode={false} scores={{ p0: 400, p1: 0, p2: -200 }} highlight={['p0']} />
+    </div>
+  )
+}
 
 function Readout() {
   const g = useGlass()
@@ -115,6 +146,11 @@ export function StylePage() {
               </Glass>
             ))}
           </div>
+
+          <Glass variant="pill" className="style-h">
+            <h2>Game widgets</h2>
+          </Glass>
+          <GameWidgets />
 
           <Glass variant="pill" className="style-h">
             <h2>Panel</h2>
