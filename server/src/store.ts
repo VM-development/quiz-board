@@ -1,10 +1,24 @@
-import { closeSync, existsSync, unlinkSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, cpSync, existsSync, unlinkSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AppSettingsSchema, EventSchema, GameSchema, roomCode, sampleGame, type AppSettings, type Event, type Game, type Id } from '@quiz/shared'
+import {
+  AppSettingsSchema,
+  EventSchema,
+  gameProblems,
+  GameSchema,
+  newId,
+  roomCode,
+  sampleGame,
+  type AppSettings,
+  type Event,
+  type EventPayload,
+  type Game,
+  type GameSummary,
+  type Id,
+} from '@quiz/shared'
 
-const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
-const SAFE_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/
+export const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
+export const SAFE_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/
 
 const SessionFileSchema = z.object({ gameId: z.string(), roomCode: z.string().regex(/^[A-Z]{4}$/), createdAt: z.number() })
 export type SessionFile = z.infer<typeof SessionFileSchema>
@@ -100,6 +114,39 @@ export class Store {
     atomicWrite(join(d, 'game.json'), JSON.stringify(GameSchema.parse(game), null, 2))
   }
 
+  /** Every game that loads, for the library; a corrupt game.json is left out. */
+  summaries(activeId: Id): GameSummary[] {
+    return this.listGames().flatMap((id) => {
+      try {
+        const g = this.loadGame(id)
+        const clues = g.rounds.reduce((n, r) => n + r.categories.reduce((m, c) => m + c.clues.length, 0), 0)
+        return [{ id, title: g.title, rounds: g.rounds.length, clues, problems: gameProblems(g).length, hasFinal: !!g.final, active: id === activeId }]
+      } catch (e) {
+        console.warn(`[store] skipped game ${id}: ${(e as Error).message}`)
+        return []
+      }
+    })
+  }
+
+  /** A copy of the game and its images under a new id (no session). */
+  duplicateGame(from: Id, title?: string): Id {
+    const g = this.loadGame(from)
+    const id = newId()
+    this.saveGame({ ...g, id, title: title ?? `${g.title} (copy)` })
+    cpSync(join(this.gameDir(from), 'images'), join(this.gameDir(id), 'images'), { recursive: true })
+    return id
+  }
+
+  /** Move the game's folder to `trash/<id>-<ts>/`. */
+  trashGame(id: Id): void {
+    mkdirSync(join(this.dir, 'trash'), { recursive: true })
+    renameSync(this.gameDir(id), join(this.dir, 'trash', `${id}-${Date.now()}`))
+  }
+
+  readImage(gameId: Id, name: string): Uint8Array {
+    return readFileSync(this.imagePath(gameId, name))
+  }
+
   imagePath(gameId: Id, name: string): string {
     if (!SAFE_FILE.test(name)) throw new Error(`unsafe image name: ${name}`)
     return join(this.gameDir(gameId), 'images', name)
@@ -143,15 +190,26 @@ export class Store {
   }
 
   createSession(gameId: Id): { session: SessionFile; events: Event[] } {
+    if (existsSync(join(this.sessionDir(gameId), 'session.json'))) throw new Error(`session already exists for ${gameId}`)
+    return this.startSession(gameId, roomCode(), [])
+  }
+
+  /** Archive any existing session.json/events.jsonl (events-<ts>.jsonl) and start a new session with the given room code and seed events. */
+  startSession(gameId: Id, code: string, seed: EventPayload[]): { session: SessionFile; events: Event[] } {
     const d = this.sessionDir(gameId)
-    if (existsSync(join(d, 'session.json'))) throw new Error(`session already exists for ${gameId}`)
     mkdirSync(d, { recursive: true })
     const log = join(d, 'events.jsonl')
-    if (existsSync(log) && statSync(log).size > 0) renameSync(log, join(d, `events-${Date.now()}.jsonl`)) // never truncate an old log
-    const session: SessionFile = { gameId, roomCode: roomCode(), createdAt: Date.now() }
-    atomicWrite(join(d, 'events.jsonl'), '')
+    if (existsSync(log) && statSync(log).size > 0) {
+      let ts = Date.now()
+      while (existsSync(join(d, `events-${ts}.jsonl`))) ts++
+      renameSync(log, join(d, `events-${ts}.jsonl`)) // never truncate an old log
+    }
+    const t = Date.now()
+    const events = seed.map((p, i) => EventSchema.parse({ ...p, seq: i + 1, t, by: 'server' }))
+    const session: SessionFile = { gameId, roomCode: code, createdAt: t }
+    atomicWrite(log, events.map((e) => `${JSON.stringify(e)}\n`).join(''))
     atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
-    return { session, events: [] }
+    return { session, events }
   }
 
   appendEvent(gameId: Id, e: Event): void {

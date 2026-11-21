@@ -95,14 +95,14 @@ export class Hub {
   private health = new Map<Id, PlayerHealth>()
   private beat?: NodeJS.Timeout
   private graceTimers = new Map<Id, NodeJS.Timeout>() // per player: the everyone-answered re-check after a disconnect
-  private pinLockUntil = 0 // ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
+  pinLockUntil = 0 // shared by ws hello and the HTTP API. ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
   private flushQueued = false
   private flushAll = false
 
   constructor(
     private store: Store,
     private port: () => number,
-    private pinDelayMs = 1000,
+    readonly pinDelayMs = 1000,
     private graceMs = DISCONNECT_GRACE_MS,
   ) {
     this.settings = store.loadSettings()
@@ -144,6 +144,61 @@ export class Hub {
     this.buzzer.sync() // options shown → picks timed from now; afterSec re-armed for a clue that never opened
     this.flow.sync() // options auto-show re-armed from now
     if (this.settings.lastGameId !== gameId) this.saveSettings({ ...this.settings, lastGameId: gameId })
+  }
+
+  activeId(): Id {
+    return this.game.id
+  }
+
+  /** Save a game. The active one only in the lobby: then it is re-reduced, timers re-synced and everyone re-sent a view. */
+  setGame(game: Game): 'locked' | null {
+    if (game.id !== this.game.id) {
+      this.store.saveGame(game)
+      return null
+    }
+    if (this.state.phase !== 'lobby') return 'locked'
+    this.store.saveGame(game)
+    this.game = game
+    this.state = reduce(game, this.events)
+    this.buzzer.sync()
+    this.flow.sync()
+    this.broadcast()
+    return null
+  }
+
+  /** Lobby or podium only: switch to game `id` in a new session that keeps the players, teams and room code. */
+  openGame(id: Id): 'phase' | null {
+    if (this.state.phase !== 'lobby' && this.state.phase !== 'podium') return 'phase'
+    this.swap(id)
+    return null
+  }
+
+  /** "Reset board and scores": the active game in a new session (archives the log), at any phase. */
+  resetSession(): void {
+    this.swap(this.game.id)
+  }
+
+  /**
+   * Spec §11.1: the new log starts with the current teams and (non-kicked) players, same ids and tokens, so phones stay
+   * joined under the same room code; scores start at 0. Each client's playerId stays valid, so a broadcast re-sends every view.
+   */
+  private swap(id: Id): void {
+    const game = this.store.loadGame(id)
+    const seed: EventPayload[] = [
+      ...this.state.teams.map((team): EventPayload => ({ type: 'teamCreate', team })),
+      ...this.state.players.map((player): EventPayload => ({ type: 'playerJoin', player })),
+    ]
+    const started = this.store.startSession(id, this.session.roomCode, seed)
+    this.buzzer.close()
+    this.flow.close()
+    this.game = game
+    this.session = started.session
+    this.events = started.events
+    this.state = reduce(game, this.events)
+    this.buzzer.sync()
+    this.flow.sync()
+    if (this.settings.lastGameId !== id) this.saveSettings({ ...this.settings, lastGameId: id })
+    this.broadcast()
   }
 
   lanIp(): string {
