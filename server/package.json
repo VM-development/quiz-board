@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@quiz/shared": "*",
+    "fflate": "^0.8.3",
     "tsx": "^4.19.2",
     "ws": "^8.18.0",
     "zod": "^3.23.8"
