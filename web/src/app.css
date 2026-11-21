@@ -87,3 +87,29 @@ input, select {
 .settings label.check input { width: auto; }
 .settings button[type='submit'] { align-self: flex-start; }
 .pin { display: flex; flex-direction: column; gap: 12px; width: min(320px, 100%); }
+
+```css
+/* Phone buzzer */
+.phone.joined.buzzing { justify-content: space-between; padding-top: 16px; }
+.me { display: flex; justify-content: space-between; width: 100%; font-size: 1.2rem; font-weight: 700; }
+.buzz {
+  width: min(78vmin, 420px); aspect-ratio: 1; border-radius: 50%; border: none;
+  font-size: 2rem; font-weight: 800; color: var(--fg);
+  background: color-mix(in srgb, var(--c) 30%, #1a1f2b);
+  transition: transform 0.08s ease-out, background 0.15s, box-shadow 0.15s;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.buzz.armed { background: var(--c); color: #0b0d12; box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 45%, transparent), 0 0 60px var(--c); }
+.buzz:active:not(:disabled) { transform: scale(0.95); }
+.buzz.locked { background: #3a3f4b; }
+.buzz:disabled { opacity: 0.55; }
+.buzz-msg { font-size: 2rem; font-weight: 800; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .buzz { transition: none; } }
+
+/* Host buzzer test */
+.buzzer-test { display: flex; flex-direction: column; gap: 12px; }
+.buzzer-test .row { display: flex; gap: 8px; }
+.health-table { width: 100%; border-collapse: collapse; }
+.health-table th, .health-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.health-table th { color: var(--muted); font-weight: 600; }
+.order { font-size: 1.2rem; margin: 0; padding-left: 1.4em; }

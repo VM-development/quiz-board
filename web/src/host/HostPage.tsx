@@ -4,6 +4,7 @@ import { useServer } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
 import { errorText } from '../ui/errors'
 import { readPin, savePin } from './pin'
+import { BuzzerTest } from './BuzzerTest'
 import { SettingsForm } from './SettingsForm'
 
 function health(rt: Runtime, id: string): { cls: string; label: string } {
@@ -136,6 +137,7 @@ export function HostPage() {
         </table>
         {state.players.length === 0 && <p className="muted">Nobody has joined yet. Phones join at {rt.joinUrl}</p>}
       </section>
+      {state.phase === 'lobby' && <BuzzerTest state={state} rt={rt} send={s.send} />}
       <SettingsForm host={s.runtime.host} send={s.send} />
     </main>
   )
