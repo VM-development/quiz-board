@@ -68,7 +68,7 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
         </label>
         <label>
           Host PIN (lets other devices open the host screen)
-          <input value={pin} inputMode="numeric" maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder="none" />
+          <input value={pin} inputMode="numeric" minLength={4} maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder="none" />
         </label>
       </fieldset>
       <fieldset>
