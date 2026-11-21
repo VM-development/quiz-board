@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { scores } from './scoring'
 import { Log, testGame } from './testing'
 import type { EventPayload } from './types'
-import { viewFor, type HostView, type PublicView } from './view'
+import { judgmentsSecret, viewFor, type HostView, type PublicView } from './view'
 
 const started = () => new Log(testGame()).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
 const board = (l: Log) => viewFor(l.game, l.state, 'board') as PublicView
@@ -78,6 +79,28 @@ describe('viewFor', () => {
     expect(board(l).final!.revealed.p1!.wager).toBe(300)
     expect(board(l).scores.p1).toBe(800)
   })
+
+  it('Everyone answers: public scores do not move until reveal', () => {
+    const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }).pick('p1', 'b')
+    l.server({ type: 'answersClose', reason: 'timer' })
+    expect(board(l).scores.p1).toBe(0)
+    expect(player(l, 'p2').scores.p1).toBe(0)
+    expect((viewFor(l.game, l.state, 'host') as HostView).scores.p1).toBe(200)
+    l.host({ type: 'reveal' })
+    expect(board(l).scores.p1).toBe(200)
+  })
+
+  it('Daily Double MC: public scores do not move until reveal', () => {
+    const game = testGame()
+    game.rounds[0]!.categories[1]!.clues[0]!.dailyDouble = true
+    const l = new Log(game).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
+    l.host({ type: 'open', clueId: 'buzz100', ddPlayerId: 'p1' }).add('p1', { type: 'ddWager', playerId: 'p1', amount: 50 }).host({ type: 'ddConfirm' })
+    l.host({ type: 'optionsShow' }).pick('p1', 'a')
+    expect(board(l).scores.p1).toBe(0)
+    expect(player(l, 'p1').scores.p1).toBe(0)
+    l.host({ type: 'reveal' })
+    expect(board(l).scores.p1).toBe(-50)
+  })
 })
 
 // Seeded random test: random legal games never leak secrets to the board or phones.
@@ -138,6 +161,7 @@ describe('redaction property', () => {
           expect(JSON.stringify(v.board)).not.toContain('dailyDouble')
           for (const m of json.match(/ANS_SECRET \w+/g) ?? []) expect(allowed.has(m), `${m} leaked at game ${g} step ${step}`).toBe(true)
           if (v.current && !v.current.revealed) expect(v.current.correctOptionId).toBeNull()
+          if (s.current && judgmentsSecret(l.game, s.current)) expect(v.scores).toEqual(scores(l.game, { ...s, current: null }))
           if (v.current && !v.current.revealed && v.current.choiceMode === 'all') expect(v.current.picks).toBeNull()
           for (const [id, r] of Object.entries(v.final?.revealed ?? {})) {
             if (r.wager !== undefined) expect(s.final!.revealed[id]!.wager).toBe(true)

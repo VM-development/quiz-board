@@ -16,6 +16,7 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg('{"type":"warp"}').ok).toBe(false)
     expect(parseClientMsg('{"type":"cmd","cmd":{"type":"adjust","scorerId":"p1","delta":1.5}}').ok).toBe(false)
     expect(parseClientMsg('{"type":"wager","amount":-5}').ok).toBe(false)
+    expect(parseClientMsg('{"type":"ping","t0":1e999}').ok).toBe(false)
     expect(parseClientMsg('"' + 'x'.repeat(70000) + '"')).toEqual({ ok: false, error: 'too-large' })
   })
 })

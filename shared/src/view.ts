@@ -104,12 +104,18 @@ function grid(game: Game): Grid {
   }
 }
 
+/** True while a clue's judgments would give away answers: choice clue, not revealed, and Everyone-answers or Daily Double. */
+export function judgmentsSecret(game: Game, run: ClueRun): boolean {
+  const clue = findClue(game, run.clueId)?.clue
+  return !!clue && !run.revealed && clue.kind === 'choice' && (choiceModeOf(game, clue) === 'all' || run.ddPlayerId !== null)
+}
+
 function currentView(game: Game, s: State, run: ClueRun, me: Me): CurrentView | null {
   const clue = findClue(game, run.clueId)?.clue
   if (!clue) return null
   const mode = clue.kind === 'choice' ? choiceModeOf(game, clue) : null
   const r = run.revealed
-  const secret = !r && (mode === 'all' || (run.ddPlayerId !== null && clue.kind === 'choice'))
+  const secret = judgmentsSecret(game, run)
   const ddMine = !!me && run.ddPlayerId !== null && me.scorerId === scorerOf(game, s, run.ddPlayerId)
   return {
     clueId: clue.id,
@@ -170,7 +176,9 @@ export function viewFor(game: Game, s: State, role: Role, playerId?: Id): View {
   if (role === 'host') return { role, game, state: s, scores: scores(game, s) }
   const me: Me = role === 'player' && playerId ? { playerId, scorerId: scorerOf(game, s, playerId) } : null
   const f = s.final
-  const scoreState: State = f ? { ...s, final: { ...f, marks: pickKeys(f.marks, (id) => !!f.revealed[id]?.wager) } } : s
+  let scoreState: State = f ? { ...s, final: { ...f, marks: pickKeys(f.marks, (id) => !!f.revealed[id]?.wager) } } : s
+  // Hidden judgments must not move public scores before the reveal.
+  if (s.current && judgmentsSecret(game, s.current)) scoreState = { ...scoreState, current: { ...s.current, judgments: {} } }
   return {
     role,
     me,
