@@ -1,4 +1,8 @@
-import { DEFAULT_SETTINGS, type Game, type Settings } from './types'
+import { guard } from './guard'
+import { reduce } from './reducer'
+import { scores } from './scoring'
+import type { State } from './state'
+import { DEFAULT_SETTINGS, type Event, type EventPayload, type Game, type Settings } from './types'
 
 const OPTS = [
   { id: 'a', text: 'Alpha' },
@@ -38,5 +42,45 @@ export function testGame(settings: Partial<Settings> = {}): Game {
       },
     ],
     final: { category: 'Final cat', kind: 'open', question: { text: 'Q final' }, answer: { text: 'ANS_SECRET final' } },
+  }
+}
+
+/** Test helper: builds an event log, running every event through guard() first (use raw() to skip the guard). */
+export class Log {
+  events: Event[] = []
+  private nextPlayer = 1
+  constructor(readonly game: Game) {}
+
+  get state(): State {
+    return reduce(this.game, this.events)
+  }
+  get scores(): Record<string, number> {
+    return scores(this.game, this.state)
+  }
+  add(by: string, p: EventPayload): this {
+    const err = guard(this.game, this.state, p, by)
+    if (err) throw new Error(`${p.type} by ${by}: ${err}`)
+    return this.raw(by, p)
+  }
+  raw(by: string, p: EventPayload): this {
+    this.events.push({ ...p, seq: this.events.length + 1, t: 0, by } as Event)
+    return this
+  }
+  host(p: EventPayload): this {
+    return this.add('host', p)
+  }
+  server(p: EventPayload): this {
+    return this.add('server', p)
+  }
+  join(...names: string[]): this {
+    for (const name of names)
+      this.server({ type: 'playerJoin', player: { id: `p${this.nextPlayer++}`, name, color: '#ff3b30', token: `t-${name}` } })
+    return this
+  }
+  buzz(playerId: string, reactionMs: number, late = false): this {
+    return this.add(playerId, { type: 'buzz', playerId, reactionMs, uncertaintyMs: 5, late })
+  }
+  pick(playerId: string, optionId: string, elapsedMs = 1000): this {
+    return this.add(playerId, { type: 'choicePick', playerId, optionId, elapsedMs, uncertaintyMs: 5 })
   }
 }
