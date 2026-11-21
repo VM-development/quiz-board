@@ -59,11 +59,16 @@ describe('phoneScreen', () => {
   })
 
   it('Buzz & choose: answerer picks, others watch', () => {
-    const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).server({ type: 'buzzLock' })
+    const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).buzz('p2', 400).server({ type: 'buzzLock' })
     expect(screen(l, 'p1', false)).toEqual({ kind: 'wait', text: "You're answering" })
     l.host({ type: 'optionsShow' })
     expect(screen(l, 'p1')).toEqual({ kind: 'options', canPick: true })
     expect(screen(l, 'p2')).toEqual({ kind: 'answering', name: 'Anna' })
+    l.pick('p1', 'a') // wrong; p2 is next in the queue
+    expect(screen(l, 'p2')).toEqual({ kind: 'options', canPick: true })
+    expect(screen(l, 'p1')).toEqual({ kind: 'answering', name: 'Ben' })
+    l.pick('p2', 'b') // wrong too, nobody left
+    expect(screen(l, 'p1')).toEqual({ kind: 'buzz', armed: false, lockedOut: true })
   })
 
   it('Everyone answers: get ready, pick, locked in, result after reveal', () => {
@@ -86,6 +91,22 @@ describe('phoneScreen', () => {
     expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: 'Look at the screen' })
   })
 
+  it('team mode: shared wager, answering, lockout, progress counts teams', () => {
+    const l = new Log(testGame({ teamMode: true })).join('Anna', 'Ben', 'Chris')
+    l.host({ type: 'teamCreate', team: { id: 'red', name: 'Red', color: '#f00' } }).host({ type: 'teamCreate', team: { id: 'blue', name: 'Blue', color: '#00f' } })
+    l.host({ type: 'teamAssign', playerId: 'p1', teamId: 'red' }).host({ type: 'teamAssign', playerId: 'p2', teamId: 'red' }).host({ type: 'teamAssign', playerId: 'p3', teamId: 'blue' }).host({ type: 'gameStart' })
+    l.host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    expect(screen(l, 'p2')).toMatchObject({ kind: 'ddWager' })
+    expect(screen(l, 'p3')).toEqual({ kind: 'answering', name: 'Anna' })
+    l.host({ type: 'close' })
+    l.host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).server({ type: 'buzzLock' })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: "You're answering" })
+    l.host({ type: 'wrong', playerId: 'p1' })
+    expect(screen(l, 'p2')).toEqual({ kind: 'buzz', armed: false, lockedOut: true })
+    l.host({ type: 'close' }).host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }).pick('p1', 'a')
+    expect(progressLine(pv(l, 'p1'), ['p1', 'p2', 'p3'])).toBe('1/2 answered')
+  })
+
   it('final: wager, locked in, not eligible, answer, closed, reveal', () => {
     const l = withFinal()
     expect(screen(l, 'p1')).toEqual({ kind: 'finalWager', max: 100 })
@@ -98,6 +119,16 @@ describe('phoneScreen', () => {
     expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', text: 'Answer locked in' })
     l.host({ type: 'finalReveal', scorerId: 'p1', what: 'answer' } as never)
     expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Reveal' })
+  })
+
+  it('final: time is up, and choice final', () => {
+    const l = withFinal().add('p1', { type: 'finalWager', playerId: 'p1', amount: 50 }).host({ type: 'finalShowQuestion' }).host({ type: 'answersClose', reason: 'host' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: "Time's up" })
+    const g = testGame()
+    Object.assign(g.final!, { kind: 'choice', options: [{ id: 'x', text: 'X' }, { id: 'y', text: 'Y' }], correctOptionId: 'x' })
+    const c = new Log(g).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' }).host({ type: 'open', clueId: 'open100' }).host({ type: 'correct', playerId: 'p1' }).host({ type: 'close' }).host({ type: 'finalStart' })
+    c.add('p1', { type: 'finalWager', playerId: 'p1', amount: 50 }).host({ type: 'finalShowQuestion' })
+    expect(screen(c, 'p1')).toEqual({ kind: 'finalAnswer', choice: true })
   })
 })
 
@@ -112,6 +143,7 @@ describe('optionMarks / distribution / speedRanking', () => {
   it('marks: greyed in Buzz & choose', () => {
     const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).server({ type: 'buzzLock' }).host({ type: 'optionsShow' }).pick('p1', 'a')
     expect(optionMarks(pv(l, 'p2').current!).a).toBe('greyed')
+    expect(optionMarks(pv(l, 'p1').current!).a).toBe('greyed')
   })
   it('distribution is null before reveal, then counts and colours', () => {
     const l = played()
@@ -177,6 +209,8 @@ describe('hostKeyAction', () => {
     expect(key(l, 'T')).toEqual({ cmd: { type: 'timerStop' } })
     l.host({ type: 'timerStop', remainingMs: 4000 })
     expect(key(l, 't')).toEqual({ cmd: { type: 'timerStart', durationMs: 4000 } })
+    l.host({ type: 'timerStart', durationMs: 4000 }).server({ type: 'timerEnd' })
+    expect(key(l, 't')).toEqual({ cmd: { type: 'timerStart', durationMs: 15000 } })
   })
   it('Enter and Backspace judge the current answerer', () => {
     const l = started().host({ type: 'open', clueId: 'open100' })
@@ -197,6 +231,8 @@ describe('hostKeyAction', () => {
     expect(key(l, 'f')).toEqual({ local: 'fullscreen' })
     expect(key(l, 'z')).toEqual({ cmd: { type: 'undo', targetSeq: 1 } })
     expect(hostKeyAction(l.game, l.state, 'z', { shift: false, meta: true, ctrl: false })).toEqual({ cmd: { type: 'undo', targetSeq: 1 } })
+    expect(hostKeyAction(l.game, l.state, 'z', { shift: true, meta: true, ctrl: false })).toBeNull()
+    expect(hostKeyAction(l.game, l.state, 'Z', { shift: true, meta: false, ctrl: true })).toBeNull()
     expect(hostKeyAction(l.game, l.state, 'r', { shift: false, meta: true, ctrl: false })).toBeNull()
   })
   it('refused commands return null (Daily Double unconfirmed)', () => {

@@ -87,8 +87,8 @@ export function optionMarks(cur: CurrentView): OptionMarks {
   for (const o of cur.options ?? []) {
     out[o.id] =
       cur.revealed && o.id === cur.correctOptionId ? 'correct'
-      : o.id === cur.myPick ? (cur.revealed ? 'wrong' : 'mine')
       : cur.greyed.includes(o.id) ? 'greyed'
+      : o.id === cur.myPick ? (cur.revealed ? 'wrong' : 'mine')
       : 'idle'
   }
   return out
@@ -120,7 +120,7 @@ export function hostKeyAction(game: Game, s: State, key: string, mods: { shift: 
   const cmd = (c: EventPayload): HostAction => (guard(game, s, c, 'host') ? null : { cmd: c })
   const run = s.current
   const k = key.length === 1 ? key.toLowerCase() : key
-  if (mods.meta || mods.ctrl) return k === 'z' ? cmd({ type: 'undo', targetSeq: 1 }) : null
+  if (mods.meta || mods.ctrl) return k === 'z' && !mods.shift ? cmd({ type: 'undo', targetSeq: 1 }) : null
   const digit = /^Digit([1-9])$/.exec(key)
   if (digit) {
     const p = s.players[Number(digit[1]) - 1]
@@ -132,7 +132,7 @@ export function hostKeyAction(game: Game, s: State, key: string, mods: { shift: 
     case 'b': return cmd({ type: 'buzzOpen', leadMs: 0 })
     case 'o': return cmd({ type: 'optionsShow' })
     case 'a': return cmd({ type: 'answersClose', reason: 'host' })
-    case 't': return cmd(s.timer.status === 'running' ? { type: 'timerStop' } : { type: 'timerStart', durationMs: s.timer.remainingMs ?? game.settings.timerSec * 1000 })
+    case 't': return cmd(s.timer.status === 'running' ? { type: 'timerStop' } : { type: 'timerStart', durationMs: s.timer.remainingMs || game.settings.timerSec * 1000 })
     case 'Enter': return answerer ? cmd({ type: 'correct', playerId: answerer.playerId }) : null
     case 'Backspace': return answerer ? cmd({ type: 'wrong', playerId: answerer.playerId }) : null
     case 'Escape': return { local: 'escape' }
