@@ -27,9 +27,9 @@ const uniform = (a: number): Record<GlassVariant, number> => ({ tile: a, card: a
 
 /**
  * Opacities are the smallest that keep text and muted text at ≥ 4.5:1 over a pure-white (dark theme) or pure-black
- * (light theme) backdrop, including player-tinted surfaces (see theme.test.ts). Blur and saturation never make the
+ * (light theme) backdrop, including player-tinted surfaces with primary text (muted text on tinted glass is excluded: CSS uses the primary colour there; see theme.test.ts) Blur and saturation never make the
  * backdrop brighter than white or darker than black, so this holds for any mesh frame or clue image. The proof composites
- * tint, then glow, then sheen (both white, sheen at its peak). Dark alpha is 0.75 because at 0.70 a sheen of even 0.04
+ * tint, then glow, then sheen (both white), each proven at 0 and at its peak. Dark alpha is 0.75 because at 0.70 a sheen of even 0.04
  * with the 0.05 glow dropped yellow-tinted surfaces to 4.0:1.
  */
 export const THEMES: Record<ThemeName, ThemeTokens> = {
@@ -47,7 +47,7 @@ export function glassAlpha(theme: ThemeName, variant: GlassVariant, highContrast
 /** Player colours: vivid, distinct, readable as glass tints. */
 export const PLAYER_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#14b8a6',
-  '#06b6d4', '#3b82f6', '#6063f0', '#a855f7', '#ec4899', '#f43f5e',
+  '#06b6d4', '#3b82f6', '#5b5eea', '#a855f7', '#ec4899', '#f43f5e',
 ] as const
 
 /** Label colour on a solid player-colour fill: whichever of white or near-black contrasts more. */
