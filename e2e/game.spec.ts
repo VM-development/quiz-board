@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,15 @@ const ALL_MC = 'space-200' // everyone answers, 200, correct b ("8")
 const DD = 'animals-300' // Daily Double, open
 const RESTART = 'food-100' // open, 100
 const TIMER_SEC = 20 // sample default, used by speed scoring
+
+/** E2E_SHOTS=<dir> saves a numbered full-viewport PNG at each key moment for review; without it this is a no-op. */
+let shotN = 0
+const shot = async (page: Page, name: string) => {
+  const dir = process.env.E2E_SHOTS
+  if (!dir) return
+  mkdirSync(dir, { recursive: true })
+  await page.screenshot({ path: join(dir, `${String(++shotN).padStart(2, '0')}-${name}.png`) })
+}
 
 const { defaultBrowserType: _, ...iPhone } = devices['iPhone 13']
 
@@ -78,6 +87,9 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
         await expect(host.locator('main')).toContainText(name)
         id[name] = srv.hub.state.players.find((p) => p.name === name)!.id
       }
+      await shot(board, 'board-lobby')
+      await shot(host, 'host-lobby')
+      await shot(anna, 'phone-lobby')
       await host.getByTestId('host-action-start').click()
       await expect(board.getByTestId(`tile-${OPEN}`)).toBeVisible()
     })
@@ -96,6 +108,9 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await expect.poll(() => pillOrder(board)).toEqual(order)
       await expect.poll(() => pillOrder(host)).toEqual(order)
       await expect(status(anna)).toHaveText('Ben is answering') // locked
+      await shot(board, 'board-buzz-pills')
+      await shot(host, 'host-buzz-pills')
+      await shot(anna, 'phone-buzz-locked')
       await host.getByTestId(`judge-wrong-${id.Ben}`).click()
       await expectScores({ Ben: -100 })
       await expect(status(ben)).toHaveText('Anna is answering')
@@ -123,6 +138,8 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await expect(board.getByTestId('option-a')).toHaveAttribute('data-mark', 'greyed') // struck through with an icon
       await expect(board.getByTestId('option-a').locator('.g-icon')).toBeVisible()
       await expect(anna.getByTestId('option-b')).toBeVisible()
+      await shot(board, 'board-buzzchoose-wrong')
+      await shot(anna, 'phone-buzzchoose-options')
       await anna.getByTestId('option-b').click()
       await expectScores({ Anna: 500, Ben: -100, Chris: -400 })
       await host.getByTestId('host-action-close').click()
@@ -142,12 +159,16 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await ben.getByTestId('option-b').click()
       await expect(board.getByTestId('answered-count')).toHaveText('3/3 answered')
       await expect(host.getByTestId('host-action-close-answers')).toBeDisabled() // closed by itself
+      await shot(board, 'board-everyone-answered')
+      await shot(anna, 'phone-everyone-lockedin')
       expect(srv.hub.state.current?.answersClosed).toBe(true)
       await host.getByTestId('host-action-reveal').click()
       const speed = board.locator('.b-speed li')
       await expect(speed).toHaveCount(2)
       await expect(speed.nth(0)).toContainText('Anna')
       await expect(speed.nth(1)).toContainText('Ben')
+      await shot(board, 'board-everyone-revealed')
+      await shot(host, 'host-everyone-picks')
       const picks = srv.hub.state.current!.picks
       annaPts = speedPoints(200, picks.find((p) => p.playerId === id.Anna)!.elapsedMs, TIMER_SEC)
       benPts = speedPoints(200, picks.find((p) => p.playerId === id.Ben)!.elapsedMs, TIMER_SEC)
@@ -165,9 +186,12 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await host.getByTestId(`dd-player-${id.Ben}`).click()
       await expect(ben.getByTestId('wager-input')).toBeVisible()
       await expect(status(anna)).toHaveText('Ben is answering')
+      await shot(board, 'board-dd-splash')
+      await shot(ben, 'phone-dd-wager')
       await ben.getByTestId('wager-input').fill('200')
       await ben.getByTestId('wager-submit').click()
       await expect(host.getByTestId('host-action-dd-confirm')).toBeEnabled()
+      await shot(host, 'host-dd-confirm')
       await host.getByTestId('host-action-dd-confirm').click()
       await expect(status(ben)).toHaveText('Answer out loud')
       await host.getByTestId(`judge-correct-${id.Ben}`).click()
@@ -197,6 +221,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       for (const p of [ben, chris]) await expect(status(p)).toHaveText('Anna is answering', { timeout: 15_000 })
       await expect(status(anna)).toHaveText("You're answering", { timeout: 15_000 })
       await expect(ben.getByText('Reconnecting…')).toBeHidden()
+      await shot(ben, 'phone-reconnected')
       await expect.poll(() => pillOrder(host), { timeout: 15_000 }).toEqual([id.Anna])
       await expect.poll(() => pillOrder(board)).toEqual([id.Anna])
       await expect(host.locator('.h-queue h2')).not.toContainText('open') // buzzers came back closed
@@ -216,11 +241,13 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
         [ben, 50],
       ] as const) {
         await expect(p.getByTestId('wager-input')).toBeVisible()
+        if (p === anna) await shot(anna, 'phone-final-wager-form')
         await p.getByTestId('wager-input').fill(String(w))
         await p.getByTestId('wager-submit').click()
         await expect(status(p)).toHaveText('Wager locked in')
       }
       await expect(board.getByText('2/2 locked in')).toBeVisible()
+      await shot(board, 'board-final-wagers-locked')
       await host.getByTestId('host-action-final-question').click()
       for (const [p, a] of [
         [anna, 'Alexander Graham Bell'],
@@ -241,6 +268,8 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
         await host.getByTestId(`final-mark-${id[n]}-${ok ? 'correct' : 'wrong'}`).click()
       }
       await expect(board.locator('.b-final-cards')).toContainText('Alexander Graham Bell')
+      await shot(board, 'board-final-reveal')
+      await shot(host, 'host-final-panel')
       await expectScores({ Anna: annaFinal + 300, Ben: benBefore - 50, Chris: -400 })
     })
 
@@ -248,6 +277,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await host.getByTestId('host-action-podium').click()
       const podium = board.getByTestId('podium')
       await expect(podium).toBeVisible()
+      await shot(board, 'board-podium')
       await expect(podium.locator('.b-step', { has: board.locator('.b-place', { hasText: /^1$/ }) })).toContainText('Anna')
       await expect(podium.getByTestId(`score-${id.Anna}`)).toHaveText(String(annaFinal + 300))
     })
