@@ -24,7 +24,7 @@ function GameWidgets() {
   const [endsAt] = useState(() => performance.now() + 15000)
   return (
     <div className="style-game">
-      <Countdown timer={{ status: 'running', durationMs: 15000 }} endsAt={endsAt} clock={clock} size="board" />
+      <Countdown timer={{ status: 'running', durationMs: 15000, remainingMs: null }} endsAt={endsAt} clock={clock} size="board" />
       <Countdown timer={{ status: 'stopped', durationMs: 15000, remainingMs: 7000 } as TimerState} endsAt={null} clock={clock} size="host" />
       <BuzzPills queue={queue} players={players} judgments={{ p0: false }} showTies />
       <OptionGrid options={options} marks={marks} distribution={distribution} size="phone" />

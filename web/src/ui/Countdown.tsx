@@ -12,8 +12,7 @@ export function Countdown(p: { timer: TimerState; endsAt: number | null; clock: 
   const { timer, endsAt, clock } = p
   const running = timer.status === 'running'
   const now = useServerNow(clock, running)
-  // reads remainingMs without needing it in the shared type yet (Task 1 adds it)
-  const remainingMs = (timer as TimerState & { remainingMs?: number | null }).remainingMs ?? null
+  const remainingMs = timer.remainingMs
   const msLeft =
     timer.status === 'stopped' ? (remainingMs ?? 0) : timer.status === 'ended' ? 0 : endsAt !== null && now !== null ? Math.max(0, endsAt - now) : timer.durationMs
   const secs = Math.ceil(msLeft / 1000)
