@@ -65,6 +65,26 @@ describe('open clue buzzing', () => {
     expect(l.state.current!.queue.map((q) => q.playerId)).toEqual(['p2', 'p1'])
   })
 
+  it('after every queued answer is judged wrong, the next wave is a fresh race after the judged entries', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 400).server({ type: 'buzzLock' }).host({ type: 'wrong', playerId: 'p1' })
+    expect(l.state.current!.buzzLocked).toBe(false)
+    l.buzz('p2', 350).buzz('p3', 300) // both claim to beat the judged p1, and p3 arrives second
+    expect(l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1', 'p3', 'p2'])
+  })
+
+  it('a wrong Buzz & choose pick by the last queued player unlocks the next wave', () => {
+    const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'optionsShow' }).host({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 300).server({ type: 'buzzLock' }).pick('p1', 'a')
+    expect(l.state.current!.buzzLocked).toBe(false)
+  })
+
+  it('kicking the locked answerer with nobody behind unlocks the next wave', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 400).server({ type: 'buzzLock' }).host({ type: 'playerKick', playerId: 'p1' })
+    expect(l.state.current!.buzzLocked).toBe(false)
+  })
+
   it('players can only act as themselves; players cannot send host commands', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
     expect(() => l.add('p2', { type: 'buzz', playerId: 'p1', reactionMs: 1, uncertaintyMs: 1, late: false })).toThrow(/forbidden/)
@@ -245,6 +265,17 @@ describe('reopening a played tile', () => {
     l.host({ type: 'putBack' })
     expect(l.scores.p1).toBe(100)
     expect(l.state.runs).toHaveLength(1)
+  })
+
+  it('a clue closed or put back with buzzers open comes back closed, queue intact', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300)
+    l.host({ type: 'wrong', playerId: 'p1' }).host({ type: 'close' })
+    expect(l.state.runs.at(-1)!.buzzOpen).toBe(false)
+    l.host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).host({ type: 'putBack' })
+    expect(l.state.runs.at(-1)!.buzzOpen).toBe(false)
+    l.host({ type: 'open', clueId: 'open100' })
+    expect(l.state.current!.buzzOpen).toBe(false)
+    expect(l.state.current!.judgments).toEqual({ p1: false })
   })
 })
 

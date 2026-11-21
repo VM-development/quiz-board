@@ -43,9 +43,9 @@ export function isNearTie(a: Timed, b: Timed): boolean {
   return Math.abs(a.reactionMs - b.reactionMs) < a.uncertaintyMs + b.uncertaintyMs
 }
 
-/** A press that arrives after #1 was locked but would have beaten #1 (spec §5.4 step 5). */
-export function isLatePress(locked: boolean, first: Timed | undefined, reactionMs: number): boolean {
-  return locked && first !== undefined && reactionMs < first.reactionMs
+/** A press that arrives after the current answerer was locked but would have beaten them (spec §5.4 step 5). */
+export function isLatePress(locked: boolean, answerer: Timed | undefined, reactionMs: number): boolean {
+  return locked && answerer !== undefined && reactionMs < answerer.reactionMs
 }
 
 /** "0.412 s" for #1, "+0.084 s" for the others (margin behind #1), with a near-tie flag against the entry above. */
