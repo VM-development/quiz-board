@@ -46,7 +46,14 @@ export const api = {
   uploadImage: async (gameId: string, blob: Blob) => (await json<{ path: string }>(await call('POST', `${g(gameId)}/images`, blob))).path,
   exportZip: async (id: string) => {
     const res = await call('GET', `${g(id)}/export`)
-    const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'quiz.quizboard.zip'
+    const cd = res.headers.get('Content-Disposition') ?? ''
+    const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1]
+    let filename = /filename="([^"]+)"/.exec(cd)?.[1] ?? 'quiz.quizboard.zip'
+    try {
+      if (utf8) filename = decodeURIComponent(utf8) // keeps non-Latin titles
+    } catch {
+      // malformed: keep the ASCII name
+    }
     return { blob: await res.blob(), filename }
   },
   importZip: (file: Blob) => call('POST', '/api/import', file).then(json<{ id: string }>),
