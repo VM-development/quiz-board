@@ -15,10 +15,12 @@ import {
   type State,
 } from './state'
 import type { Event, EventPayload, Game, Id } from './types'
+import { undoneSeqs } from './undo'
 
 export function reduce(game: Game, events: Event[]): State {
+  const undone = undoneSeqs(events)
   const s = initialState()
-  for (const e of events) applyEvent(game, s, e)
+  for (const e of events) if (!undone.has(e.seq)) applyEvent(game, s, e)
   return s
 }
 

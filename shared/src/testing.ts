@@ -1,6 +1,7 @@
 import { guard } from './guard'
 import { reduce } from './reducer'
 import { scores } from './scoring'
+import { undoTarget } from './undo'
 import type { State } from './state'
 import { DEFAULT_SETTINGS, type Event, type EventPayload, type Game, type Settings } from './types'
 
@@ -71,6 +72,11 @@ export class Log {
   }
   server(p: EventPayload): this {
     return this.add('server', p)
+  }
+  undo(): this {
+    const target = undoTarget(this.events)
+    if (target === null) throw new Error('nothing to undo')
+    return this.host({ type: 'undo', targetSeq: target })
   }
   join(...names: string[]): this {
     for (const name of names)
