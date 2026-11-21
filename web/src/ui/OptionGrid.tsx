@@ -44,18 +44,18 @@ export function OptionGrid(p: {
                   ✗
                 </span>
               )}
-            </Glass>
-            {dist && (
-              <div className="g-dist">
-                {dist.count > 0 && <div className="g-bar" style={{ width: `${(dist.count / max) * 100}%` }} />}
-                <b className="g-count">{dist.count}</b>
-                <span className="g-dots">
-                  {dist.colors.map((c, j) => (
-                    <i key={j} style={{ background: c }} />
-                  ))}
+              {dist && (
+                <span className="g-dist">
+                  {dist.count > 0 && <i className="g-bar" style={{ width: `${(dist.count / max) * 100}%` }} />}
+                  {dist.count > 0 && <b className="g-count">{dist.count}</b>}
+                  <span className="g-dots">
+                    {dist.colors.map((c, j) => (
+                      <i key={j} style={{ background: c }} />
+                    ))}
+                  </span>
                 </span>
-              </div>
-            )}
+              )}
+            </Glass>
           </div>
         )
       })}

@@ -118,7 +118,7 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 /* Motion: liquid press */
 .glass[data-pressable] { transition: transform 420ms var(--spring), box-shadow 200ms ease-out; }
 .glass[data-pressable]:active:not(:disabled) { transform: scale(0.97, 0.95); transition-duration: 90ms; }
-.glass:disabled { --glass-surface: var(--glass-base); --a: 55%; color: color-mix(in srgb, var(--glass-text) 78%, var(--glass-base)); cursor: default; }
+.glass:disabled { --glass-surface: var(--glass-base); color: var(--glass-muted); cursor: default; }
 .glass:focus-visible {
   outline: 3px solid var(--glass-text); outline-offset: 3px;
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--glass-base) 80%, transparent), var(--drop);

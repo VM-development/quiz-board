@@ -16,7 +16,7 @@
 .g-options { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, 1fr); }
 .g-options--board { grid-template-columns: repeat(auto-fit, minmax(30vw, 1fr)); gap: 1.5vh; font-size: max(3vh, 2.2vh); font-weight: 700; }
 .g-options--host { font-size: 1rem; }
-.g-option-face { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; }
+.g-option-face { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; width: 100%; text-align: left; }
 .g-letter { font-weight: 800; }
 .g-option-text { flex: 1; }
 .g-option-img { max-height: 10vh; max-width: 40%; border-radius: 12px; object-fit: contain; }
@@ -24,8 +24,8 @@
 .g-count { font-variant-numeric: tabular-nums; font-weight: 800; }
 .g-option--greyed .g-option-text, .g-option--wrong .g-option-text { text-decoration: line-through 0.12em; }
 .g-option--mine .g-option-face:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
-.g-dist { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
-.g-bar { height: 0.5rem; border-radius: 99px; background: #fff; }
+.g-dist { flex-basis: 100%; display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+.g-bar { display: block; height: 0.5rem; border-radius: 99px; background: #fff; }
 .g-dots { display: flex; gap: 3px; }
 .g-dots i { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid #fff; }
 

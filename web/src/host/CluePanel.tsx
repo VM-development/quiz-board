@@ -98,6 +98,12 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
     </p>
   )
 
+  const ddLine = dd && (
+    <p className="h-dd">
+      Daily Double: <b>{ddName}</b> · wager{' '}
+      <b>{run.ddWager ?? '…'}</b> (max {ddScorer ? ddMaxWager(game, state, ddScorer, run.clueId) : 0}){run.ddConfirmed ? ' · confirmed' : ''}
+    </p>
+  )
   return (
     <Glass variant="panel" as="section" className="h-clue" aria-label="Clue">
       <header className="h-clue-head">
@@ -110,12 +116,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
           {run.revealed ? ' · revealed' : ''}
         </span>
       </header>
-      {dd && (
-        <p className="h-dd">
-          Daily Double: <b>{ddName}</b> · wager{' '}
-          <b>{run.ddWager ?? '…'}</b> (max {ddScorer ? ddMaxWager(game, state, ddScorer, run.clueId) : 0}){run.ddConfirmed ? ' · confirmed' : ''}
-        </p>
-      )}
+      {ddLine && !(hideSecrets && !run.ddConfirmed) && ddLine}
       <SideView game={game} side={clue.question} label="Question" />
       {!hideSecrets && answer}
       {!hideSecrets && note}
@@ -128,6 +129,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
       {hideSecrets && (
         <details className="h-secrets">
           <summary>Show answer</summary>
+          {!run.ddConfirmed && ddLine}
           {answer}
           {note}
           {clue.correctOptionId && (

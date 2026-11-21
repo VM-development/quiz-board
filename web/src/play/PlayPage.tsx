@@ -223,11 +223,11 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
       <OptionsPanel key={cur.clueId} options={options} marks={optionMarks(cur)} canPick={screen.canPick} gameId={view.board.gameId} clock={clock} error={s.error} onPick={pick} />
     )
   } else if (screen.kind === 'ddWager')
-    body = <WagerForm key={cur?.clueId} max={screen.max} current={screen.current} lockOnSend={false} error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
+    body = <WagerForm key={`${cur?.clueId}-${s.status}`} offline={s.status !== 'open'} max={screen.max} current={screen.current} lockOnSend={false} error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
   else if (screen.kind === 'finalWager')
-    body = <WagerForm max={screen.max} current={null} lockOnSend error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
+    body = <WagerForm key={s.status} offline={s.status !== 'open'} max={screen.max} current={null} lockOnSend error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />
   else if (screen.kind === 'finalAnswer')
-    body = <FinalAnswerForm gameId={view.board.gameId} options={screen.choice ? (view.final?.options ?? null) : null} error={formErr} onSend={(a) => s.send({ type: 'finalAnswer', ...a })} />
+    body = <FinalAnswerForm key={s.status} offline={s.status !== 'open'} gameId={view.board.gameId} options={screen.choice ? (view.final?.options ?? null) : null} error={formErr} onSend={(a) => s.send({ type: 'finalAnswer', ...a })} />
   else if (screen.kind === 'podium')
     body = (
       <Glass variant="card" hero tint={me.color} className="me-card" data-testid="phone-status">

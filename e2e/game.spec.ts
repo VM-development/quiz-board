@@ -186,6 +186,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await host.getByTestId(`dd-player-${id.Ben}`).click()
       await expect(ben.getByTestId('wager-input')).toBeVisible()
       await expect(status(anna)).toHaveText('Ben is answering')
+      await expect(board.getByRole('dialog', { name: 'Daily Double' })).toBeVisible()
       await shot(board, 'board-dd-splash')
       await shot(ben, 'phone-dd-wager')
       await ben.getByTestId('wager-input').fill('200')

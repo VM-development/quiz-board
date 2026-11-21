@@ -36,6 +36,17 @@ describe('Flow', () => {
     expect(h.events().at(-1)).toMatchObject({ type: 'timerEnd', by: 'server' })
   })
 
+  it('no timerEnd fires after an early answersClose', () => {
+    const h = rig({ timerSec: 20 })
+    h.connected.push('p1')
+    h.host({ type: 'open', clueId: 'all200' })
+    h.host({ type: 'optionsShow' })
+    h.append('p1', pick('p1', 'a'))
+    expect(h.state().timer.status).toBe('idle')
+    vi.advanceTimersByTime(30_000)
+    expect(h.events().some((e) => e.type === 'timerEnd')).toBe(false)
+  })
+
   it('closes answers when every connected scorer has picked', () => {
     const h = rig()
     h.connected.push('p1', 'p2')

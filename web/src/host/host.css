@@ -19,7 +19,7 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-rounds { display: flex; flex-wrap: wrap; gap: 6px; }
 .h-round[aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); }
 .h-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
-.h-cat { --pad: 6px; font-size: 0.72rem; font-weight: 700; text-align: center; display: grid; place-items: center; min-height: 3.2em; overflow-wrap: anywhere; }
+.h-cat { --pad: 6px; font-size: 0.72rem; font-weight: 700; text-align: center; display: grid; place-items: center; min-height: 3.2em; overflow-wrap: break-word; hyphens: auto; }
 .h-tile-wrap { display: grid; }
 .h-tile { --pad: 4px; aspect-ratio: 4 / 3; font-size: 1rem; font-weight: 800; display: grid; place-items: center; position: relative; }
 .h-tile[data-played] { --a: 12%; }

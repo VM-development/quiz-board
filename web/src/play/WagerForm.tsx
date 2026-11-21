@@ -3,7 +3,7 @@ import { Glass } from '../glass/Glass'
 import { errorText } from '../ui/errors'
 
 /** Wager entry. Daily Double: can be re-sent until the host confirms. Final: locks once sent. */
-export function WagerForm(p: { max: number; current: number | null; lockOnSend: boolean; error: { code: string } | null; onSubmit: (amount: number) => void }) {
+export function WagerForm(p: { max: number; current: number | null; lockOnSend: boolean; offline?: boolean; error: { code: string } | null; onSubmit: (amount: number) => void }) {
   const [text, setText] = useState(p.current === null ? '' : String(p.current))
   const [sent, setSent] = useState<{ error: object | null } | null>(null) // the error seen when sent
   const [local, setLocal] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
       </label>
       {err && <p className="warn">{err}</p>}
       {isSent && !err && <p className="muted">{p.lockOnSend ? 'Wager sent' : 'Wager sent. You can change it until the host confirms.'}</p>}
-      <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="wager-submit" disabled={locked}>
+      <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="wager-submit" disabled={locked || p.offline}>
         {p.lockOnSend ? 'Lock in wager' : 'Send wager'}
       </Glass>
     </Glass>

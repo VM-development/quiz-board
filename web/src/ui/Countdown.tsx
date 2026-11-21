@@ -14,7 +14,7 @@ export function Countdown(p: { timer: TimerState; endsAt: number | null; clock: 
   const now = useServerNow(clock, running)
   const remainingMs = timer.remainingMs
   const msLeft =
-    timer.status === 'stopped' ? (remainingMs ?? 0) : timer.status === 'ended' ? 0 : endsAt !== null && now !== null ? Math.max(0, endsAt - now) : timer.durationMs
+    timer.status === 'stopped' ? (remainingMs ?? 0) : timer.status === 'ended' ? 0 : endsAt !== null && now !== null ? Math.min(timer.durationMs, Math.max(0, endsAt - now)) : timer.durationMs
   const secs = Math.ceil(msLeft / 1000)
   const beeped = useRef(false)
   const prevMs = useRef<number | null>(null) // null until first render: an already-expired timer must not beep on mount
@@ -22,7 +22,7 @@ export function Countdown(p: { timer: TimerState; endsAt: number | null; clock: 
     const prev = prevMs.current
     prevMs.current = msLeft
     if (msLeft > 0) beeped.current = false
-    else if (running && p.beep && prev !== null && prev > 0 && !beeped.current) {
+    else if ((running || timer.status === 'ended') && p.beep && prev !== null && prev > 0 && !beeped.current) {
       beeped.current = true
       beep()
     }
