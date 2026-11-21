@@ -1,20 +1,16 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { PALETTES, type EventPayload, type Runtime } from '@quiz/shared'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { PALETTES, type EventPayload } from '@quiz/shared'
 import { useServer } from '../net/useServer'
-import { PLAYER_COLORS } from '../ui/colors'
 import { errorText } from '../ui/errors'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
 import { readPin, savePin } from './pin'
 import { BuzzerTest } from './BuzzerTest'
 import { SettingsForm } from './SettingsForm'
-
-function health(rt: Runtime, id: string): { cls: string; label: string } {
-  if (!rt.connected.includes(id)) return { cls: 'off', label: 'offline' }
-  const ms = rt.host?.health[id]?.rttMs
-  if (ms === undefined) return { cls: 'on', label: 'online' }
-  return { cls: ms < 50 ? 'good' : ms < 150 ? 'ok' : 'bad', label: `${ms} ms` }
-}
+import { GameControl } from './GameControl'
+import { PlayersTable } from './ScoresPanel'
+import { TeamsPanel } from './TeamsPanel'
+import './host.css'
 
 function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => void }) {
   const [pin, setPin] = useState('')
@@ -84,10 +80,11 @@ export function HostPage() {
 
   const { state } = s.view
   const rt = s.runtime
+  const board = rt.host?.board // set only after the board stepped its glass down
   const cmd = (c: EventPayload) => s.send({ type: 'cmd', cmd: c })
 
   return shell(
-    <main className="host">
+    <main className={state.phase === 'lobby' ? 'host' : 'host host--game'}>
       <Glass variant="panel" as="header" hero className="host-bar">
         <h1>Quiz Board · host</h1>
         <span>
@@ -96,8 +93,13 @@ export function HostPage() {
         <a href="/board" target="_blank" rel="noreferrer">
           Open board
         </a>
+        {board && (
+          <Glass variant="pill" as="span" className="h-health" title="The board lowered its glass effect to keep up">
+            Board: tier {board.tier}, {Math.round(board.fps)} fps
+          </Glass>
+        )}
         {state.phase === 'lobby' && (
-          <Glass variant="button" as="button" pressable hero onClick={() => cmd({ type: 'gameStart' })}>
+          <Glass variant="button" as="button" pressable hero data-testid="host-action-start" onClick={() => cmd({ type: 'gameStart' })}>
             Start game
           </Glass>
         )}
@@ -107,65 +109,18 @@ export function HostPage() {
           {errorText(err.code)}
         </Glass>
       )}
-      <Glass variant="panel" as="section">
-        <h2>Players ({state.players.length})</h2>
-        <table className="players-table">
-          <tbody>
-            {state.players.map((p) => {
-              const h = health(rt, p.id)
-              return (
-                <tr key={p.id}>
-                  <td>
-                    <select
-                      aria-label={`Colour for ${p.name}`}
-                      className="swatch-select"
-                      style={{ '--c': p.color } as CSSProperties}
-                      value={p.color}
-                      onChange={(e) => cmd({ type: 'playerColor', playerId: p.id, color: e.target.value })}
-                    >
-                      {[...new Set([p.color, ...PLAYER_COLORS])].map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="name">{p.name}</td>
-                  <td>
-                    <span className={`dot ${h.cls}`} /> {h.label}
-                  </td>
-                  <td>
-                    <Glass
-                      variant="button"
-                      as="button"
-                      pressable
-                      onClick={() => {
-                        const name = window.prompt(`Rename ${p.name}`, p.name)
-                        if (name && name.trim() !== p.name) cmd({ type: 'playerRename', playerId: p.id, name: name.trim() })
-                      }}
-                    >
-                      Rename
-                    </Glass>
-                    <Glass
-                      variant="button"
-                      as="button"
-                      pressable
-                      className="danger"
-                      onClick={() => {
-                        if (window.confirm(`Remove ${p.name} from the game?`)) cmd({ type: 'playerKick', playerId: p.id })
-                      }}
-                    >
-                      Kick
-                    </Glass>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        {state.players.length === 0 && <p className="muted">Nobody has joined yet. Phones join at {rt.joinUrl}</p>}
-      </Glass>
-      {state.phase === 'lobby' && <BuzzerTest state={state} rt={rt} send={s.send} />}
+      {state.phase === 'lobby' ? (
+        <>
+          <Glass variant="panel" as="section">
+            <h2>Players ({state.players.length})</h2>
+            <PlayersTable state={state} rt={rt} send={s.send} />
+          </Glass>
+          {s.view.game.settings.teamMode && <TeamsPanel state={state} send={s.send} />}
+          <BuzzerTest state={state} rt={rt} send={s.send} />
+        </>
+      ) : (
+        <GameControl view={s.view} runtime={rt} send={s.send} clock={s.clock} />
+      )}
       <SettingsForm host={s.runtime.host} send={s.send} />
     </main>,
   )

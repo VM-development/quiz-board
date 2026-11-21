@@ -1,1 +1,83 @@
-/* Host page styles (M5). */
+/* Host page styles (M5). Never opacity/filter/mask on glass or its ancestors; states use tint, --glass-surface or outlines. */
+.host.host--game { max-width: none; }
+.h-game { display: grid; gap: 16px; grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.4fr) minmax(300px, 1fr); align-items: start; }
+@media (max-width: 1100px) { .h-game { grid-template-columns: 1fr; } }
+.h-center, .h-side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.h-game h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.h-idle { align-self: flex-start; margin: 0; }
+kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid currentColor; border-radius: 6px; margin-left: 0.3em; }
+
+/* Buttons */
+.h-act, .h-game .glass--button, .h-dock .glass--button { padding: 8px 16px; }
+.h-actions, .h-row-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.h-actions { margin-top: 12px; }
+.h-timer { display: inline-flex; align-items: center; gap: 8px; }
+.h-health { font-size: 0.9rem; }
+
+/* Grid */
+.h-grid-panel { display: flex; flex-direction: column; gap: 10px; }
+.h-rounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.h-round[aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); }
+.h-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
+.h-cat { --pad: 6px; font-size: 0.72rem; font-weight: 700; text-align: center; display: grid; place-items: center; min-height: 3.2em; overflow-wrap: anywhere; }
+.h-tile-wrap { display: grid; }
+.h-tile { --pad: 4px; aspect-ratio: 4 / 3; font-size: 1rem; font-weight: 800; display: grid; place-items: center; position: relative; }
+.h-tile[data-played] { --a: 12%; }
+.h-tile[data-current]:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 2px; }
+.h-dd-mark { position: absolute; top: 2px; right: 6px; font-size: 0.6rem; font-weight: 800; }
+.h-ask { display: flex; flex-direction: column; gap: 8px; }
+.h-ask p { margin: 0; font-weight: 700; }
+
+/* Clue */
+.h-clue { display: flex; flex-direction: column; gap: 10px; }
+.h-clue-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
+.h-side p { margin: 2px 0 0; font-size: 1.15rem; }
+.h-side img { max-width: 100%; max-height: 160px; border-radius: 12px; margin-top: 6px; }
+.h-note, .h-dd { margin: 0; }
+.h-clue small.muted { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* Queue and picks */
+.h-queue .g-pill { flex-wrap: wrap; }
+.h-unc { font-weight: 600; font-size: 0.8rem; }
+.h-badge { font-size: 0.75rem; font-weight: 800; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 99px; }
+.h-judge { display: inline-flex; gap: 6px; margin-left: auto; }
+.h-judge .glass--button, .h-queue .h-act { padding: 4px 12px; }
+.h-table { width: 100%; border-collapse: collapse; }
+.h-table td, .h-table th { padding: 6px; border-bottom: 1px solid var(--rim-lo); text-align: left; }
+.h-table th { color: var(--glass-muted); font-weight: 600; }
+.h-table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h-table .name { font-weight: 700; }
+.h-ranking { margin: 10px 0 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
+
+/* Scores and players */
+.h-score-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.h-score { width: 100%; display: flex; justify-content: space-between; gap: 12px; font-size: 1.05rem; font-weight: 700; }
+.h-score b { font-variant-numeric: tabular-nums; }
+.h-adjust { display: flex; gap: 6px; margin-top: 6px; }
+.h-adjust input { flex: 1; min-width: 0; }
+.h-players { margin-top: 12px; }
+.h-players summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.h-game .players-table td:last-child { white-space: normal; }
+.h-merge { width: auto; margin-left: 8px; padding: 6px 8px; }
+
+/* Teams */
+.h-teams { display: flex; flex-direction: column; gap: 12px; }
+.h-team-form { display: flex; flex-direction: column; gap: 12px; }
+.h-team-form > .glass { align-self: flex-start; }
+
+/* Final */
+.h-final-table td { vertical-align: middle; }
+.h-final-table .h-row-acts { display: table-cell; }
+.h-final-table .h-act { margin: 2px; }
+
+/* Board dock (/board?host=1) */
+.h-dock { position: fixed; right: 16px; bottom: 16px; z-index: 10; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.h-dock summary { list-style: none; cursor: pointer; }
+.h-dock summary::-webkit-details-marker { display: none; }
+.h-dock-body { overflow: auto; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.h-dock h2 { font-size: 1rem; margin: 0 0 8px; }
+
+/* Disabled controls: flat (no rim or drop) with muted text; no opacity, so text keeps its contrast */
+.h-game .glass:disabled, .h-dock .glass:disabled, .h-teams .glass:disabled { color: var(--glass-muted); box-shadow: inset 0 0 0 1.5px var(--rim-lo); }
+.h-final-table .h-row-acts b { margin-right: 6px; }
+.h-teams .swatches { max-width: 360px; }
