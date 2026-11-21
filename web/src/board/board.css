@@ -1,1 +1,115 @@
-/* Board (TV) page styles (M5). */
+/* Board (TV) page styles (M5). Text in vh (min 2.2vh, weight 600-800). Never opacity/filter/mask on glass or its
+   ancestors: states use --a, --glass-surface and tints. */
+.board {
+  height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 1.5vh;
+  padding: 2vh 2vw; overflow: hidden;
+}
+.b-round { font-size: 3.2vh; font-weight: 800; padding: 0.8vh 3.5vh; }
+
+/* Grid: columns 27.5vh wide with 16/7 tiles, so 5 rows plus headers, title and scores fit a 16:9 screen at any
+   resolution (6 columns = 165vh < 96vw); more columns shrink to the screen width */
+.b-grid {
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1.2vh;
+  width: min(96vw, calc(var(--cols) * 27.5vh));
+}
+.b-cat {
+  display: grid; place-items: center; text-align: center; min-height: 9vh; padding: 1vh 1.2vh;
+  font-size: 2.6vh; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere;
+}
+.b-tile {
+  aspect-ratio: 16 / 7; display: grid; place-items: center;
+  font-size: 6vh; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.b-tile.played { --a: 8%; }
+
+.b-scores { margin-top: auto; width: 100%; font-size: 3vh; }
+.b-scores .g-scores { justify-content: center; gap: 1vh 1vw; }
+.b-scores .g-score { padding: 1vh 2.6vh; }
+.b-scores .g-score-sub { font-size: 2.2vh; }
+
+/* Clue */
+.b-clue { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2vw; align-items: start; }
+.b-clue-main { display: flex; flex-direction: column; gap: 2vh; min-width: 0; }
+.b-card { font-size: 2.6vh; }
+.b-card-head { margin: 0; font-size: 2.8vh; font-weight: 700; }
+.b-q { margin: 1.5vh 0 0; font-size: 5vh; font-weight: 800; line-height: 1.2; }
+.b-final-cat { font-size: 7vh; }
+.b-img { display: block; margin-top: 2vh; padding: 0; border: none; background: none; cursor: zoom-in; }
+.b-img img { display: block; max-width: 100%; max-height: 28vh; border-radius: 18px; }
+.b-answer { margin-top: 2vh; }
+.b-a { margin: 0; font-size: 4vh; font-weight: 800; }
+.b-ready, .b-light, .b-progress { font-size: 3vh; font-weight: 700; padding: 1vh 3vh; }
+.b-ready { align-self: flex-start; }
+.b-light {
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--rim-hi),
+    0 0 0 0.5vh #1f9d55,
+    0 0 4vh #1f9d55,
+    var(--drop);
+}
+.b-progress { display: flex; align-items: center; gap: 1.5vh; }
+.b-dots { display: inline-flex; flex-wrap: wrap; gap: 0.6vh; }
+.b-dots i { width: 1.8vh; height: 1.8vh; border-radius: 50%; border: 0.3vh solid; box-sizing: border-box; }
+.b-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2vh; min-width: 22vw; }
+.b-pills { font-size: 3vh; }
+.b-pills .g-pills { gap: 1vh; }
+.b-pills .g-pill { padding: 1vh 2.6vh; }
+.b-speed { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1vh; font-size: 3vh; font-weight: 700; }
+.b-speed .glass { padding: 1vh 2.6vh; font-variant-numeric: tabular-nums; }
+
+/* Options at TV size */
+.board .g-option-face { padding: 2vh 3vh; }
+.board .g-option--correct .g-option-face {
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--rim-hi),
+    0 0 0 0.5vh #1f9d55,
+    0 0 5vh #1f9d55,
+    var(--drop);
+}
+.board .g-dist { gap: 1vh; margin-top: 0.8vh; }
+.board .g-bar { height: 1.2vh; }
+.board .g-dots i { width: 2vh; height: 2vh; }
+
+/* Final */
+.b-final-cards {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5vh;
+  grid-template-columns: repeat(auto-fit, minmax(22vw, 1fr)); font-size: 3vh;
+}
+.b-final-card { display: flex; flex-direction: column; gap: 0.8vh; padding: 1.8vh 2.4vh; }
+
+/* Daily Double splash */
+.b-dd { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--page) 55%, transparent); }
+.b-dd-card { display: flex; flex-direction: column; align-items: center; gap: 3vh; padding: 6vh 10vh; text-align: center; }
+.b-dd-title { margin: 0; font-size: 12vh; font-weight: 800; line-height: 1; }
+.b-dd-name { font-size: 5vh; font-weight: 800; padding: 1vh 4vh; }
+.b-dd-wager { margin: 0; font-size: 5vh; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Image zoom (content layer, not glass) */
+.b-zoom {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 3vh;
+  border: none; background: rgba(0, 0, 0, 0.88); cursor: zoom-out;
+}
+.b-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Podium */
+.b-podium { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
+.b-steps { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2vw; }
+.b-step { width: 24vw; display: flex; flex-direction: column; align-items: center; gap: 1.5vh; padding-top: 3vh; text-align: center; }
+.b-place { font-size: 8vh; font-weight: 800; line-height: 1; }
+.b-podium-name { font-size: 4.5vh; font-weight: 800; overflow-wrap: anywhere; }
+.b-podium-score { font-size: 4vh; font-weight: 800; font-variant-numeric: tabular-nums; }
+.b-rest { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 1vw; font-size: 3vh; font-weight: 700; }
+.b-rest-row { display: flex; align-items: baseline; gap: 1vh; }
+
+/* Tile -> card morph (View Transitions); the FLIP fallback lives in BoardPage */
+::view-transition-group(clue) { animation-duration: 400ms; animation-timing-function: var(--spring); }
+::view-transition-old(clue),
+::view-transition-new(clue) { height: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .b-dd-card { animation: b-dd-in 600ms var(--spring) both; }
+}
+@keyframes b-dd-in {
+  from { transform: scale(0.6); }
+  to { transform: none; }
+}
