@@ -208,7 +208,7 @@ export class Hub {
       setTimeout(() => {
         this.graceTimers.delete(id)
         if (!this.connectedIds().includes(id)) this.flow.checkAllAnswered()
-      }, this.graceMs),
+      }, this.graceMs).unref(), // sockets closed by close() must not keep a dead hub alive
     )
   }
 
