@@ -221,7 +221,7 @@ describe('buzzer engine over real sockets', () => {
     const ov = await h.next('view', (m) => m.runtime.buzz.openAt !== null)
     await sleep(Math.max(0, ov.runtime.buzz.openAt! + 50 - p.c.serverTime()))
     p.c.send({ type: 'buzz', pressAt: p.c.serverTime(), uncertaintyMs: 1, seq: 1 }, 0)
-    await h.next('view', (m) => hv(m).state.current?.queue.length === 1)
+    await h.next('view', (m) => hv(m).state.current?.queue.length === 1 && hv(m).state.current!.buzzLocked)
     const oldBoot = s.hub.bootId
     const s2 = await restart()
     const h2 = await host(s2)
@@ -230,6 +230,46 @@ describe('buzzer engine over real sockets', () => {
     expect(s2.hub.state.current!.queue).toHaveLength(1)
     expect(s2.hub.events.at(-1)!.type).toBe('buzzClose')
     h2.ws.close()
+  })
+
+  it('a restart during the grace window fixes #1', async () => {
+    const s = await boot({ graceMs: 5000 })
+    const h = await host(s)
+    const p = await player(s, 'Anna')
+    await p.c.warmUp(10)
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'open', clueId: 'space-100' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'buzzOpen', leadMs: 0 } }, 0)
+    const ov = await h.next('view', (m) => m.runtime.buzz.openAt !== null)
+    await sleep(Math.max(0, ov.runtime.buzz.openAt! + 50 - p.c.serverTime()))
+    p.c.send({ type: 'buzz', pressAt: p.c.serverTime(), uncertaintyMs: 1, seq: 1 }, 0)
+    await h.next('view', (m) => hv(m).state.current?.queue.length === 1)
+    expect(s.hub.state.current!.buzzLocked).toBe(false)
+    const s2 = await restart()
+    expect(s2.hub.state.current!.buzzLocked).toBe(true)
+    expect(s2.hub.state.current!.buzzOpen).toBe(false)
+  })
+
+  it('after a restart with MC options shown, a pick is accepted with no host action', async () => {
+    const s = await boot()
+    const h = await host(s)
+    const { id } = await player(s, 'Anna')
+    const token = s.hub.state.players[0]!.token
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'open', clueId: 'space-200' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'optionsShow' } }, 0)
+    await h.next('view', (m) => m.runtime.buzz.optionsShownAt !== null)
+    const s2 = await restart()
+    const n = s2.hub.events.length
+    const h2 = await host(s2)
+    // the same phone comes back by token: nothing is appended, so only the restart itself can arm picks
+    const c = await SimClient.open(s2.port)
+    c.send({ type: 'hello', v: 1, role: 'player', room: s2.hub.session.roomCode, token }, 0)
+    expect((await c.next('welcome')).you.playerId).toBe(id)
+    await c.warmUp(10)
+    c.send({ type: 'pick', optionId: 'b', pressAt: c.serverTime(), uncertaintyMs: 1 }, 0)
+    await h2.next('view', (m) => (hv(m).state.current?.picks.length ?? 0) === 1)
+    expect(s2.hub.events.length).toBe(n + 1)
   })
 
   it('reopens after a wrong answer when afterWrong is "reopen"', async () => {

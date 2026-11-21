@@ -255,7 +255,7 @@ describe('server', () => {
     await h.next('view', (m) => m.runtime.host?.health[p.playerId]?.rttMs === 42)
   })
 
-  it('answers buzz/pick/wager with "unsupported" until later milestones', async () => {
+  it('answers wager and finalAnswer with "unsupported" until later milestones', async () => {
     const p = await joined('Anna')
     p.tc.send({ type: 'wager', amount: 10 })
     expect((await p.tc.next('error')).code).toBe('unsupported')

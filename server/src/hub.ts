@@ -2,7 +2,9 @@ import type { IncomingMessage } from 'node:http'
 import { performance } from 'node:perf_hooks'
 import { WebSocket, type WebSocketServer } from 'ws'
 import {
+  currentAnswerer,
   guard,
+  isDone,
   newId,
   newToken,
   parseClientMsg,
@@ -104,12 +106,17 @@ export class Hub {
     this.buzzer = new Buzzer({
       game: () => this.game,
       state: () => this.state,
+      events: () => this.events,
       append: (by, p) => this.append(by, p),
       rtts: () => this.connectedIds().flatMap((id) => (this.health.has(id) ? [this.health.get(id)!.rttMs] : [])),
     })
     // spec §10.5: the server clock restarted, so an open buzz window comes back closed and a running timer paused
     if (this.state.current?.buzzOpen) this.append('server', { type: 'buzzClose' })
     if (this.state.timer.status === 'running') this.append('server', { type: 'timerStop' })
+    // a restart mid-grace fixes #1 now, rather than leaving a queue nothing will ever lock
+    const cur = this.state.current
+    if (cur && !cur.buzzLocked && !isDone(cur) && currentAnswerer(cur)) this.append('server', { type: 'buzzLock' })
+    this.buzzer.sync() // options shown → picks timed from now; afterSec re-armed for a clue that never opened
     if (this.settings.lastGameId !== gameId) this.saveSettings({ ...this.settings, lastGameId: gameId })
   }
 
@@ -180,7 +187,7 @@ export class Hub {
     this.store.appendEvent(this.game.id, e)
     this.events.push(e)
     this.state = reduce(this.game, this.events) // ponytail: full replay per event; events are human-paced
-    this.buzzer.afterEvent(p)
+    this.buzzer.afterEvent(e)
     this.broadcast()
     return null
   }
@@ -196,10 +203,14 @@ export class Hub {
   private flush(): void {
     const onlyHosts = !this.flushAll
     this.flushQueued = this.flushAll = false
-    const shared = this.sharedRuntime()
-    for (const [ws, c] of this.clients) {
-      if (!c.role || (onlyHosts && c.role !== 'host')) continue
-      this.send(ws, { type: 'view', seq: this.events.length, ...this.snapshot(c, shared) })
+    try {
+      const shared = this.sharedRuntime()
+      for (const [ws, c] of this.clients) {
+        if (!c.role || (onlyHosts && c.role !== 'host')) continue
+        this.send(ws, { type: 'view', seq: this.events.length, ...this.snapshot(c, shared) })
+      }
+    } catch (e) {
+      console.warn('[hub] broadcast failed:', e) // a microtask: outside onMessage's try/catch, so it would crash the server
     }
   }
 

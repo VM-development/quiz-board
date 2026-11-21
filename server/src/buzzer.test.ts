@@ -5,7 +5,7 @@ import { Buzzer } from './buzzer'
 
 /** A Buzzer over an in-memory event log (guarded like the hub), with a manual server clock. */
 function rig(settings: Partial<Settings> = {}, pre?: (l: Log) => void, start = true) {
-  const l = new Log(testGame(settings)).join('Anna', 'Ben', 'Chris')
+  const l = new Log(testGame(settings)).join('Anna', 'Ben', 'Chris', 'Dan')
   if (start) l.host({ type: 'gameStart' })
   pre?.(l)
   let t = 10_000
@@ -15,11 +15,15 @@ function rig(settings: Partial<Settings> = {}, pre?: (l: Log) => void, start = t
     } catch (e) {
       return (e as Error).message.split(': ').pop() ?? 'error'
     }
-    b.afterEvent(p)
+    b.afterEvent(l.events.at(-1)!)
     return null
   }
-  const b: Buzzer = new Buzzer({ game: () => l.game, state: () => l.state, rtts: () => [40, 80], now: () => t, append })
-  return { l, b, host: (p: EventPayload) => append('host', p), advance: (ms: number) => (t += ms), now: () => t }
+  const b: Buzzer = new Buzzer({ game: () => l.game, state: () => l.state, events: () => l.events, rtts: () => [40, 80], now: () => t, append })
+  const undo = () => {
+    l.undo()
+    b.afterEvent(l.events.at(-1)!)
+  }
+  return { l, b, host: (p: EventPayload) => append('host', p), undo, advance: (ms: number) => (t += ms), now: () => t }
 }
 
 beforeEach(() => vi.useFakeTimers())
@@ -163,6 +167,7 @@ describe('Buzzer', () => {
   it('times a pick from when options were shown', () => {
     const r = rig()
     r.host({ type: 'open', clueId: 'all200' })
+    expect(r.b.pick('p1', 'b', r.now(), 4, r.now())).toBe('not-shown')
     r.host({ type: 'optionsShow' })
     const shown = r.b.optionsShownAt!
     expect(shown).toBe(r.now())
@@ -221,7 +226,7 @@ describe('Buzzer', () => {
     const r = rig({}, undefined, false)
     r.b.setTest('on')
     r.l.host({ type: 'gameStart' })
-    r.b.afterEvent({ type: 'gameStart' })
+    r.b.afterEvent(r.l.events.at(-1)!)
     expect(r.b.test).toBeNull()
   })
 
@@ -245,9 +250,143 @@ describe('Buzzer', () => {
   it('after a restart with options already shown, picks are timed from when the server came back', () => {
     const r = rig({}, (l) => l.host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }))
     expect(r.b.optionsShownAt).toBeNull()
-    r.b.afterEvent({ type: 'reveal' } as never) // any event syncs the timing state
+    r.b.sync() // what the hub does on start
     const shown = r.b.optionsShownAt!
     expect(shown).toBe(r.now())
     expect(r.b.pick('p1', 'b', shown + 500, 4, shown + 520)).toBeNull()
+  })
+
+  it('the next wave after everyone queued was judged wrong is a fresh race ranked by press time', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'queue' })
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    const o = r.b.openAt!
+    r.b.press('p1', o + 300, 4, 1, o + 310)
+    vi.advanceTimersByTime(300)
+    expect(r.l.state.current!.buzzLocked).toBe(true)
+    r.host({ type: 'wrong', playerId: 'p1' })
+    // Ben presses at +3000 but his message is slow; Chris presses later at +3050 and arrives first
+    expect(r.b.press('p3', o + 3050, 4, 1, o + 3060)).toBeNull()
+    expect(r.b.press('p2', o + 3000, 4, 1, o + 3100)).toBeNull()
+    expect(r.l.state.current!.buzzLocked).toBe(false)
+    vi.advanceTimersByTime(299)
+    expect(r.l.state.current!.buzzLocked).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(r.l.state.current!.buzzLocked).toBe(true)
+    // after this wave's lock, a press that beats the current answerer (Ben) is late, never one that only beats judged Anna
+    r.b.press('p4', o + 2990, 4, 1, o + 3400)
+    expect(r.l.state.current!.queue.map((q) => [q.playerId, q.late])).toEqual([
+      ['p1', false],
+      ['p2', false],
+      ['p4', true],
+      ['p3', false],
+    ])
+  })
+
+  it('a wrong judged during the grace window cancels that lock; the next wave gets its own', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'queue' })
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    const o = r.b.openAt!
+    r.b.press('p1', o + 300, 4, 1, o + 310)
+    vi.advanceTimersByTime(100)
+    r.host({ type: 'wrong', playerId: 'p1' })
+    vi.advanceTimersByTime(250) // the first wave's timer would have fired here
+    expect(r.l.state.current!.buzzLocked).toBe(false)
+    r.b.press('p3', o + 700, 4, 1, o + 710)
+    r.b.press('p2', o + 650, 4, 1, o + 760)
+    vi.advanceTimersByTime(300)
+    expect(r.l.state.current!.buzzLocked).toBe(true)
+    expect(r.l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  it('an undo that brings back an unlocked queue re-arms its grace lock', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'reopen' })
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    r.b.press('p1', r.b.openAt! + 200, 4, 1, r.b.openAt! + 210)
+    vi.advanceTimersByTime(100)
+    r.host({ type: 'wrong', playerId: 'p1' }) // before the lock: reopens, clearing the timer
+    r.undo()
+    expect(r.l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1'])
+    vi.advanceTimersByTime(300)
+    expect(r.l.state.current!.buzzLocked).toBe(true)
+  })
+
+  it('undoing a wrong that reopened restores the earlier openAt, and presses are timed against it', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'reopen' })
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    const o1 = r.b.openAt!
+    r.b.press('p1', o1 + 300, 4, 1, o1 + 310)
+    r.b.press('p2', o1 + 500, 4, 1, o1 + 510)
+    vi.advanceTimersByTime(300)
+    r.advance(5000)
+    r.host({ type: 'wrong', playerId: 'p1' })
+    expect(r.b.openAt).toBe(r.now() + 150)
+    r.undo()
+    expect(r.b.openAt).toBe(o1)
+    expect(r.l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1', 'p2'])
+    r.advance(200)
+    expect(r.b.press('p3', r.now(), 4, 1, r.now() + 5)).toBeNull()
+    expect(r.l.state.current!.queue.map((q) => [q.playerId, q.reactionMs])).toEqual([
+      ['p1', 300],
+      ['p2', 500],
+      ['p3', r.now() - o1],
+    ])
+  })
+
+  it('undoing a correct gives back the original openAt, not now', () => {
+    const r = rig()
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    const o = r.b.openAt!
+    r.b.press('p1', o + 300, 4, 1, o + 310)
+    r.advance(3000)
+    r.host({ type: 'correct', playerId: 'p1' })
+    expect(r.b.openAt).toBeNull()
+    r.advance(1000)
+    r.undo()
+    expect(r.b.openAt).toBe(o)
+  })
+
+  it('reopening a played clue does not auto-open (onClue) and keeps its queue', () => {
+    const r = rig({ buzzOpenMode: { kind: 'onClue' }, graceMs: 300 })
+    r.host({ type: 'open', clueId: 'open100' })
+    const o = r.b.openAt!
+    r.b.press('p1', o + 300, 4, 1, o + 310)
+    vi.advanceTimersByTime(300)
+    r.host({ type: 'wrong', playerId: 'p1' })
+    r.host({ type: 'close' })
+    r.host({ type: 'open', clueId: 'open100' })
+    expect(r.l.state.current!.buzzOpen).toBe(false)
+    expect(r.l.state.current!.queue).toHaveLength(1)
+    expect(r.l.events.at(-1)!.type).toBe('open')
+    expect(r.b.openAt).toBeNull()
+  })
+
+  it('sync() re-arms afterSec for a clue that never opened (restart)', () => {
+    const r = rig({ buzzOpenMode: { kind: 'afterSec', sec: 2 } }, (l) => l.host({ type: 'open', clueId: 'open100' }))
+    r.b.sync()
+    vi.advanceTimersByTime(1999)
+    expect(r.l.state.current!.buzzOpen).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(r.l.state.current!.buzzOpen).toBe(true)
+  })
+
+  it('a wrong Buzz & choose pick reopens buzzers when afterWrong is "reopen"', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'reopen' })
+    r.host({ type: 'open', clueId: 'buzz100' })
+    r.host({ type: 'optionsShow' })
+    r.b.open('host')
+    r.b.press('p1', r.b.openAt! + 200, 4, 1, r.b.openAt! + 210)
+    vi.advanceTimersByTime(300)
+    r.advance(1000)
+    expect(r.b.pick('p1', 'a', r.now(), 4, r.now() + 5)).toBeNull()
+    const last = r.l.events.at(-1)!
+    expect([last.type, last.by]).toEqual(['buzzOpen', 'server'])
+    expect(r.b.openAt).toBe(r.now() + 150)
+    expect(r.l.state.current!.queue).toEqual([])
+    expect(r.l.state.current!.greyed).toEqual(['a'])
   })
 })
