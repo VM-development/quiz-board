@@ -17,7 +17,8 @@
     "start": "npm start -w server",
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
-    "fps": "tsx e2e/fps.ts"
+    "fps": "tsx e2e/fps.ts",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
