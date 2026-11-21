@@ -255,10 +255,12 @@ describe('server', () => {
     await h.next('view', (m) => m.runtime.host?.health[p.playerId]?.rttMs === 42)
   })
 
-  it('answers wager and finalAnswer with "unsupported" until later milestones', async () => {
+  it('refuses a wager outside a Daily Double or the final wager stage, and a final answer outside the final', async () => {
     const p = await joined('Anna')
     p.tc.send({ type: 'wager', amount: 10 })
-    expect((await p.tc.next('error')).code).toBe('unsupported')
+    expect((await p.tc.next('error')).code).toBe('phase')
+    p.tc.send({ type: 'finalAnswer', text: 'X' })
+    expect((await p.tc.next('error')).code).toBe('phase')
   })
 
   it('closes sockets that send oversized messages', async () => {

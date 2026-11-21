@@ -24,6 +24,20 @@ describe('timer and buzz close', () => {
     expect(l.state.current!.buzzOpen).toBe(false)
     expect(l.state.current!.buzzLocked).toBe(true)
   })
+
+  it('a buzzOpen after a locking buzzClose resets the lock and ranks the new wave by press time', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).server({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 300).host({ type: 'buzzClose' })
+    expect(l.state.current!.buzzLocked).toBe(true)
+    l.host({ type: 'buzzOpen', leadMs: 0 })
+    expect(l.state.current!.buzzLocked).toBe(false)
+    l.buzz('p2', 500).buzz('p1', 200).buzz('p3', 350)
+    expect(l.state.current!.queue.map((q) => [q.playerId, q.late])).toEqual([
+      ['p1', false],
+      ['p3', false],
+      ['p2', false],
+    ])
+  })
 })
 
 describe('open clue buzzing', () => {
