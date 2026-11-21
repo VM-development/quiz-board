@@ -10,3 +10,6 @@
 .lib-rename input { flex: 1; min-width: 0; }
 .lib-why { flex-basis: 100%; color: var(--glass-muted); }
 .host-tabs [aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); text-decoration: none; }
+
+/* the editor needs the room: widen the host page on the Edit tab */
+.host.host--wide { max-width: 1440px; }

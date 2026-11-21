@@ -121,7 +121,7 @@ export function HostPage() {
   }
 
   return shell(
-    <main className={state.phase === 'lobby' ? 'host' : 'host host--game'}>
+    <main className={`host${state.phase === 'lobby' ? '' : ' host--game'}${tab === 'edit' ? ' host--wide' : ''}`}>
       <Glass variant="panel" as="header" hero className="host-bar">
         <h1>Quiz Board · host</h1>
         <span>
