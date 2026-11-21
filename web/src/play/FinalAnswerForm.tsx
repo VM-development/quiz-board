@@ -1,0 +1,47 @@
+import { useState, type FormEvent } from 'react'
+import type { Option } from '@quiz/shared'
+import { Glass } from '../glass/Glass'
+import { errorText } from '../ui/errors'
+import { OptionGrid } from '../ui/OptionGrid'
+
+/** Final answer: a text box, or the options for a choice final. Locks locally once sent. */
+export function FinalAnswerForm(p: { options: Option[] | null; error: { code: string } | null; onSend: (a: { text?: string; optionId?: string }) => void }) {
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState<string | boolean>(false)
+  const [stale] = useState(p.error) // an error from before this form opened is not about it
+  const err = p.error && p.error !== stale ? errorText(p.error.code) : null
+  if (p.options)
+    return (
+      <>
+        <OptionGrid
+          options={p.options}
+          marks={typeof sent === 'string' ? { [sent]: 'mine' } : {}}
+          size="phone"
+          disabled={sent !== false}
+          onPick={(optionId) => {
+            setSent(optionId)
+            p.onSend({ optionId })
+          }}
+        />
+        {err && <p className="warn">{err}</p>}
+      </>
+    )
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!text.trim() || sent) return
+    setSent(true)
+    p.onSend({ text: text.trim() })
+  }
+  return (
+    <Glass variant="panel" as="form" className="join play-form" onSubmit={submit}>
+      <label>
+        Your answer
+        <input data-testid="final-answer-input" value={text} maxLength={200} disabled={!!sent} autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
+      </label>
+      {err && <p className="warn">{err}</p>}
+      <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="final-answer-submit" disabled={!!sent || !text.trim()}>
+        Lock in answer
+      </Glass>
+    </Glass>
+  )
+}

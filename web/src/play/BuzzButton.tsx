@@ -45,8 +45,8 @@ export function BuzzButton(p: Props) {
   const text = p.label ?? (pressed ? 'Buzzed!' : locked ? 'Too early, wait' : armed ? 'BUZZ' : 'Get ready')
 
   const down = () => {
+    const t = p.clock.now() // first thing: the press time
     if (p.disabled || pressed) return
-    const t = p.clock.now()
     if (t === null) return
     navigator.vibrate?.(30) // Android only; iOS ignores it
     if (armed) setSent({ openAt: p.openAt, lockedUntil: p.lockedUntil, error, at: performance.now() })
@@ -59,6 +59,7 @@ export function BuzzButton(p: Props) {
       as="button"
       hero
       pressable
+      data-testid="buzz-button"
       tint={p.color}
       className={`buzz${armed && !pressed && !locked ? ' armed' : ''}${locked ? ' locked' : ''}`}
       disabled={p.disabled}
