@@ -89,12 +89,16 @@ function BuzzPanel(props: {
   }
   const cur = view.current
   if (view.phase !== 'clue' || !cur) return null
-  if (cur.ddPlayerId) return <p className="buzz-msg">Daily Double</p>
-  if (cur.kind === 'choice' && cur.choiceMode === 'all') return <p className="buzz-msg">Look at the TV</p>
+  if (cur.ddPlayerId) return <Glass variant="card" as="p" className="buzz-msg">Daily Double</Glass>
+  if (cur.kind === 'choice' && cur.choiceMode === 'all') return <Glass variant="card" as="p" className="buzz-msg">Look at the TV</Glass>
   const verdict = cur.judgments[me.scorerId]
-  if (verdict === true) return <p className="buzz-msg">Correct!</p>
+  if (verdict === true) return <Glass variant="card" as="p" className="buzz-msg">Correct!</Glass>
   if (verdict === false)
-    return <BuzzButton color={color} openAt={null} lockedUntil={null} pressed label="Not this time" disabled clock={clock} onPress={onPress} />
+    return (
+      <Glass variant="card" as="p" className="buzz-msg">
+        Not this time
+      </Glass>
+    )
   const pos = cur.queue.findIndex((q) => q.scorerId === me.scorerId)
   const answering = cur.queue.find((q) => !(q.scorerId in cur.judgments))
   // #1 is only fixed at the lock; until then the order is provisional
@@ -138,13 +142,15 @@ export function PlayPage() {
   if (!s.playerId && offer && !declined)
     return shell(
       <main className="phone center">
-        <h1>Continue as {offer.name}?</h1>
-        <Glass variant="button" as="button" hero pressable className="big" onClick={() => s.send({ type: 'resume', playerId: offer.playerId })}>
-          Yes, that's me
+        <Glass variant="card" hero>
+          <h1>Continue as {offer.name}?</h1>
+          <Glass variant="button" as="button" hero pressable className="big" onClick={() => s.send({ type: 'resume', playerId: offer.playerId })}>
+            Yes, that's me
+          </Glass>
+          <button className="link" onClick={() => setDeclined(true)}>
+            No, join as someone new
+          </button>
         </Glass>
-        <button className="link" onClick={() => setDeclined(true)}>
-          No, join as someone new
-        </button>
       </main>,
     )
   if (!s.playerId) return shell(<JoinForm error={s.error?.code} onJoin={(name, color) => s.send({ type: 'join', name, color })} />)
@@ -166,9 +172,13 @@ export function PlayPage() {
         </Glass>
         {panel}
         {s.status !== 'open' ? (
-          <p className="warn">Reconnecting…</p>
+          <Glass variant="pill" as="p" className="warn">
+            Reconnecting…
+          </Glass>
         ) : s.error && s.error !== hiddenError ? (
-          <p className="warn">{errorText(s.error.code)}</p>
+          <Glass variant="pill" as="p" className="warn">
+            {errorText(s.error.code)}
+          </Glass>
         ) : (
           <span />
         )}

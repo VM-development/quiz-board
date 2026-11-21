@@ -18,13 +18,17 @@ export function BoardPage({ host }: { host: boolean }) {
   if (s.status === 'refused')
     return shell(
       <main className="center">
-        <h1>{errorText(s.error?.code)}</h1>
+        <Glass variant="card">
+          <h1>{errorText(s.error?.code)}</h1>
+        </Glass>
       </main>,
     )
   if (!s.view || !s.runtime)
     return shell(
       <main className="center">
-        <p>Connecting…</p>
+        <Glass variant="pill" as="p">
+          Connecting…
+        </Glass>
       </main>,
     )
   const phase = s.view.role === 'host' ? s.view.state.phase : s.view.phase

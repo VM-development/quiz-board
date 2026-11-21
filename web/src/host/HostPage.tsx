@@ -67,14 +67,18 @@ export function HostPage() {
       )
     return shell(
       <main className="center">
-        <h1>{errorText(code)}</h1>
+        <Glass variant="card">
+          <h1>{errorText(code)}</h1>
+        </Glass>
       </main>,
     )
   }
   if (s.view?.role !== 'host' || !s.runtime?.host)
     return shell(
       <main className="center">
-        <p>Connecting…</p>
+        <Glass variant="pill" as="p">
+          Connecting…
+        </Glass>
       </main>,
     )
 

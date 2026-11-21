@@ -1,3 +1,4 @@
+/* Customise glass only through --glass-surface, --a, --r, --player (never background/opacity/backdrop-filter): the tier-1 rule sets background with higher specificity, and opacity breaks the contrast proof. */
 /* Liquid Glass (spec §9). <html data-glass-tier>: 3 = refraction on hero surfaces, 2 = frosted, 1 = solid.
    Before the provider sets the tier, frosted styling applies (no url() filters referenced yet). */
 :root {
@@ -15,11 +16,11 @@
   --sheen: rgba(255, 255, 255, 0.04); /* set from theme tokens by GlassProvider */
   --glow: rgba(255, 255, 255, 0.05);
   --drop: 0 24px 60px -18px rgba(0, 0, 0, 0.65), 0 6px 18px -8px rgba(0, 0, 0, 0.45);
-  --glass-alpha-tile: 70%;
-  --glass-alpha-card: 70%;
-  --glass-alpha-pill: 70%;
-  --glass-alpha-button: 70%;
-  --glass-alpha-panel: 70%;
+  --glass-alpha-tile: 75%;
+  --glass-alpha-card: 75%;
+  --glass-alpha-pill: 75%;
+  --glass-alpha-button: 75%;
+  --glass-alpha-panel: 75%;
   color-scheme: dark;
 }
 :root[data-theme='light'] {
@@ -77,7 +78,7 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 .glass--pill { --r: 999px; --pad: 10px; --a: var(--glass-alpha-pill); padding: 10px 22px; }
 .glass--button { --r: 999px; --pad: 14px; --a: var(--glass-alpha-button); padding: 14px 26px; cursor: pointer; font-size: inherit; font-weight: 700; }
 .glass--panel { --r: 28px; --pad: 20px; --a: var(--glass-alpha-panel); }
-.glass[data-tinted] { --glass-surface: color-mix(in srgb, var(--player) 25%, var(--glass-base)); }
+.glass[data-tinted] { --glass-surface: color-mix(in srgb, var(--player) var(--player-tint, 25%), var(--glass-base)); }
 .glass .muted { color: var(--glass-muted); }
 /* contrast proof (theme.test.ts) covers primary text on player-tinted glass only: muted text there uses the primary colour */
 .glass[data-tinted] .muted { color: var(--glass-text); }
@@ -117,7 +118,11 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 /* Motion: liquid press */
 .glass[data-pressable] { transition: transform 420ms var(--spring), box-shadow 200ms ease-out; }
 .glass[data-pressable]:active:not(:disabled) { transform: scale(0.97, 0.95); transition-duration: 90ms; }
-.glass:disabled { opacity: 0.5; cursor: default; }
+.glass:disabled { --glass-surface: var(--glass-base); filter: grayscale(1); cursor: default; }
+.glass:focus-visible {
+  outline: 3px solid var(--glass-text); outline-offset: 3px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--glass-base) 80%, transparent), var(--drop);
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .mesh .blob { will-change: transform; }
@@ -140,7 +145,8 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 .style-toolbar select { font: inherit; border-radius: 999px; padding: 4px 10px; }
 .style-readout { margin-left: auto; font-size: 0.9rem; }
 .style-grid { display: flex; flex-direction: column; gap: 14px; }
-.style-grid h2 { margin: 18px 0 0; font-size: 1.1rem; font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+.style-h { align-self: flex-start; margin-top: 18px; }
+.style-h h2 { margin: 0; font-size: 1.1rem; font-weight: 700; }
 .style-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
 .style-tile { aspect-ratio: 16 / 10; display: grid; place-items: center; font-size: clamp(1.4rem, 3vw, 2.6rem); font-weight: 800; }
 .style-tile.played { --a: 8%; }

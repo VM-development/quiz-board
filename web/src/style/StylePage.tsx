@@ -60,7 +60,9 @@ export function StylePage() {
         </Glass>
 
         <section className="style-grid">
-          <h2>Tiles (frosted, like the 30 board tiles)</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Tiles (frosted, like the 30 board tiles)</h2>
+          </Glass>
           <div className="style-tiles">
             {[100, 200, 300, 400, 500].map((v) => (
               <Glass key={v} variant="tile" className="style-tile">
@@ -70,7 +72,9 @@ export function StylePage() {
             <Glass variant="tile" className="style-tile played" aria-label="played" />
           </div>
 
-          <h2>Hero card</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Hero card</h2>
+          </Glass>
           <Glass variant="card" hero className="style-card">
             <p className="muted">Science · 400</p>
             <p className="style-question">This force keeps the planets in orbit around the Sun.</p>
@@ -79,7 +83,9 @@ export function StylePage() {
             </Glass>
           </Glass>
 
-          <h2>Option buttons (hero)</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Option buttons (hero)</h2>
+          </Glass>
           <div className="style-options">
             {['A  Oxygen', 'B  Carbon dioxide', 'C  Nitrogen', 'D  Hydrogen'].map((o) => (
               <Glass key={o} variant="button" hero pressable as="button" type="button">
@@ -88,7 +94,9 @@ export function StylePage() {
             ))}
           </div>
 
-          <h2>Buzz pills (hero, player tinted)</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Buzz pills (hero, player tinted)</h2>
+          </Glass>
           <div className="style-pills">
             {['1. Anna 0.412 s', '2. Ben +0.084 s', '3. Chris +0.310 s'].map((t, i) => (
               <Glass key={t} variant="pill" hero tint={PLAYER_COLORS[i * 4]}>
@@ -97,7 +105,9 @@ export function StylePage() {
             ))}
           </div>
 
-          <h2>Score pills (every player colour)</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Score pills (every player colour)</h2>
+          </Glass>
           <div className="style-pills">
             {PLAYER_COLORS.map((c, i) => (
               <Glass key={c} variant="pill" tint={c}>
@@ -106,7 +116,9 @@ export function StylePage() {
             ))}
           </div>
 
-          <h2>Panel</h2>
+          <Glass variant="pill" className="style-h">
+            <h2>Panel</h2>
+          </Glass>
           <Glass variant="panel" className="style-panel">
             <p>Panels hold forms and lists on the host screen.</p>
             <p className="muted">Muted text also reaches 4.5:1 against the worst backdrop.</p>

@@ -9,7 +9,9 @@ export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime:
       <Glass variant="pill" hero as="header" className="lobby-title">
         Quiz Board
       </Glass>
-      <p className="tip">Airplane mode on → Wi-Fi on → scan</p>
+      <Glass variant="pill" as="p" className="tip">
+        Airplane mode on → Wi-Fi on → scan
+      </Glass>
       <div className="qrs">
         {runtime.wifiQr && (
           <Glass variant="card" hero as="figure" className="qr-card">
@@ -29,6 +31,7 @@ export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime:
         {players.map((p) => (
           <Glass key={p.id} variant="pill" as="li" tint={p.color} className={runtime.connected.includes(p.id) ? 'on' : 'off'}>
             {p.name}
+            {!runtime.connected.includes(p.id) && <span className="sr-only"> (offline)</span>}
           </Glass>
         ))}
       </ul>

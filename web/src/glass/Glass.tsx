@@ -1,4 +1,4 @@
-import type { CSSProperties, ElementType, HTMLAttributes, ReactNode } from 'react'
+import { forwardRef, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import { onColorText, type GlassVariant } from '@quiz/shared'
 
 type GlassProps = HTMLAttributes<HTMLElement> & {
@@ -9,18 +9,23 @@ type GlassProps = HTMLAttributes<HTMLElement> & {
   tint?: string
   /** Squishes on press. */
   pressable?: boolean
-  as?: 'div' | 'section' | 'header' | 'figure' | 'li' | 'span' | 'button' | 'form' | 'main' | 'ul'
+  as?: 'div' | 'section' | 'header' | 'figure' | 'li' | 'span' | 'button' | 'form' | 'main' | 'ul' | 'ol' | 'article' | 'p'
   type?: 'button' | 'submit'
   disabled?: boolean
   children?: ReactNode
 }
 
 /** One glass surface (spec §9.3). The tier is chosen globally by GlassProvider; styling lives in glass.css. */
-export function Glass({ variant, hero, tint, pressable, as, className, style, children, ...rest }: GlassProps) {
+export const Glass = forwardRef<HTMLElement, GlassProps>(function Glass(
+  { variant, hero, tint, pressable, as, className, style, children, ...rest },
+  ref,
+) {
   const Tag = (as ?? 'div') as ElementType
   return (
     <Tag
+      {...(as === 'button' ? { type: 'button' } : null)}
       {...rest}
+      ref={ref}
       className={`glass glass--${variant}${className ? ` ${className}` : ''}`}
       data-hero={hero ? '' : undefined}
       data-pressable={pressable ? '' : undefined}
@@ -30,4 +35,4 @@ export function Glass({ variant, hero, tint, pressable, as, className, style, ch
       {children}
     </Tag>
   )
-}
+})
