@@ -74,7 +74,7 @@ export class Buzzer {
 
   /**
    * Re-derive timing state from the game and keep the timers consistent with it: after every event, and on start-up.
-   * - openAt: the window of the latest buzzOpen still in effect (now() only after a restart, when nothing was recorded).
+   * - openAt: the window of the latest buzzOpen still in effect (a window with no recorded time is closed, see below).
    * - optionsShownAt: options shown but no time known (restart, undo) means picks are timed from now.
    * - grace: an open, unlocked queue with someone to answer has a pending lock; nothing to lock means no timer.
    * - afterSec: armed while the clue has never opened and isn't played or done.
@@ -84,7 +84,14 @@ export class Buzzer {
     const evs = this.d.events()
     const undone = undoneSeqs(evs)
     const latest = evs.findLast((x) => x.type === 'buzzOpen' && !undone.has(x.seq))
-    this.openAt = run?.buzzOpen ? (this.openAtBySeq.get(latest?.seq ?? -1) ?? this.now()) : null
+    const known = this.openAtBySeq.get(latest?.seq ?? -1)
+    if (run?.buzzOpen && known === undefined) {
+      // an open window from before this boot (an undo brought it back): its arming time is lost, so come back closed (§10.5).
+      // buzzClose clears buzzOpen, so the nested sync() (via afterEvent) does not repeat this.
+      this.d.append('server', { type: 'buzzClose' })
+      return
+    }
+    this.openAt = run?.buzzOpen ? known! : null
     this.optionsShownAt = run?.optionsShown ? (this.optionsShownAt ?? this.now()) : null
     if (!run?.buzzOpen || run.buzzLocked || !currentAnswerer(run)) this.clearGrace()
     else if (this.graceTimer === undefined) this.startGrace()

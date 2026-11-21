@@ -389,4 +389,23 @@ describe('Buzzer', () => {
     expect(r.l.state.current!.queue).toEqual([])
     expect(r.l.state.current!.greyed).toEqual(['a'])
   })
+
+  it('an undo that restores a pre-restart open window brings it back closed, keeping the queue', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'queue' }, (l) => {
+      l.host({ type: 'open', clueId: 'open100' })
+      l.host({ type: 'buzzOpen', leadMs: 150 })
+      l.buzz('p1', 300).buzz('p2', 500)
+      l.server({ type: 'buzzLock' })
+      l.host({ type: 'wrong', playerId: 'p1' })
+      l.server({ type: 'buzzClose' }) // the restart
+    })
+    r.b.sync()
+    expect(r.l.state.current!.buzzOpen).toBe(false)
+    const wrong = r.l.events.find((e) => e.type === 'wrong')!
+    r.host({ type: 'undo', targetSeq: wrong.seq }) // also takes the restart's buzzClose with it, reopening the old window
+    expect(r.l.events.at(-1)!.type).toBe('buzzClose')
+    expect(r.l.state.current!.buzzOpen).toBe(false)
+    expect(r.b.openAt).toBeNull()
+    expect(r.l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1', 'p2'])
+  })
 })
