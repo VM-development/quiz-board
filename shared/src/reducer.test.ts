@@ -290,6 +290,29 @@ describe('final review fixes', () => {
     expect(() => l.pick('p2', 'a')).toThrow(/closed/)
   })
 
+  it('a buzz after the clue is done is refused', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
+    l.host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
+    expect(() => l.buzz('p2', 100)).toThrow(/done/)
+  })
+
+  it('a kicked player cannot act', () => {
+    const l = started().host({ type: 'playerKick', playerId: 'p1' })
+    expect(() => l.add('p1', { type: 'finalWager', playerId: 'p1', amount: 0 })).toThrow(/no-player/)
+  })
+
+  it('kicking a buzzed player drops their unjudged queue entry', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 100).buzz('p2', 200)
+    l.host({ type: 'playerKick', playerId: 'p1' })
+    expect(currentAnswerer(l.state.current!)!.playerId).toBe('p2')
+  })
+
+  it('team changes are refused during a clue', () => {
+    const l = started().host({ type: 'teamCreate', team: { id: 'red', name: 'Red', color: '#f00' } })
+    l.host({ type: 'open', clueId: 'open100' })
+    expect(() => l.host({ type: 'teamAssign', playerId: 'p1', teamId: 'red' })).toThrow(/phase/)
+  })
+
   it('a Daily Double MC pick needs no buzz lock', () => {
     const l = new Log(ddMc()).join('Anna').host({ type: 'gameStart' }).host({ type: 'open', clueId: 'buzz100', ddPlayerId: 'p1' })
     l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 100 }).host({ type: 'ddConfirm' }).host({ type: 'optionsShow' }).pick('p1', 'c')

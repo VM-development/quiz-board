@@ -53,6 +53,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'playerKick':
       s.players = s.players.filter((p) => p.id !== e.playerId)
       s.kicked.push(e.playerId)
+      if (run) run.queue = run.queue.filter((q) => q.playerId !== e.playerId || q.scorerId in run.judgments)
       return
     case 'playerMerge':
       mergePlayers(s, e.from, e.into)

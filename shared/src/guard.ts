@@ -20,6 +20,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
       if (!('playerId' in e) || e.playerId !== by) return 'forbidden'
     } else if (by !== 'host' || SERVER_TYPES.has(e.type)) return 'forbidden'
   }
+  if (PLAYER_TYPES.has(e.type) && 'playerId' in e && !playerById(s, e.playerId)) return 'no-player'
   const run = s.current
   const clue = run ? findClue(game, run.clueId)?.clue : undefined
   const mode = clue ? (clue.kind === 'choice' ? choiceModeOf(game, clue) : 'open') : null
@@ -36,6 +37,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'playerKick':
       return playerById(s, e.playerId) ? null : 'no-player'
     case 'teamAssign':
+      if (s.phase === 'clue') return 'phase'
       if (!playerById(s, e.playerId)) return 'no-player'
       return e.teamId && !s.teams.some((t) => t.id === e.teamId) ? 'no-team' : null
     case 'playerMerge':
@@ -79,7 +81,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
       return isDone(run) ? 'done' : null
     case 'buzz': {
       if (!run || !run.buzzOpen) return 'closed'
-      if (!playerById(s, e.playerId)) return 'no-player'
+      if (isDone(run)) return 'done'
       const id = sc(e.playerId)
       if (isLockedOut(run, id)) return 'locked-out'
       return run.queue.some((q) => q.scorerId === id) ? 'already' : null
