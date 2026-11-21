@@ -95,6 +95,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     let visTimer: number | undefined
     let connectTimer: number | undefined
     let bursts: number[] = []
+    let lastBurst = -Infinity
     let lastPong = performance.now()
     let lastHealth = 0
     let lastOpenAt: number | null = null
@@ -106,6 +107,8 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     }
     /** Ten quick pings 50 ms apart sharpen the clock estimate right when timing matters. */
     const burst = (ws: WebSocket) => {
+      if (performance.now() - lastBurst < 1000) return // throttle: rapid visibility toggles must not queue pings
+      lastBurst = performance.now()
       for (let k = 0; k < 10; k++) bursts.push(window.setTimeout(() => ping(ws), k * 50))
     }
     const clearBursts = () => {

@@ -88,7 +88,6 @@ input, select {
 .settings button[type='submit'] { align-self: flex-start; }
 .pin { display: flex; flex-direction: column; gap: 12px; width: min(320px, 100%); }
 
-```css
 /* Phone buzzer */
 .phone.joined.buzzing { justify-content: space-between; padding-top: 16px; }
 .me { display: flex; justify-content: space-between; width: 100%; font-size: 1.2rem; font-weight: 700; }

@@ -114,7 +114,7 @@ export function PlayPage() {
   if (!me) return <Center text="Connecting…" />
   const press = (pressAt: number) =>
     s.sendPress({ type: 'buzz', pressAt, uncertaintyMs: s.clock.uncertainty(), seq: Math.floor(performance.timeOrigin + performance.now()) })
-  const panel = s.runtime ? <BuzzPanel view={s.view} rt={s.runtime} meId={me.id} color={me.color} clock={s.clock} onPress={press} /> : null
+  const panel = s.runtime ? BuzzPanel({ view: s.view, rt: s.runtime, meId: me.id, color: me.color, clock: s.clock, onPress: press }) : null
   const score = s.view.scores[me.scorerId] ?? 0
   if (panel)
     return (
