@@ -1,1 +1,39 @@
 /* Editor styles (Task 3). Task 4 appends a delimited ClueEditor block at the end. */
+
+/* ClueEditor (Task 4): clue side panel, options, images, final editor, board preview. Never opacity/filter/mask. */
+.ce-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ce-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ce-head h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.ce-panel .glass--button { padding: 6px 14px; }
+.ce-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ce-panel label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.ce-panel label.check { flex-direction: row; align-items: center; gap: 8px; }
+.ce-panel label.check input, .ce-panel input[type='radio'] { width: auto; }
+.ce-panel textarea {
+  font: inherit; width: 100%; padding: 0.6em 0.8em; border-radius: 14px; resize: vertical;
+  background: var(--glass-base); background: color-mix(in srgb, var(--glass-base) 55%, transparent);
+  color: var(--glass-text); border: 1px solid var(--rim-lo);
+}
+.ce-form { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.ce-form fieldset { border: 1px solid var(--rim-lo); border-radius: 16px; padding: 10px 14px; margin: 0; min-width: 0; }
+.ce-form legend { font-weight: 600; padding: 0 4px; }
+.ce-kind { display: flex; flex-wrap: wrap; gap: 16px; }
+.ce-kind label { flex-direction: row; align-items: center; gap: 8px; }
+.ce-problems { margin: 0; padding: 8px 12px 8px 2em; border: 2px solid var(--glass-text); border-radius: 14px; font-weight: 700; }
+.ce-side { display: flex; flex-direction: column; gap: 8px; }
+
+/* Image field: a dashed drop zone with a thumbnail */
+.ce-image { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border: 1px dashed var(--rim-hi); border-radius: 14px; }
+.ce-image img { display: block; max-width: 160px; max-height: 90px; border-radius: 10px; }
+.ce-image-empty { color: var(--glass-muted); font-size: 0.9rem; }
+
+/* MC options */
+.ce-options ol { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ce-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--rim-lo); }
+.ce-option > .ce-row, .ce-option > .ce-image { grid-column: 2; }
+.ce-panel .ce-correct { flex-direction: row; align-items: center; gap: 6px; }
+
+/* Preview: the board laid out at window size, scaled to the panel's width (transform only) */
+.ce-preview { position: relative; width: 100%; overflow: hidden; border-radius: 16px; border: 1px solid var(--rim-lo); background: var(--page); }
+.ce-preview-stage { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; transform-origin: 0 0; pointer-events: none; }
+.ce-preview-stage .board { height: 100vh; }
