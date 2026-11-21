@@ -21,6 +21,7 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
   // async results (image uploads): patch the latest final, if there still is one
   const setLatest = (fn: (l: Final) => Partial<Final> | null) =>
     onChange((latest) => {
+      if (latest.id !== game.id) return latest // the upload belongs to the game that was open when it started
       const patch = latest.final && fn(latest.final)
       return patch ? setFinal(latest, { ...latest.final!, ...patch }) : latest
     })

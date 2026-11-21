@@ -69,6 +69,7 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
   // async results (image uploads): patch the latest game; this render's clueId is the one the upload started on
   const setLatest = (f: (c: Clue) => Partial<Omit<Clue, 'id'>> | null) =>
     onChange((latest) => {
+      if (latest.id !== game.id) return latest // another game is open now: its clue ids may be the same (duplicates)
       const c = find(latest, clueId)?.clue
       const patch = c && f(c)
       return patch ? updateClue(latest, clueId, patch) : latest
