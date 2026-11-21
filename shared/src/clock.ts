@@ -18,7 +18,7 @@ export class ClockSync {
   constructor(private readonly windowMs = 60_000) {}
 
   add(s: SyncSample): void {
-    if (!(s.t1 >= s.t0) || !Number.isFinite(s.ts)) return
+    if (!Number.isFinite(s.t0) || !Number.isFinite(s.ts) || !Number.isFinite(s.t1) || s.t1 < s.t0) return
     this.samples.push(s)
     this.rtts.push(s.t1 - s.t0)
     if (this.rtts.length > 10) this.rtts.shift()

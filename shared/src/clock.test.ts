@@ -48,4 +48,15 @@ describe('ClockSync', () => {
     expect(c.estimate()).toBeNull()
     expect(c.rttMs()).toBeNull()
   })
+
+  it('rejects non-finite samples (NaN t1, NaN ts, Infinity t1) without disturbing history', () => {
+    const c = new ClockSync()
+    c.add({ t0: 0, ts: 1050, t1: 100 })
+    c.add({ t0: 10, ts: 1050, t1: Number.NaN })
+    c.add({ t0: 10, ts: Number.NaN, t1: 100 })
+    c.add({ t0: 10, ts: 1050, t1: Infinity })
+    expect(c.size()).toBe(1)
+    expect(c.rttMs()).toBe(100)
+    expect(c.estimate()).toEqual({ offset: 1000, uncertainty: 50 })
+  })
 })
