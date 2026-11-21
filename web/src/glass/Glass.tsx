@@ -1,5 +1,5 @@
 import type { CSSProperties, ElementType, HTMLAttributes, ReactNode } from 'react'
-import type { GlassVariant } from '@quiz/shared'
+import { onColorText, type GlassVariant } from '@quiz/shared'
 
 type GlassProps = HTMLAttributes<HTMLElement> & {
   variant: GlassVariant
@@ -25,7 +25,7 @@ export function Glass({ variant, hero, tint, pressable, as, className, style, ch
       data-hero={hero ? '' : undefined}
       data-pressable={pressable ? '' : undefined}
       data-tinted={tint ? '' : undefined}
-      style={tint ? ({ ...style, '--player': tint } as CSSProperties) : style}
+      style={tint ? ({ ...style, '--player': tint, '--player-text': onColorText(tint) } as CSSProperties) : style}
     >
       {children}
     </Tag>

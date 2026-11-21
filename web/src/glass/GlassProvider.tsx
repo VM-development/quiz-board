@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { FrameMonitor, GLASS_VARIANTS, glassAlpha, PALETTES, pickTier, type AppSettings, type Palette, type Tier } from '@quiz/shared'
+import { FrameMonitor, GLASS_VARIANTS, glassAlpha, PALETTES, pickTier, THEMES, type AppSettings, type Palette, type Tier } from '@quiz/shared'
 import { debugTier, detectEnv } from './env'
 import { FpsOverlay } from './FpsOverlay'
 import { GlassFilters } from './GlassFilters'
@@ -24,9 +24,9 @@ export function GlassProvider(props: { settings?: GlassSettings | null; maxTier?
   const s = props.settings ?? DEFAULT
   const env = useMemo(detectEnv, [])
   const forced = useMemo(debugTier, [])
-  const [cap, setCap] = useState<Tier>(props.maxTier ?? 3)
+  const [cap, setCap] = useState<Tier>(3) // stepped down by the frame monitor; combined with props.maxTier below
   const [filtersReady, setFiltersReady] = useState(false)
-  const tier: Tier = forced ?? pickTier(env, s.tier, cap)
+  const tier: Tier = forced ?? pickTier(env, s.tier, Math.min(cap, props.maxTier ?? 3) as Tier)
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setFiltersReady(true))
@@ -38,6 +38,9 @@ export function GlassProvider(props: { settings?: GlassSettings | null; maxTier?
     root.dataset.theme = s.theme
     root.dataset.contrast = s.highContrast ? 'high' : 'normal'
     if (filtersReady) root.dataset.glassTier = String(tier)
+    const white = (o: number) => `rgba(255, 255, 255, ${o})`
+    root.style.setProperty('--sheen', white(THEMES[s.theme].sheen))
+    root.style.setProperty('--glow', white(THEMES[s.theme].glow))
     for (const v of GLASS_VARIANTS) root.style.setProperty(`--glass-alpha-${v}`, `${Math.round(glassAlpha(s.theme, v, s.highContrast) * 100)}%`)
   }, [filtersReady, tier, s.theme, s.highContrast])
 

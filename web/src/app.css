@@ -81,7 +81,7 @@ input, select {
   --r: 50%; width: min(78vmin, 420px); aspect-ratio: 1; font-size: 2rem; font-weight: 800;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.buzz.armed { --a: 92%; box-shadow: 0 0 0 6px color-mix(in srgb, var(--player) 45%, transparent), 0 0 60px var(--player), var(--drop); }
+.glass.buzz.armed { --glass-surface: var(--player); --a: 100%; color: var(--player-text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--player) 45%, transparent), 0 0 60px var(--player), var(--drop); }
 .buzz.locked { filter: grayscale(1); }
 .buzz:disabled { opacity: 0.55; }
 .buzz-msg { font-size: 2rem; font-weight: 800; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }

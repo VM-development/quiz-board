@@ -12,7 +12,8 @@
   --page: #05060a;
   --rim-hi: rgba(255, 255, 255, 0.55);
   --rim-lo: rgba(255, 255, 255, 0.1);
-  --sheen: rgba(255, 255, 255, 0.16);
+  --sheen: rgba(255, 255, 255, 0.04); /* set from theme tokens by GlassProvider */
+  --glow: rgba(255, 255, 255, 0.05);
   --drop: 0 24px 60px -18px rgba(0, 0, 0, 0.65), 0 6px 18px -8px rgba(0, 0, 0, 0.45);
   --glass-alpha-tile: 70%;
   --glass-alpha-card: 70%;
@@ -28,7 +29,6 @@
   --page: #e9edf4;
   --rim-hi: rgba(255, 255, 255, 0.95);
   --rim-lo: rgba(0, 0, 0, 0.06);
-  --sheen: rgba(255, 255, 255, 0.5);
   --drop: 0 24px 60px -20px rgba(20, 30, 60, 0.35), 0 6px 18px -8px rgba(20, 30, 60, 0.25);
   color-scheme: light;
 }
@@ -41,7 +41,7 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 .mesh .blob {
   position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
   background: radial-gradient(circle at center, var(--c) 0%, color-mix(in srgb, var(--c) 45%, transparent) 38%, transparent 68%);
-  opacity: 0.85; will-change: transform;
+  opacity: 0.85;
   animation: drift var(--dur, 40s) ease-in-out infinite alternate;
 }
 .mesh .b0 { left: -20vmax; top: -25vmax; --dur: 38s; }
@@ -69,7 +69,7 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
   box-shadow:
     inset 1.5px 1.5px 0 var(--rim-hi),
     inset -1px -1px 0 var(--rim-lo),
-    inset 0 0 28px rgba(255, 255, 255, 0.05),
+    inset 0 0 28px var(--glow),
     var(--drop);
 }
 .glass--tile { --r: 22px; --pad: 12px; --a: var(--glass-alpha-tile); }
@@ -100,6 +100,14 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
   background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface);
 }
 
+/* Reduced transparency before the provider sets the tier: solid, like tier 1 */
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-glass-tier]) .glass {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface);
+  }
+}
+
 /* No color-mix() (Safari < 16.2): the tint would be invalid at computed time and the surface transparent; go solid */
 @supports not (color: color-mix(in srgb, red, blue)) {
   .glass, .glass[data-tinted] { --glass-surface: var(--glass-base); }
@@ -111,6 +119,9 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
 .glass[data-pressable]:active:not(:disabled) { transform: scale(0.97, 0.95); transition-duration: 90ms; }
 .glass:disabled { opacity: 0.5; cursor: default; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .mesh .blob { will-change: transform; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mesh .blob { animation: none; }
   .glass[data-pressable] { transition: none; }
