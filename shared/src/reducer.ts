@@ -156,7 +156,9 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       return
     }
     case 'buzzClose':
-      if (run) run.buzzOpen = false
+      if (!run) return
+      run.buzzOpen = false
+      if (currentAnswerer(run)) run.buzzLocked = true // closing mid-grace fixes #1 instead of leaving the queue unlocked
       return
     case 'choicePick': {
       if (!run || !run.optionsShown) return
@@ -209,13 +211,13 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       run.buzzOpen = false
       return
     case 'timerStart':
-      s.timer = { status: 'running', durationMs: e.durationMs }
+      s.timer = { status: 'running', durationMs: e.durationMs, remainingMs: null }
       return
     case 'timerStop':
-      if (s.timer.status === 'running') s.timer.status = 'stopped'
+      if (s.timer.status === 'running') s.timer = { ...s.timer, status: 'stopped', remainingMs: e.remainingMs ?? null }
       return
     case 'timerEnd':
-      if (s.timer.status === 'running') s.timer.status = 'ended'
+      if (s.timer.status === 'running') s.timer = { ...s.timer, status: 'ended', remainingMs: 0 }
       return
     case 'ddWager':
       if (!run?.ddPlayerId || run.ddConfirmed || sc(e.playerId) !== sc(run.ddPlayerId)) return

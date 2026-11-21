@@ -8,6 +8,13 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg('{"type":"buzz","pressAt":1234.5,"uncertaintyMs":3,"seq":1}').ok).toBe(true)
     expect(parseClientMsg('{"type":"cmd","cmd":{"type":"open","clueId":"x"}}').ok).toBe(true)
   })
+  it('accepts boardHealth and an optional clueId on buzz and pick', () => {
+    expect(parseClientMsg('{"type":"boardHealth","tier":2,"fps":41}').ok).toBe(true)
+    expect(parseClientMsg('{"type":"boardHealth","tier":4,"fps":41}').ok).toBe(false)
+    expect(parseClientMsg('{"type":"buzz","pressAt":1,"uncertaintyMs":3,"seq":1,"clueId":"c"}').ok).toBe(true)
+    expect(parseClientMsg('{"type":"pick","optionId":"a","pressAt":1,"uncertaintyMs":3,"clueId":"c"}').ok).toBe(true)
+    expect(parseClientMsg('{"type":"pick","optionId":"a","pressAt":1,"uncertaintyMs":3}').ok).toBe(true)
+  })
   it('accepts any protocol version so the server can answer with a version error', () => {
     expect(parseClientMsg('{"type":"hello","v":2,"role":"board"}').ok).toBe(true)
   })

@@ -228,6 +228,7 @@ export class Hub {
         connected: this.connectedIds(),
         buzz: { openAt: this.buzzer.openAt, optionsShownAt: this.buzzer.optionsShownAt },
         buzzTest: this.buzzer.test,
+        timer: { endsAt: null },
         glass: this.settings.glass,
       },
     }
@@ -246,6 +247,7 @@ export class Hub {
         health: Object.fromEntries(this.health),
         settings: this.settings,
         captive: this.captive,
+        board: null,
       }
     return rt
   }

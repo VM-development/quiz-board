@@ -157,7 +157,7 @@ export const EventPayloadSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('judgeOverride'), scorerId: pid, correct: z.boolean() }),
   z.object({ type: z.literal('reveal') }),
   z.object({ type: z.literal('timerStart'), durationMs: z.number().int().min(0) }),
-  z.object({ type: z.literal('timerStop') }),
+  z.object({ type: z.literal('timerStop'), remainingMs: z.number().int().min(0).optional() }),
   z.object({ type: z.literal('timerEnd') }),
   z.object({ type: z.literal('ddWager'), playerId: pid, amount: z.number().int().min(0) }),
   z.object({ type: z.literal('ddConfirm') }),

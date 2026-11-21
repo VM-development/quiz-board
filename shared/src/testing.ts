@@ -12,8 +12,8 @@ const OPTS = [
 ]
 
 /** Small fixture game. Answers contain ANS_SECRET and one host note is NOTE_SECRET, for the redaction tests. */
-export function testGame(settings: Partial<Settings> = {}): Game {
-  return {
+export function testGame(settings: Partial<Settings> = {}, opts: { rounds?: 1 | 2 } = {}): Game {
+  const game: Game = {
     id: 'g1',
     version: 1,
     title: 'Test',
@@ -44,6 +44,13 @@ export function testGame(settings: Partial<Settings> = {}): Game {
     ],
     final: { category: 'Final cat', kind: 'open', question: { text: 'Q final' }, answer: { text: 'ANS_SECRET final' } },
   }
+  if (opts.rounds === 2)
+    game.rounds.push({
+      id: 'r2',
+      name: 'R2',
+      categories: [{ id: 'k3', name: 'Cat 3', clues: [{ id: 'r2open', value: 300, kind: 'open', question: { text: 'Q r2' }, answer: { text: 'ANS_SECRET r2' } }] }],
+    })
+  return game
 }
 
 /** Test helper: builds an event log, running every event through guard() first (use raw() to skip the guard). */

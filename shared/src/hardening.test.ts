@@ -20,6 +20,19 @@ describe('guard: amounts', () => {
   })
 })
 
+describe('guard: round and override', () => {
+  it('open only accepts a clue in the active round', () => {
+    const l = new Log(testGame({}, { rounds: 2 })).join('Anna', 'Ben').host({ type: 'gameStart' })
+    expect(() => l.host({ type: 'open', clueId: 'r2open' })).toThrow(/other-round/)
+  })
+  it('judgeOverride needs a scorer with a judgement, pick or queue entry', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' })
+    expect(() => l.host({ type: 'judgeOverride', scorerId: 'p1', correct: true })).toThrow(/no-judgement/)
+    l.server({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).host({ type: 'wrong', playerId: 'p1' })
+    l.host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
+  })
+})
+
 describe('event schema: timing fields are finite', () => {
   it('rejects Infinity and NaN', () => {
     const base = { seq: 1, t: 0, by: 'p1', type: 'buzz', playerId: 'p1', uncertaintyMs: 1, late: false }

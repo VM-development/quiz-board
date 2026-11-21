@@ -53,6 +53,8 @@ export interface FinalRun {
 export interface TimerState {
   status: 'idle' | 'running' | 'stopped' | 'ended'
   durationMs: number
+  /** Time left when stopped (null if unknown or not stopped); 0 once ended. */
+  remainingMs: number | null
 }
 
 export type Phase = 'lobby' | 'board' | 'clue' | 'final' | 'podium'
@@ -71,7 +73,7 @@ export interface State {
   timer: TimerState
 }
 
-export const idleTimer = (): TimerState => ({ status: 'idle', durationMs: 0 })
+export const idleTimer = (): TimerState => ({ status: 'idle', durationMs: 0, remainingMs: null })
 
 export function initialState(): State {
   return {

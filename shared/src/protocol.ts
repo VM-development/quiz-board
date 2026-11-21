@@ -34,8 +34,9 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ping'), t0: num() }),
   z.object({ type: z.literal('join'), name: z.string().max(64), color: z.string().max(32) }),
   z.object({ type: z.literal('resume'), playerId: IdSchema }),
-  z.object({ type: z.literal('buzz'), pressAt: num(), uncertaintyMs: num().min(0), seq: z.number().int() }),
-  z.object({ type: z.literal('pick'), optionId: IdSchema, pressAt: num(), uncertaintyMs: num().min(0) }),
+  z.object({ type: z.literal('buzz'), pressAt: num(), uncertaintyMs: num().min(0), seq: z.number().int(), clueId: IdSchema.optional() }),
+  z.object({ type: z.literal('pick'), optionId: IdSchema, pressAt: num(), uncertaintyMs: num().min(0), clueId: IdSchema.optional() }),
+  z.object({ type: z.literal('boardHealth'), tier: z.union([z.literal(1), z.literal(2), z.literal(3)]), fps: num().min(0).max(1000) }),
   z.object({ type: z.literal('wager'), amount: z.number().int().min(0) }),
   z.object({ type: z.literal('finalAnswer'), text: z.string().max(200).optional(), optionId: IdSchema.optional() }),
   z.object({ type: z.literal('health'), rttMs: num().min(0), jitterMs: num().min(0), uncertaintyMs: num().min(0), offsetSpreadMs: num().min(0).optional() }),
@@ -75,6 +76,8 @@ export interface Runtime {
   connected: Id[]
   buzz: { openAt: number | null; optionsShownAt: number | null }
   lockedUntil: number | null
+  /** Server time the running timer ends; null unless running. */
+  timer: { endsAt: number | null }
   buzzTest: { openAt: number | null; presses: TestPress[] } | null
   glass: AppSettings['glass']
   host?: {
@@ -84,6 +87,7 @@ export interface Runtime {
     health: Record<Id, PlayerHealth>
     settings: AppSettings
     captive: CaptiveStatus
+    board: { tier: 1 | 2 | 3; fps: number } | null
   }
 }
 

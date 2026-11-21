@@ -7,6 +7,25 @@ import type { Settings } from './types'
 const started = (settings: Partial<Settings> = {}) =>
   new Log(testGame(settings)).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
 
+describe('timer and buzz close', () => {
+  it('timerStop keeps the remaining time and timerStart resumes it', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' })
+    l.host({ type: 'timerStart', durationMs: 20_000 }).host({ type: 'timerStop', remainingMs: 12_345 })
+    expect(l.state.timer).toEqual({ status: 'stopped', durationMs: 20_000, remainingMs: 12_345 })
+    l.host({ type: 'timerStart', durationMs: 12_345 })
+    expect(l.state.timer).toEqual({ status: 'running', durationMs: 12_345, remainingMs: null })
+    l.server({ type: 'timerEnd' })
+    expect(l.state.timer).toEqual({ status: 'ended', durationMs: 12_345, remainingMs: 0 })
+  })
+
+  it('buzzClose during the grace window fixes #1', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).server({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 300).host({ type: 'buzzClose' })
+    expect(l.state.current!.buzzOpen).toBe(false)
+    expect(l.state.current!.buzzLocked).toBe(true)
+  })
+})
+
 describe('open clue buzzing', () => {
   it('orders buzzes by reaction time, not arrival order', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 200 })
@@ -323,7 +342,7 @@ describe('final review fixes', () => {
 
   it('a buzz after the clue is done is refused', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
-    l.host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
+    l.buzz('p1', 100).host({ type: 'judgeOverride', scorerId: 'p1', correct: true })
     expect(() => l.buzz('p2', 100)).toThrow(/done/)
   })
 
