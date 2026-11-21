@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { PublicView, Runtime } from '@quiz/shared'
 import { useServer, type ServerClock } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
@@ -52,14 +52,33 @@ function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, co
 }
 
 /** What the buzzer area shows: the buzzer test, the live clue's buzzer, or nothing between clues. */
-function BuzzPanel(props: { view: PublicView; rt: Runtime; meId: string; color: string; clock: ServerClock; onPress: (pressAt: number) => void }): ReactNode {
-  const { view, rt, meId, color, clock, onPress } = props
+function BuzzPanel(props: {
+  view: PublicView
+  rt: Runtime
+  meId: string
+  color: string
+  clock: ServerClock
+  error: object | null
+  onPress: (pressAt: number) => void
+}): ReactNode {
+  const { view, rt, meId, color, clock, error, onPress } = props
   const me = view.players.find((p) => p.id === meId)
   if (!me) return null
   if (rt.buzzTest) {
     const pos = rt.buzzTest.presses.findIndex((p) => p.playerId === meId)
     const label = pos >= 0 ? `#${pos + 1}` : rt.buzzTest.openAt === null ? 'Buzzer test' : undefined
-    return <BuzzButton color={color} openAt={rt.buzzTest.openAt} lockedUntil={null} pressed={pos >= 0} label={label} clock={clock} onPress={onPress} />
+    return (
+      <BuzzButton
+        color={color}
+        openAt={rt.buzzTest.openAt}
+        lockedUntil={null}
+        pressed={pos >= 0}
+        label={label}
+        error={error}
+        clock={clock}
+        onPress={onPress}
+      />
+    )
   }
   const cur = view.current
   if (view.phase !== 'clue' || !cur) return null
@@ -71,7 +90,8 @@ function BuzzPanel(props: { view: PublicView; rt: Runtime; meId: string; color: 
     return <BuzzButton color={color} openAt={null} lockedUntil={null} pressed label="Not this time" disabled clock={clock} onPress={onPress} />
   const pos = cur.queue.findIndex((q) => q.scorerId === me.scorerId)
   const answering = cur.queue.find((q) => !(q.scorerId in cur.judgments))
-  const label = pos < 0 ? undefined : answering?.scorerId === me.scorerId ? "You're answering" : `#${pos + 1}`
+  // #1 is only fixed at the lock; until then the order is provisional
+  const label = pos < 0 ? undefined : cur.buzzLocked && answering?.scorerId === me.scorerId ? "You're answering" : `#${pos + 1}`
   return (
     <BuzzButton
       color={color}
@@ -79,6 +99,7 @@ function BuzzPanel(props: { view: PublicView; rt: Runtime; meId: string; color: 
       lockedUntil={rt.lockedUntil}
       pressed={pos >= 0}
       label={label}
+      error={error}
       clock={clock}
       onPress={onPress}
     />
@@ -89,6 +110,12 @@ export function PlayPage() {
   const room = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase()
   const s = useServer('player', { room })
   const [declined, setDeclined] = useState(false)
+  const [hiddenError, setHiddenError] = useState<typeof s.error>(null)
+  useEffect(() => {
+    if (!s.error) return
+    const t = window.setTimeout(() => setHiddenError(s.error), 4000) // each error is a new object, so a repeat shows again
+    return () => window.clearTimeout(t)
+  }, [s.error])
 
   if (!room) return <Center text="Scan the QR code on the TV to join." />
   if (s.status === 'kicked') return <Center text="You were removed from this game." />
@@ -114,7 +141,9 @@ export function PlayPage() {
   if (!me) return <Center text="Connecting…" />
   const press = (pressAt: number) =>
     s.sendPress({ type: 'buzz', pressAt, uncertaintyMs: s.clock.uncertainty(), seq: Math.floor(performance.timeOrigin + performance.now()) })
-  const panel = s.runtime ? BuzzPanel({ view: s.view, rt: s.runtime, meId: me.id, color: me.color, clock: s.clock, onPress: press }) : null
+  const panel = s.runtime
+    ? BuzzPanel({ view: s.view, rt: s.runtime, meId: me.id, color: me.color, clock: s.clock, error: s.error, onPress: press })
+    : null
   const score = s.view.scores[me.scorerId] ?? 0
   if (panel)
     return (
@@ -124,7 +153,13 @@ export function PlayPage() {
           <b>{score}</b>
         </header>
         {panel}
-        {s.status !== 'open' ? <p className="warn">Reconnecting…</p> : <span />}
+        {s.status !== 'open' ? (
+          <p className="warn">Reconnecting…</p>
+        ) : s.error && s.error !== hiddenError ? (
+          <p className="warn">{errorText(s.error.code)}</p>
+        ) : (
+          <span />
+        )}
       </main>
     )
   return (

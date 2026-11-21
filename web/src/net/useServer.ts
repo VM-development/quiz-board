@@ -67,11 +67,17 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
   }, [])
 
-  /** Send a press now, or hold it and send it after reconnecting to the same server boot while it is under 2 s old (spec §11.5). */
+  /**
+   * Send a press now if the socket is open, and always keep it for 2 s: a socket can report OPEN after the link died,
+   * so every press under 2 s old is re-sent on the next welcome from the same server boot (spec §11.5).
+   * The server ignores a repeated (player, seq).
+   */
   const sendPress = useCallback((m: ClientMsg) => {
+    const now = performance.now()
+    pendingRef.current = pendingRef.current.filter((q) => now - q.at < PRESS_MAX_AGE_MS)
+    pendingRef.current.push({ msg: m, at: now, boot: bootRef.current })
     const ws = wsRef.current
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
-    else pendingRef.current.push({ msg: m, at: performance.now(), boot: bootRef.current })
   }, [])
 
   const clock = useMemo<ServerClock>(
@@ -105,11 +111,20 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     const ping = (ws: WebSocket) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
     }
-    /** Ten quick pings 50 ms apart sharpen the clock estimate right when timing matters. */
-    const burst = (ws: WebSocket) => {
-      if (performance.now() - lastBurst < 1000) return // throttle: rapid visibility toggles must not queue pings
+    /**
+     * Quick pings sharpen the clock estimate right when timing matters. A cold start (welcome, waking up) sends 30 at
+     * random 25–45 ms spacing, so samples don't line up with periodic Wi-Fi delays; buzzers about to open send 10, 50 ms apart.
+     * Throttled to one per second (rapid visibility toggles must not queue pings), except a welcome: a reconnect needs it.
+     */
+    const burst = (ws: WebSocket, cold: boolean, force = false) => {
+      if (!force && performance.now() - lastBurst < 1000) return
       lastBurst = performance.now()
-      for (let k = 0; k < 10; k++) bursts.push(window.setTimeout(() => ping(ws), k * 50))
+      clearBursts()
+      let at = 0
+      for (let k = 0; k < (cold ? 30 : 10); k++) {
+        bursts.push(window.setTimeout(() => ping(ws), at))
+        at += cold ? 25 + Math.random() * 20 : 50
+      }
     }
     const clearBursts = () => {
       bursts.forEach((b) => window.clearTimeout(b))
@@ -173,10 +188,12 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
               offsets.length = 0
               bootRef.current = m.runtime.bootId
             }
-            const fresh = pendingRef.current.filter((q) => q.boot === m.runtime.bootId && performance.now() - q.at < PRESS_MAX_AGE_MS)
-            pendingRef.current = []
-            for (const q of fresh) ws.send(JSON.stringify(q.msg))
-            burst(ws)
+            if (m.you.playerId) {
+              const fresh = pendingRef.current.filter((q) => q.boot === m.runtime.bootId && performance.now() - q.at < PRESS_MAX_AGE_MS)
+              pendingRef.current = []
+              for (const q of fresh) ws.send(JSON.stringify(q.msg))
+            }
+            burst(ws, true, true)
             lastOpenAt = m.runtime.buzz.openAt ?? m.runtime.buzzTest?.openAt ?? null
             setState((s) => ({
               ...s,
@@ -191,7 +208,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
           }
           case 'view': {
             const openAt = m.runtime.buzz.openAt ?? m.runtime.buzzTest?.openAt ?? null
-            if (openAt !== null && openAt !== lastOpenAt) burst(ws) // buzzers about to open: sharpen the clock now
+            if (openAt !== null && openAt !== lastOpenAt) burst(ws, false) // buzzers about to open: sharpen the clock now
             lastOpenAt = openAt
             setState((s) => ({ ...s, view: m.view, runtime: m.runtime }))
             return
@@ -262,7 +279,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       } else if (ws?.readyState === WebSocket.CONNECTING) {
         dead() // stuck connecting while the page was hidden: start over now
       } else if (ws?.readyState === WebSocket.OPEN) {
-        burst(ws) // the phone slept: resync the clock, and check the link is alive
+        burst(ws, true) // the phone slept: resync the clock, and check the link is alive
         window.clearTimeout(visTimer)
         visTimer = window.setTimeout(dead, 2500) // no pong: the link died while the screen was locked
       }
