@@ -1,0 +1,140 @@
+/* Liquid Glass (spec §9). <html data-glass-tier>: 3 = refraction on hero surfaces, 2 = frosted, 1 = solid.
+   Before the provider sets the tier, frosted styling applies (no url() filters referenced yet). */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --spring: linear(0, 0.22 5%, 0.62 13%, 0.92 22%, 1.06 32%, 1.08 38%, 1.03 50%, 0.99 64%, 1 80%, 1);
+  --glass-blur: 22px;
+  --glass-saturate: 175%;
+  --glass-base: #0b0d12;
+  --glass-text: #ffffff;
+  --glass-muted: #d7dce5;
+  --page: #05060a;
+  --rim-hi: rgba(255, 255, 255, 0.55);
+  --rim-lo: rgba(255, 255, 255, 0.1);
+  --sheen: rgba(255, 255, 255, 0.16);
+  --drop: 0 24px 60px -18px rgba(0, 0, 0, 0.65), 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+  --glass-alpha-tile: 70%;
+  --glass-alpha-card: 70%;
+  --glass-alpha-pill: 70%;
+  --glass-alpha-button: 70%;
+  --glass-alpha-panel: 70%;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --glass-base: #ffffff;
+  --glass-text: #0b0d12;
+  --glass-muted: #2a3140;
+  --page: #e9edf4;
+  --rim-hi: rgba(255, 255, 255, 0.95);
+  --rim-lo: rgba(0, 0, 0, 0.06);
+  --sheen: rgba(255, 255, 255, 0.5);
+  --drop: 0 24px 60px -20px rgba(20, 30, 60, 0.35), 0 6px 18px -8px rgba(20, 30, 60, 0.25);
+  color-scheme: light;
+}
+
+html, body { margin: 0; min-height: 100%; }
+body { font-family: var(--font); background: var(--page); color: var(--glass-text); -webkit-font-smoothing: antialiased; }
+
+/* Content layer */
+.mesh { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--page); }
+.mesh .blob {
+  position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
+  background: radial-gradient(circle at center, var(--c) 0%, color-mix(in srgb, var(--c) 45%, transparent) 38%, transparent 68%);
+  opacity: 0.85; will-change: transform;
+  animation: drift var(--dur, 40s) ease-in-out infinite alternate;
+}
+.mesh .b0 { left: -20vmax; top: -25vmax; --dur: 38s; }
+.mesh .b1 { right: -25vmax; top: -10vmax; --dur: 46s; animation-delay: -12s; }
+.mesh .b2 { left: 10vmax; bottom: -30vmax; --dur: 52s; animation-delay: -20s; }
+.mesh .b3 { right: -15vmax; bottom: -25vmax; --dur: 41s; animation-delay: -7s; }
+.mesh .b4 { left: 30vmax; top: 15vmax; width: 45vmax; height: 45vmax; --dur: 34s; animation-delay: -16s; }
+:root[data-theme='light'] .mesh .blob { opacity: 0.55; }
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(8vmax, 6vmax) scale(1.12); }
+  100% { transform: translate(-6vmax, 10vmax) scale(0.94); }
+}
+
+/* Glass layer */
+.glass {
+  --r: 28px; --pad: 20px; --a: var(--glass-alpha-panel);
+  --glass-surface: var(--glass-base);
+  position: relative; isolation: isolate; box-sizing: border-box;
+  color: var(--glass-text); font-family: var(--font); font-weight: 600;
+  border: none; border-radius: var(--r); padding: var(--pad);
+  background:
+    linear-gradient(135deg, var(--sheen), transparent 42%),
+    color-mix(in srgb, var(--glass-surface) var(--a), transparent);
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--rim-hi),
+    inset -1px -1px 0 var(--rim-lo),
+    inset 0 0 28px rgba(255, 255, 255, 0.05),
+    var(--drop);
+}
+.glass--tile { --r: 22px; --pad: 12px; --a: var(--glass-alpha-tile); }
+.glass--card { --r: 36px; --pad: 28px; --a: var(--glass-alpha-card); }
+.glass--pill { --r: 999px; --pad: 10px; --a: var(--glass-alpha-pill); padding: 10px 22px; }
+.glass--button { --r: 999px; --pad: 14px; --a: var(--glass-alpha-button); padding: 14px 26px; cursor: pointer; font-size: inherit; font-weight: 700; }
+.glass--panel { --r: 28px; --pad: 20px; --a: var(--glass-alpha-panel); }
+.glass[data-tinted] { --glass-surface: color-mix(in srgb, var(--player) 25%, var(--glass-base)); }
+.glass .muted { color: var(--glass-muted); }
+/* contrast proof (theme.test.ts) covers primary text on player-tinted glass only: muted text there uses the primary colour */
+.glass[data-tinted] .muted { color: var(--glass-text); }
+/* concentric radii: a surface nested inside a glass surface */
+.glass > .inner { border-radius: max(0px, calc(var(--r) - var(--pad))); }
+
+/* Tier 2 (and the default before the tier is known): frosted */
+:root:not([data-glass-tier='1']) .glass {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+/* Tier 3: lens refraction at the edges, hero surfaces only */
+:root[data-glass-tier='3'] .glass--tile[data-hero] { backdrop-filter: url(#lens-tile) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--card[data-hero] { backdrop-filter: url(#lens-card) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--pill[data-hero] { backdrop-filter: url(#lens-pill) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--button[data-hero] { backdrop-filter: url(#lens-button) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+:root[data-glass-tier='3'] .glass--panel[data-hero] { backdrop-filter: url(#lens-panel) blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+/* Tier 1: solid, same shapes, rims and shadows */
+:root[data-glass-tier='1'] .glass {
+  background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface);
+}
+
+/* No color-mix() (Safari < 16.2): the tint would be invalid at computed time and the surface transparent; go solid */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .glass, .glass[data-tinted] { --glass-surface: var(--glass-base); }
+  .glass { background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface); }
+}
+
+/* Motion: liquid press */
+.glass[data-pressable] { transition: transform 420ms var(--spring), box-shadow 200ms ease-out; }
+.glass[data-pressable]:active:not(:disabled) { transform: scale(0.97, 0.95); transition-duration: 90ms; }
+.glass:disabled { opacity: 0.5; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mesh .blob { animation: none; }
+  .glass[data-pressable] { transition: none; }
+  .glass[data-pressable]:active:not(:disabled) { transform: none; }
+}
+
+.fps-overlay {
+  position: fixed; right: 12px; bottom: 12px; z-index: 1000; padding: 6px 12px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75); color: #fff; font: 600 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* /style page */
+.style-page { max-width: 1200px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+.style-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; position: sticky; top: 12px; z-index: 10; }
+.style-toolbar label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.style-toolbar select { font: inherit; border-radius: 999px; padding: 4px 10px; }
+.style-readout { margin-left: auto; font-size: 0.9rem; }
+.style-grid { display: flex; flex-direction: column; gap: 14px; }
+.style-grid h2 { margin: 18px 0 0; font-size: 1.1rem; font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+.style-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.style-tile { aspect-ratio: 16 / 10; display: grid; place-items: center; font-size: clamp(1.4rem, 3vw, 2.6rem); font-weight: 800; }
+.style-tile.played { --a: 8%; }
+.style-card { max-width: 900px; }
+.style-question { font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 800; line-height: 1.2; margin: 8px 0 20px; }
+.style-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.style-options .glass { text-align: left; font-size: 1.2rem; }
+.style-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.style-panel { max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
