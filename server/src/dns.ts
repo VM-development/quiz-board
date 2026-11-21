@@ -3,6 +3,10 @@ import { createSocket, type Socket } from 'node:dgram'
 /** Build a DNS response that answers every A query with `ip` (other types: no answers). Null for malformed packets. */
 export function dnsAnswer(query: Buffer, ip: string): Buffer | null {
   if (query.length < 12 || query.readUInt16BE(4) !== 1) return null
+  if (query[2]! & 0x80) return null // a response, not a query
+  if (((query[2]! >> 3) & 0x0f) !== 0) return null // not a standard query
+  const octets = ip.split('.')
+  if (octets.length !== 4 || !octets.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255)) return null
   let o = 12
   while (o < query.length && query[o] !== 0) o += query[o]! + 1
   if (o + 5 > query.length) return null
@@ -21,7 +25,7 @@ export function dnsAnswer(query: Buffer, ip: string): Buffer | null {
   answer.writeUInt16BE(1, 4) // class IN
   answer.writeUInt32BE(60, 6) // TTL
   answer.writeUInt16BE(4, 10)
-  ip.split('.').forEach((part, i) => answer.writeUInt8(Number(part), 12 + i))
+  octets.forEach((part, i) => answer.writeUInt8(Number(part), 12 + i))
   return Buffer.concat([header, question, answer])
 }
 
@@ -29,8 +33,12 @@ export function startDns(getIp: () => string, port = 53): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const sock = createSocket('udp4')
     sock.on('message', (msg, rinfo) => {
-      const reply = dnsAnswer(msg, getIp())
-      if (reply) sock.send(reply, rinfo.port, rinfo.address)
+      try {
+        const reply = dnsAnswer(msg, getIp())
+        if (reply) sock.send(reply, rinfo.port, rinfo.address)
+      } catch (e) {
+        console.warn('[dns]', e)
+      }
     })
     sock.once('error', reject)
     sock.bind(port, () => {

@@ -18,7 +18,7 @@ export function captiveResponse(
 ): { status: number; headers: Record<string, string>; body: string } {
   const base = { 'Cache-Control': 'no-store' }
   if (o.markOnline() && o.hasJoined(clientIp)) {
-    if (/hotspot-detect|library\/test\/success/i.test(path) || /captive\.apple\.com/i.test(host ?? ''))
+    if (/hotspot-detect|library\/test\/success/i.test(path) || /^captive\.apple\.com(:\d+)?$/i.test(host ?? ''))
       return { status: 200, headers: { ...base, 'Content-Type': 'text/html' }, body: APPLE_SUCCESS }
     if (/\/(generate_204|gen_204)$/.test(path)) return { status: 204, headers: base, body: '' }
     if (/connecttest\.txt$/.test(path))
@@ -30,10 +30,16 @@ export function captiveResponse(
 
 export function startCaptive(o: CaptiveOptions, port = 80): Promise<Server> {
   const server = createServer((req, res) => {
-    const path = new URL(req.url ?? '/', 'http://x').pathname
-    const r = captiveResponse(req.headers.host, path, cleanIp(req.socket.remoteAddress), o)
-    res.writeHead(r.status, r.headers)
-    res.end(r.body)
+    try {
+      let path = '/'
+      try { path = new URL(req.url ?? '/', 'http://x').pathname } catch { /* keep '/' */ }
+      const r = captiveResponse(req.headers.host, path, cleanIp(req.socket.remoteAddress), o)
+      res.writeHead(r.status, r.headers)
+      res.end(r.body)
+    } catch (e) {
+      console.warn('[captive]', e)
+      if (!res.headersSent) { res.writeHead(500); res.end() }
+    }
   })
   return new Promise((resolve, reject) => {
     server.once('error', reject)
