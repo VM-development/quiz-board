@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, hexToRgb, mix, over, type Rgb } from './contrast'
-import { GLASS_VARIANTS, glassAlpha, MAX_ALPHA, onColorText, PALETTES, paletteForRound, PLAYER_COLORS, PLAYER_TINT, THEMES, type ThemeName } from './theme'
+import { GLASS_VARIANTS, glassAlpha, MAX_ALPHA, onColorText, PALETTES, paletteForRound, PLAYER_COLORS, PLAYER_TINT, STATE_COLORS, THEMES, type ThemeName } from './theme'
 
 const themes = Object.keys(THEMES) as ThemeName[]
 
@@ -31,12 +31,14 @@ describe('glass text contrast against the worst possible backdrop (spec §9.5)',
   for (const theme of themes)
     it(`${theme}: every player-tinted surface keeps text at 4.5:1`, () => {
       const t = THEMES[theme]
-      for (const color of PLAYER_COLORS) {
+      for (const color of [...PLAYER_COLORS, ...Object.values(STATE_COLORS)]) {
         const tint = mix(hexToRgb(t.base), hexToRgb(color), PLAYER_TINT)
         for (const variant of GLASS_VARIANTS) {
-          for (const o of overlays(theme)) {
-            const surface = surfaceOf(theme, tint, glassAlpha(theme, variant, false), o.sheen, o.glow)
-            expect(contrastRatio(hexToRgb(t.text), surface), `${theme} ${variant} ${color}`).toBeGreaterThanOrEqual(4.5)
+          for (const hc of [false, true]) {
+            for (const o of overlays(theme)) {
+              const surface = surfaceOf(theme, tint, glassAlpha(theme, variant, hc), o.sheen, o.glow)
+              expect(contrastRatio(hexToRgb(t.text), surface), `${theme} ${variant} ${color} hc=${hc}`).toBeGreaterThanOrEqual(4.5)
+            }
           }
         }
       }
