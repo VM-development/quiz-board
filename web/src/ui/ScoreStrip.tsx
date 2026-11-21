@@ -10,7 +10,13 @@ export function ScoreStrip(p: {
   onScoreClick?: (scorerId: string) => void
 }) {
   const items = p.teamMode
-    ? p.teams.map((t) => ({ id: t.id, name: t.name, color: t.color, sub: p.players.filter((x) => x.teamId === t.id).map((x) => x.name).join(', ') }))
+    ? [
+        ...p.teams
+          .map((t) => ({ id: t.id, name: t.name, color: t.color, sub: p.players.filter((x) => x.teamId === t.id).map((x) => x.name).join(', ') }))
+          .filter((t) => t.sub),
+        // teamless players score on their own
+        ...p.players.filter((x) => !x.teamId).map((x) => ({ id: x.scorerId, name: x.name, color: x.color, sub: '' })),
+      ]
     : p.players.map((x) => ({ id: x.scorerId, name: x.name, color: x.color, sub: '' }))
   return (
     <div className="g-scores">

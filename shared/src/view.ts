@@ -10,6 +10,7 @@ export interface GridClue {
   value: number
 }
 export interface Grid {
+  gameId: string
   title: string
   rounds: { id: Id; name: string; categories: { id: Id; name: string; clues: GridClue[] }[] }[]
   hasFinal: boolean
@@ -94,6 +95,7 @@ const pickKeys = <T,>(rec: Record<Id, T>, keep: (id: Id) => boolean): Record<Id,
 
 function grid(game: Game): Grid {
   return {
+    gameId: game.id,
     title: game.title,
     rounds: game.rounds.map((r) => ({
       id: r.id,

@@ -103,7 +103,7 @@ export function BoardPage({ host }: { host: boolean }) {
       </main>,
     )
   const rt = s.runtime
-  const gameId = hostView?.game.id
+  const gameId = view.board.gameId
   const cur = view.current
   // who is answering now (same rule as the phones): nobody once the clue is done
   const done = !cur || cur.revealed || (cur.ddPlayerId !== null ? Object.keys(cur.judgments).length > 0 : Object.values(cur.judgments).some(Boolean))

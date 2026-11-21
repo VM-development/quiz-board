@@ -5,7 +5,7 @@ import { errorText } from '../ui/errors'
 import { OptionGrid } from '../ui/OptionGrid'
 
 /** Final answer: a text box, or the options for a choice final. Locks locally once sent. */
-export function FinalAnswerForm(p: { options: Option[] | null; error: { code: string } | null; onSend: (a: { text?: string; optionId?: string }) => void }) {
+export function FinalAnswerForm(p: { options: Option[] | null; gameId?: string; error: { code: string } | null; onSend: (a: { text?: string; optionId?: string }) => void }) {
   const [text, setText] = useState('')
   const [sentRaw, setSent] = useState<{ v: string | true; error: object | null } | null>(null)
   const [stale] = useState(p.error) // an error from before this form opened is not about it
@@ -17,6 +17,7 @@ export function FinalAnswerForm(p: { options: Option[] | null; error: { code: st
     return (
       <>
         <OptionGrid
+          gameId={p.gameId}
           options={p.options}
           marks={typeof sent === 'string' ? { [sent]: 'mine' } : {}}
           size="phone"

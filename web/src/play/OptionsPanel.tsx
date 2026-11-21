@@ -14,6 +14,7 @@ export function OptionsPanel(p: {
   options: Option[]
   marks: Record<string, OptionMark>
   canPick: boolean
+  gameId?: string
   clock: ServerClock
   error: { code: string } | null
   /** `pressAt` is server time; nothing is sent while the clock has not synced. */
@@ -44,7 +45,7 @@ export function OptionsPanel(p: {
       }}
     >
       {/* click is only the keyboard / assistive fallback: pointerdown has already locked the grid */}
-      <OptionGrid options={p.options} marks={marks} size="phone" disabled={!!lockedId || !p.canPick} onPick={(id) => pick(id, p.clock.now())} />
+      <OptionGrid options={p.options} marks={marks} size="phone" gameId={p.gameId} disabled={!!lockedId || !p.canPick} onPick={(id) => pick(id, p.clock.now())} />
     </div>
   )
 }

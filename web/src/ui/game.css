@@ -6,6 +6,7 @@
 .g-ring-track { fill: none; stroke: color-mix(in srgb, currentColor 25%, transparent); stroke-width: 8; }
 .g-ring { fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; }
 .g-countdown[data-status='stopped'] .g-ring { stroke: #ffd23f; }
+.g-countdown--board .g-countdown-num { font-size: 1.3em; }
 .g-countdown-num { position: relative; font-weight: 800; font-size: 1.8em; font-variant-numeric: tabular-nums; }
 
 .g-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
@@ -18,10 +19,13 @@
 .g-option-face { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; }
 .g-letter { font-weight: 800; }
 .g-option-text { flex: 1; }
+.g-option-img { max-height: 10vh; max-width: 40%; border-radius: 12px; object-fit: contain; }
+.g-options--phone .g-option-img, .g-options--host .g-option-img { max-height: 6rem; }
+.g-count { font-variant-numeric: tabular-nums; font-weight: 800; }
 .g-option--greyed .g-option-text, .g-option--wrong .g-option-text { text-decoration: line-through 0.12em; }
 .g-option--mine .g-option-face:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
 .g-dist { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
-.g-bar { height: 0.5rem; border-radius: 99px; background: #fff; min-width: 2px; }
+.g-bar { height: 0.5rem; border-radius: 99px; background: #fff; }
 .g-dots { display: flex; gap: 3px; }
 .g-dots i { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid #fff; }
 

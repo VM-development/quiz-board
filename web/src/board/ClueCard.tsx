@@ -103,7 +103,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
           )}
         </Glass>
         {cur.options && optionsAt ? (
-          <OptionGrid options={cur.options} marks={boardMarks(cur.options, optionMarks(cur), cur.revealed)} distribution={dist ?? undefined} size="board" />
+          <OptionGrid options={cur.options} marks={boardMarks(cur.options, optionMarks(cur), cur.revealed)} distribution={dist ?? undefined} size="board" gameId={gameId} />
         ) : (
           cur.kind === 'choice' &&
           cur.question &&

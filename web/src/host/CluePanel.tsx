@@ -122,7 +122,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
       {options.length > 0 && (
         <>
           {!run.optionsShown && <small className="muted">Options (not shown yet)</small>}
-          <OptionGrid options={options} marks={marks} size="host" {...(dist ? { distribution: dist } : {})} />
+          <OptionGrid options={options} marks={marks} size="host" gameId={game.id} {...(dist ? { distribution: dist } : {})} />
         </>
       )}
       {hideSecrets && (

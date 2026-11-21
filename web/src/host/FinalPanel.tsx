@@ -32,7 +32,7 @@ export function FinalPanel({ view, runtime, send, clock }: { view: HostView; run
       <SideView game={game} side={fin.question} label="Question" />
       <SideView game={game} side={fin.answer} label="Answer" />
       {options.length > 0 && (
-        <OptionGrid options={options} marks={Object.fromEntries(options.map((o) => [o.id, o.id === fin.correctOptionId ? 'correct' : 'idle']))} size="host" />
+        <OptionGrid options={options} marks={Object.fromEntries(options.map((o) => [o.id, o.id === fin.correctOptionId ? 'correct' : 'idle']))} size="host" gameId={game.id} />
       )}
       <div className="h-actions">
         <Act {...a} cmd={{ type: 'finalShowQuestion' }} testId="host-action-final-question">
