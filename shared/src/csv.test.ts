@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { csvToRound, parseCsv, roundToCsv, toCsv } from './csv'
+import { csvToRound, parseCsv, parseCsvRows, roundToCsv, toCsv } from './csv'
 import { testGame } from './testing'
 import type { Round } from './types'
 
@@ -88,5 +88,49 @@ describe('roundToCsv', () => {
     const back = csvToRound(roundToCsv(round), round.name)
     expect(back.errors).toEqual([])
     expect(norm(back.round!)).toEqual(norm(round))
+  })
+})
+
+describe('csv M6 fixes', () => {
+  const head = 'category,value,type,question,answer,options,correct'
+  it('parseCsvRows reports physical lines, counting newlines inside quotes', () => {
+    const rows = parseCsvRows('a,b\n\n"x\ny",z\nlast,row\r\nend,1')
+    expect(rows.map((r) => r.line)).toEqual([1, 3, 5, 6])
+  })
+  it('csvToRound reports the physical line after a multi-line quoted field', () => {
+    const csv = [head, 'A,100,open,"two\nlines",x,,', 'B,abc,open,q,a,,'].join('\n')
+    expect(csvToRound(csv).errors).toEqual(['line 4: value "abc" is not a whole number'])
+  })
+  it('round-trips option text containing | and \\', () => {
+    const round: Round = {
+      id: 'r',
+      name: 'R',
+      categories: [
+        {
+          id: 'c',
+          name: 'C',
+          clues: [
+            {
+              id: 'k',
+              value: 100,
+              kind: 'choice',
+              question: { text: 'q' },
+              answer: { text: 'a' },
+              options: [
+                { id: 'a', text: 'A|B' },
+                { id: 'b', text: 'C\\D' },
+              ],
+              correctOptionId: 'b',
+            },
+          ],
+        },
+      ],
+    }
+    const back = csvToRound(roundToCsv(round)).round!
+    expect(back.categories[0]!.clues[0]!.options!.map((o) => o.text)).toEqual(['A|B', 'C\\D'])
+    expect(back.categories[0]!.clues[0]!.correctOptionId).toBe('b')
+  })
+  it('header only is an error', () => {
+    expect(csvToRound(head + '\n')).toEqual({ round: null, errors: ['no clues: add rows under the header'] })
   })
 })

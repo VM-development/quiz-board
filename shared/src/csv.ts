@@ -4,14 +4,24 @@ import type { Clue, Round } from './types'
 export const CSV_HEADER = ['category', 'value', 'type', 'question', 'answer', 'options', 'correct'] as const
 const LETTERS = 'ABCDEF'
 
-/** RFC 4180 parser. Blank lines are dropped. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = []
+/** RFC 4180 parser. Blank lines are dropped; `line` is the physical line of each row's first character. */
+export function parseCsvRows(text: string): { cells: string[]; line: number }[] {
+  const rows: { cells: string[]; line: number }[] = []
   let row: string[] = []
   let field = ''
   let quoted = false
+  let line = 1
+  let start = 1
+  const end = () => {
+    row.push(field)
+    rows.push({ cells: row, line: start })
+    row = []
+    field = ''
+    start = line
+  }
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!
+    if (c === '\n' || (c === '\r' && text[i + 1] !== '\n')) line++
     if (quoted) {
       if (c !== '"') field += c
       else if (text[i + 1] === '"') {
@@ -23,18 +33,28 @@ export function parseCsv(text: string): string[][] {
       row.push(field)
       field = ''
     } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(field)
-      rows.push(row)
-      row = []
-      field = ''
+      if (c === '\r' && text[i + 1] === '\n') {
+        i++
+        line++
+      }
+      end()
     } else field += c
   }
-  if (field !== '' || row.length) {
-    row.push(field)
-    rows.push(row)
+  if (field !== '' || row.length) end()
+  return rows.filter((r) => !(r.cells.length === 1 && r.cells[0] === ''))
+}
+
+export const parseCsv = (text: string): string[][] => parseCsvRows(text).map((r) => r.cells)
+
+/** Split on unescaped `|`; `\|` and `\\` are unescaped. */
+function splitOptions(s: string): string[] {
+  const out = ['']
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\' && (s[i + 1] === '|' || s[i + 1] === '\\')) out[out.length - 1] += s[++i]
+    else if (s[i] === '|') out.push('')
+    else out[out.length - 1] += s[i]
   }
-  return rows.filter((r) => !(r.length === 1 && r[0] === ''))
+  return out
 }
 
 const quote = (f: string) => (/[",\r\n]/.test(f) ? `"${f.replace(/"/g, '""')}"` : f)
@@ -44,16 +64,15 @@ export function toCsv(rows: string[][]): string {
 }
 
 export function csvToRound(text: string, name = 'Imported'): { round: Round | null; errors: string[] } {
-  const rows = parseCsv(text.replace(/^﻿/, ''))
+  const rows = parseCsvRows(text.replace(/^﻿/, ''))
   if (!rows.length) return { round: null, errors: ['empty file'] }
-  const head = rows[0]!.map((h) => h.trim().toLowerCase())
+  const head = rows[0]!.cells.map((h) => h.trim().toLowerCase())
   if (CSV_HEADER.some((h, i) => head[i] !== h))
     return { round: null, errors: [`line 1: header must be ${CSV_HEADER.join(',')}`] }
 
   const cats = new Map<string, Clue[]>()
   const errors: string[] = []
-  rows.slice(1).forEach((r, i) => {
-    const line = i + 2
+  rows.slice(1).forEach(({ cells: r, line }) => {
     const fail = (msg: string) => void errors.push(`line ${line}: ${msg}`)
     const [category = '', value = '', type = '', question = '', answer = '', options = '', correct = ''] = r.map((f) => f.trim())
     if (!category) return fail('category is empty')
@@ -63,7 +82,7 @@ export function csvToRound(text: string, name = 'Imported'): { round: Round | nu
     if (!question) return fail('question is empty')
     const clue: Clue = { id: newId(), value: v, kind: type, question: { text: question }, answer: { text: answer } }
     if (type === 'choice') {
-      const texts = options.split('|').map((o) => o.trim().replace(/^[A-F][).:]\s+/, ''))
+      const texts = splitOptions(options).map((o) => o.trim().replace(/^[A-F][).:]\s+/, ''))
       if (texts.length < 2 || texts.length > 6 || texts.some((t) => !t)) return fail('choice needs 2–6 non-empty options')
       const ci = correct.length === 1 ? LETTERS.indexOf(correct.toUpperCase()) : -1
       if (ci < 0 || ci >= texts.length) return fail(`correct letter ${correct || '(empty)'} but only ${texts.length} options`)
@@ -75,6 +94,7 @@ export function csvToRound(text: string, name = 'Imported'): { round: Round | nu
     cats.set(category, list)
   })
   if (errors.length) return { round: null, errors }
+  if (!cats.size) return { round: null, errors: ['no clues: add rows under the header'] }
   return {
     round: {
       id: newId(),
@@ -96,7 +116,7 @@ export function roundToCsv(round: Round): string {
         x.kind,
         x.question.text,
         x.answer.text,
-        x.options?.map((o) => o.text).join('|') ?? '',
+        x.options?.map((o) => o.text.replace(/[\\|]/g, '\\$&')).join('|') ?? '',
         ci >= 0 ? LETTERS[ci]! : '',
       ])
     }
