@@ -23,6 +23,13 @@ export function roundTopValue(game: Game, roundIndex: number): number {
   return values.length ? Math.max(...values) : 0
 }
 
+/** Every `images/<file>` the game references (question/answer sides, options, final), unique, in order. */
+export function referencedImages(game: Game): string[] {
+  const clues = game.rounds.flatMap((r) => r.categories.flatMap((c) => c.clues))
+  const refs = [...clues, ...(game.final ? [game.final] : [])].flatMap((x) => [x.question.image, x.answer.image, ...(x.options ?? []).map((o) => o.image)])
+  return [...new Set(refs.filter((s): s is string => !!s?.startsWith('images/')))]
+}
+
 export function orderOptions(options: Option[], order: Id[] | null): Option[] {
   if (!order) return options
   const byId = new Map(options.map((o) => [o.id, o]))

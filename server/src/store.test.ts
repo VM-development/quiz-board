@@ -131,6 +131,46 @@ describe('Store', () => {
     store = new Store(dir) // afterEach closes it
   })
 
+  it('startSession archives the old log and writes the seed', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    store.appendEvent('sample', ev(1))
+    const seed = [{ type: 'teamCreate', team: { id: 't1', name: 'Red', color: '#f00' } }] as const
+    const out = store.startSession('sample', 'ABCD', [...seed])
+    expect(out.session).toMatchObject({ gameId: 'sample', roomCode: 'ABCD' })
+    expect(out.events).toMatchObject([{ seq: 1, by: 'server', ...seed[0] }])
+    expect(store.loadSession('sample')).toEqual(out)
+    const d = join(dir, 'games', 'sample', 'session')
+    const kept = readdirSync(d).filter((f) => /^events-\d+\.jsonl$/.test(f))
+    expect(kept).toHaveLength(1)
+    expect(readFileSync(join(d, kept[0]!), 'utf8')).toBe(`${JSON.stringify(ev(1))}\n`)
+    store.startSession('sample', 'ABCD', []) // same millisecond: a second archive, not an overwrite
+    expect(readdirSync(d).filter((f) => /^events-\d+\.jsonl$/.test(f))).toHaveLength(2)
+  })
+
+  it('duplicates a game with its images under a new id, and trashes it', () => {
+    store.ensureSample()
+    const id = store.duplicateGame('sample')
+    expect(id).not.toBe('sample')
+    const copy = store.loadGame(id)
+    expect(copy.title).toBe('Sample Quiz (copy)')
+    expect({ ...copy, id: 'sample', title: 'Sample Quiz' }).toEqual(store.loadGame('sample'))
+    expect(store.readImage(id, 'planet.svg')).toEqual(store.readImage('sample', 'planet.svg'))
+    expect(store.loadGame(store.duplicateGame('sample', 'Named')).title).toBe('Named')
+
+    store.trashGame(id)
+    expect(store.listGames()).not.toContain(id)
+    const trashed = readdirSync(join(dir, 'trash'))
+    expect(trashed.filter((f) => f.startsWith(`${id}-`))).toHaveLength(1)
+  })
+
+  it('summarises the library', () => {
+    store.ensureSample()
+    const [s] = store.summaries('sample')
+    expect(s).toEqual({ id: 'sample', title: 'Sample Quiz', rounds: 1, clues: 25, problems: 0, hasFinal: true, active: true })
+    expect(store.summaries('other')[0]!.active).toBe(false)
+  })
+
   it('takes over a lock left by a dead process', () => {
     store.close()
     writeFileSync(join(dir, '.lock'), '999999')

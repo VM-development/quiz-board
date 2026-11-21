@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
+import { createApiHandler } from './api'
 import type { Hub } from './hub'
 import { isLoopback } from './lan'
 import type { Store } from './store'
@@ -35,10 +36,12 @@ function file(res: ServerResponse, path: string, extra: Record<string, string> =
     .pipe(res)
 }
 
-/** Serves the built web app, game images, and the host-screen gate. */
+/** Serves the API (the only non-GET routes), the built web app, game images, and the host-screen gate. */
 export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
   const root = resolve(webDir)
+  const api = createApiHandler(store, hub)
   return (req: IncomingMessage, res: ServerResponse): void => {
+    if (api(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed')
     let path: string
     try {
