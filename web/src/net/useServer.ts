@@ -24,7 +24,7 @@ const INITIAL: ServerState = { status: 'connecting', view: null, runtime: null, 
 /** Error codes after which the server closes the socket and retrying cannot help. */
 const REFUSED = new Set(['version', 'room', 'local-only', 'pin-required', 'bad-pin'])
 
-const PRESS_MAX_AGE_MS = 2000
+export const PRESS_MAX_AGE_MS = 2000
 const OFFSET_WINDOW_MS = 30_000
 
 export const tokenKey = (room: string) => `quiz:token:${room}`

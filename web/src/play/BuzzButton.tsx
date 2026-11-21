@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import type { ServerClock } from '../net/useServer'
+import { PRESS_MAX_AGE_MS, type ServerClock } from '../net/useServer'
 
 interface Props {
   color: string
@@ -22,14 +22,16 @@ interface Props {
 export function BuzzButton(p: Props) {
   const [, rerender] = useState(0)
   // the window this phone sent a press for: shows "Buzzed!" before the server confirms, and ignores double taps.
-  // A new window, a new lockout (the server said early) or a new error (refused) makes it stale on its own.
-  const [sent, setSent] = useState<{ openAt: number | null; lockedUntil: number | null; error: object | null } | null>(null)
+  // A new window, a new lockout (the server said early) or a new error (refused) makes it stale on its own,
+  // and so does age: after PRESS_MAX_AGE_MS the phone no longer resends the press, so only the server's p.pressed counts.
+  const [sent, setSent] = useState<{ openAt: number | null; lockedUntil: number | null; error: object | null; at: number } | null>(null)
   const now = p.clock.now()
 
   // wake up exactly when the button arms or a lockout ends; poll briefly until the clock has its first estimate
   useEffect(() => {
     const n = p.clock.now()
     const next = n === null ? [200] : [p.openAt, p.lockedUntil].filter((x): x is number => x !== null && x > n).map((x) => x - n + 5)
+    if (sent && performance.now() - sent.at < PRESS_MAX_AGE_MS) next.push(sent.at + PRESS_MAX_AGE_MS - performance.now() + 5)
     if (!next.length) return
     const t = window.setTimeout(() => rerender((x) => x + 1), Math.min(...next))
     return () => window.clearTimeout(t)
@@ -38,7 +40,7 @@ export function BuzzButton(p: Props) {
   const armed = now !== null && p.openAt !== null && now >= p.openAt
   const locked = now !== null && p.lockedUntil !== null && now < p.lockedUntil
   const error = p.error ?? null
-  const pressed = p.pressed || (sent !== null && sent.openAt === p.openAt && sent.lockedUntil === p.lockedUntil && sent.error === error)
+  const pressed = p.pressed || (sent !== null && sent.openAt === p.openAt && sent.lockedUntil === p.lockedUntil && sent.error === error && performance.now() - sent.at < PRESS_MAX_AGE_MS)
   const text = p.label ?? (pressed ? 'Buzzed!' : locked ? 'Too early, wait' : armed ? 'BUZZ' : 'Get ready')
 
   const down = () => {
@@ -46,7 +48,7 @@ export function BuzzButton(p: Props) {
     const t = p.clock.now()
     if (t === null) return
     navigator.vibrate?.(30) // Android only; iOS ignores it
-    if (armed) setSent({ openAt: p.openAt, lockedUntil: p.lockedUntil, error })
+    if (armed) setSent({ openAt: p.openAt, lockedUntil: p.lockedUntil, error, at: performance.now() })
     p.onPress(t)
   }
 
