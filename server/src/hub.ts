@@ -20,6 +20,7 @@ import {
   type Game,
   type Id,
   type Role,
+  type PlayerHealth,
   type Runtime,
   type ServerMsg,
   type SettingsPatch,
@@ -70,7 +71,8 @@ export class Hub {
   state: State
   captive: CaptiveStatus = { dns: 'off', http: 'off' }
   private clients = new Map<WebSocket, Client>()
-  private rtt = new Map<Id, number>()
+  private health = new Map<Id, PlayerHealth>()
+  readonly bootId = newId() // changes on every server start; phones reset their clock sync when it changes
   private beat?: NodeJS.Timeout
   private pinLockUntil = 0 // ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
 
@@ -109,7 +111,7 @@ export class Hub {
   }
 
   rttOf(id: Id): number | undefined {
-    return this.rtt.get(id)
+    return this.health.get(id)?.rttMs
   }
 
   /** Ping every socket each interval; one that missed the previous ping is dead (phone dropped silently), so terminate it. */
@@ -135,7 +137,7 @@ export class Hub {
       ws.on('error', () => {}) // ws emits 'error' for frames over maxPayload before closing; unhandled it would crash the server
       ws.on('close', () => {
         this.clients.delete(ws)
-        if (c.playerId && !this.connectedIds().includes(c.playerId)) this.rtt.delete(c.playerId)
+        if (c.playerId && !this.connectedIds().includes(c.playerId)) this.health.delete(c.playerId)
         if (c.role) this.broadcast()
       })
     })
@@ -167,14 +169,23 @@ export class Hub {
   }
 
   private runtime(c: Client): Runtime {
-    const rt: Runtime = { roomCode: this.session.roomCode, joinUrl: this.joinUrl(), wifiQr: null, connected: this.connectedIds() }
+    const rt: Runtime = {
+      bootId: this.bootId,
+      roomCode: this.session.roomCode,
+      joinUrl: this.joinUrl(),
+      wifiQr: null,
+      connected: this.connectedIds(),
+      buzz: { openAt: null, optionsShownAt: null },
+      lockedUntil: null,
+      buzzTest: null,
+    }
     if (c.role !== 'player' && this.settings.wifi) rt.wifiQr = wifiQrString(this.settings.wifi)
     if (c.role === 'host')
       rt.host = {
         lanIps: lanIps(),
         lanIp: this.lanIp(),
         port: this.port(),
-        rttMs: Object.fromEntries(this.rtt),
+        health: Object.fromEntries(this.health),
         settings: this.settings,
         captive: this.captive,
       }
@@ -220,7 +231,12 @@ export class Hub {
         return this.resume(ws, c, m.playerId)
       case 'health':
         if (c.playerId) {
-          this.rtt.set(c.playerId, Math.round(m.rttMs))
+          this.health.set(c.playerId, {
+            rttMs: Math.round(m.rttMs),
+            jitterMs: Math.round(m.jitterMs),
+            uncertaintyMs: Math.round(m.uncertaintyMs),
+            offsetSpreadMs: Math.round(m.offsetSpreadMs ?? 0),
+          })
           this.broadcast(true)
         }
         return
@@ -312,7 +328,7 @@ export class Hub {
         c.playerId = undefined
         ws.close()
       }
-    this.rtt.delete(id)
+    this.health.delete(id)
   }
 
   private saveSettings(next: AppSettings): void {

@@ -8,7 +8,7 @@ import { SettingsForm } from './SettingsForm'
 
 function health(rt: Runtime, id: string): { cls: string; label: string } {
   if (!rt.connected.includes(id)) return { cls: 'off', label: 'offline' }
-  const ms = rt.host?.rttMs[id]
+  const ms = rt.host?.health[id]?.rttMs
   if (ms === undefined) return { cls: 'on', label: 'online' }
   return { cls: ms < 50 ? 'good' : ms < 150 ? 'ok' : 'bad', label: `${ms} ms` }
 }
