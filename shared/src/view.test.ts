@@ -113,6 +113,18 @@ function mulberry32(seed: number) {
   }
 }
 
+describe('Daily Double question', () => {
+  it('stays hidden from board and players until the wager is confirmed', () => {
+    const l = started().host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    expect(board(l).current!.question).toBeNull()
+    expect(player(l, 'p1').current!.question).toBeNull()
+    expect((viewFor(l.game, l.state, 'host') as HostView).game.rounds[0]!.categories[1]!.clues[1]!.question).toEqual({ text: 'Q dd200' })
+    l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 100 }).host({ type: 'ddConfirm' })
+    expect(board(l).current!.question).toEqual({ text: 'Q dd200' })
+    expect(player(l, 'p1').current!.question).toEqual({ text: 'Q dd200' })
+  })
+})
+
 describe('redaction property', () => {
   it('holds over 200 random games of 80 steps', () => {
     for (let g = 0; g < 200; g++) {
@@ -162,6 +174,7 @@ describe('redaction property', () => {
           for (const m of json.match(/ANS_SECRET \w+/g) ?? []) expect(allowed.has(m), `${m} leaked at game ${g} step ${step}`).toBe(true)
           if (v.current && !v.current.revealed) expect(v.current.correctOptionId).toBeNull()
           if (s.current && judgmentsSecret(l.game, s.current)) expect(v.scores).toEqual(scores(l.game, { ...s, current: null }))
+          if (s.current?.ddPlayerId && !s.current.ddConfirmed) expect(v.current?.question ?? null).toBeNull()
           if (v.current && !v.current.revealed && v.current.choiceMode === 'all') expect(v.current.picks).toBeNull()
           for (const [id, r] of Object.entries(v.final?.revealed ?? {})) {
             if (r.wager !== undefined) expect(s.final!.revealed[id]!.wager).toBe(true)

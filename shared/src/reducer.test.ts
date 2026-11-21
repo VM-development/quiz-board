@@ -85,7 +85,7 @@ describe('MC Buzz & choose', () => {
   it('a wrong pick greys the option and passes to the next in queue', () => {
     const l = started().host({ type: 'open', clueId: 'buzz100' })
     expect(() => l.pick('p1', 'a')).toThrow(/not-shown/)
-    l.host({ type: 'optionsShow' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).buzz('p2', 350)
+    l.host({ type: 'optionsShow' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).buzz('p2', 350).server({ type: 'buzzLock' })
     expect(() => l.pick('p2', 'c')).toThrow(/not-yours/)
     l.pick('p1', 'a')
     expect(l.state.current!.greyed).toEqual(['a'])
@@ -252,5 +252,47 @@ describe('reduce', () => {
   it('is deterministic', () => {
     const l = started().host({ type: 'open', clueId: 'open100' })
     expect(reduce(l.game, l.events)).toEqual(reduce(l.game, l.events))
+  })
+})
+
+describe('final review fixes', () => {
+  const ddMc = () => {
+    const g = testGame()
+    g.rounds[0]!.categories[1]!.clues[0]!.dailyDouble = true
+    return g
+  }
+
+  it('Buzz & choose refuses a pick before #1 is locked', () => {
+    const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'optionsShow' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300)
+    expect(() => l.pick('p1', 'a')).toThrow(/not-locked/)
+    // the reducer ignores it too
+    l.raw('p1', { type: 'choicePick', playerId: 'p1', optionId: 'a', elapsedMs: 1, uncertaintyMs: 1 })
+    expect(l.state.current!.picks).toEqual([])
+  })
+
+  it('finalReveal is refused at the category stage', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 1).host({ type: 'correct', playerId: 'p1' }).host({ type: 'close' })
+    l.host({ type: 'finalStart' })
+    expect(() => l.host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' })).toThrow(/phase/)
+  })
+
+  it('Daily Double judging needs the DD scorer and a confirmed wager', () => {
+    const l = started().host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    expect(() => l.host({ type: 'wrong', playerId: 'p2' })).toThrow(/not-yours/)
+    expect(() => l.host({ type: 'wrong', playerId: 'p1' })).toThrow(/dd-unconfirmed/)
+    expect(() => l.host({ type: 'correct', playerId: 'p1' })).toThrow(/dd-unconfirmed/)
+  })
+
+  it('closing an Everyone-answers clue judges its picks, and picks are then refused on reopen', () => {
+    const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }).pick('p1', 'b').host({ type: 'close' })
+    expect(l.scores.p1).toBe(200)
+    l.host({ type: 'open', clueId: 'all200' })
+    expect(() => l.pick('p2', 'a')).toThrow(/closed/)
+  })
+
+  it('a Daily Double MC pick needs no buzz lock', () => {
+    const l = new Log(ddMc()).join('Anna').host({ type: 'gameStart' }).host({ type: 'open', clueId: 'buzz100', ddPlayerId: 'p1' })
+    l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 100 }).host({ type: 'ddConfirm' }).host({ type: 'optionsShow' }).pick('p1', 'c')
+    expect(l.state.current!.judgments).toEqual({ p1: true })
   })
 })

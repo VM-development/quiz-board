@@ -97,6 +97,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
         if (run.answersClosed) return 'closed'
         return run.picks.some((p) => p.scorerId === id) ? 'already' : null
       }
+      if (!run.buzzLocked) return 'not-locked'
       return currentAnswerer(run)?.scorerId === id ? null : 'not-yours'
     }
     case 'answersClose':
@@ -105,7 +106,12 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'correct':
     case 'wrong':
       if (!run) return 'no-clue'
-      return playerById(s, e.playerId) ? null : 'no-player'
+      if (!playerById(s, e.playerId)) return 'no-player'
+      if (run.ddPlayerId) {
+        if (sc(e.playerId) !== sc(run.ddPlayerId)) return 'not-yours'
+        if (!run.ddConfirmed) return 'dd-unconfirmed'
+      }
+      return null
     case 'judgeOverride':
       return run ?? s.runs.at(-1) ? null : 'no-clue'
     case 'timerStart':
@@ -144,6 +150,8 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
       return e.text?.trim() ? null : 'empty'
     }
     case 'finalReveal':
+      if (!s.final || s.final.stage === 'category') return 'phase'
+      return s.final.eligible.includes(e.scorerId) ? null : 'not-eligible'
     case 'finalMark':
       return s.final?.eligible.includes(e.scorerId) ? null : 'not-eligible'
     case 'showPodium':

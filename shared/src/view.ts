@@ -32,7 +32,7 @@ export interface CurrentView {
   ddPlayerId: Id | null
   ddWager: number | null
   ddConfirmed: boolean
-  question: Side
+  question: Side | null
   options: Option[] | null
   answer: Side | null
   correctOptionId: Id | null
@@ -126,7 +126,7 @@ function currentView(game: Game, s: State, run: ClueRun, me: Me): CurrentView | 
     ddPlayerId: run.ddPlayerId,
     ddWager: run.ddConfirmed || ddMine ? run.ddWager : null,
     ddConfirmed: run.ddConfirmed,
-    question: clue.question,
+    question: run.ddPlayerId !== null && !run.ddConfirmed ? null : clue.question,
     options: run.optionsShown && clue.options ? orderOptions(clue.options, run.optionOrder) : null,
     answer: r ? clue.answer : null,
     correctOptionId: r ? (clue.correctOptionId ?? null) : null,

@@ -49,4 +49,40 @@ describe('undo', () => {
     l.undo()
     expect(undoTarget(l.events)).toBe(openSeq - 1) // gameStart
   })
+
+  describe('cascade depends on the target', () => {
+    it('undoing a playerRename keeps Everyone-answers picks made after it', () => {
+      const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' })
+      l.pick('p1', 'a')
+      l.host({ type: 'playerRename', playerId: 'p3', name: 'Cy' })
+      l.pick('p2', 'b')
+      l.undo()
+      expect(l.state.players[2]!.name).toBe('Chris')
+      expect(l.state.current!.picks).toHaveLength(2)
+    })
+
+    it('undoing an adjust keeps the buzz queue', () => {
+      const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
+      l.buzz('p1', 400).host({ type: 'adjust', scorerId: 'p2', delta: 50 }).buzz('p2', 450)
+      l.undo()
+      expect(l.scores.p2).toBe(0)
+      expect(l.state.current!.queue.map((q) => q.playerId)).toEqual(['p1', 'p2'])
+    })
+
+    it('undoing timerStart removes the server timerEnd but keeps earlier picks', () => {
+      const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' })
+      l.pick('p1', 'b').host({ type: 'timerStart', durationMs: 20000 }).server({ type: 'timerEnd' })
+      l.undo()
+      expect(l.state.timer.status).toBe('idle')
+      expect(l.state.current!.picks).toHaveLength(1)
+    })
+
+    it('keeps a roster event between the target and the undo', () => {
+      const l = started().host({ type: 'open', clueId: 'open100' })
+      l.server({ type: 'playerToken', playerId: 'p1', token: 'new-token' })
+      l.undo()
+      expect(l.state.current).toBeNull()
+      expect(l.state.players[0]!.token).toBe('new-token')
+    })
+  })
 })

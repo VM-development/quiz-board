@@ -91,13 +91,18 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     }
     case 'putBack':
       if (!run) return
-      if (s.played.includes(run.clueId)) s.runs.push(run) // a resumed clue keeps its earlier result
+      if (s.played.includes(run.clueId)) {
+        // a resumed clue keeps its earlier result
+        if (run.optionsShown) closeAnswers(game, run)
+        s.runs.push(run)
+      }
       s.current = null
       s.phase = 'board'
       s.timer = idleTimer()
       return
     case 'close':
       if (!run) return
+      if (run.optionsShown) closeAnswers(game, run)
       s.runs.push(run)
       if (!s.played.includes(run.clueId)) s.played.push(run.clueId)
       s.current = null
@@ -162,7 +167,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
         run.picks.push(pick)
         return
       }
-      if (currentAnswerer(run)?.scorerId !== scorerId) return
+      if (!run.buzzLocked || currentAnswerer(run)?.scorerId !== scorerId) return
       run.picks.push(pick)
       run.judgments[scorerId] = correct
       if (correct) run.buzzOpen = false
