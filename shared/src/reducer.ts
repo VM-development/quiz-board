@@ -11,6 +11,7 @@ import {
   newRun,
   playerById,
   scorerOf,
+  type ClueRun,
   type FinalAnswer,
   type State,
 } from './state'
@@ -53,7 +54,10 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'playerKick':
       s.players = s.players.filter((p) => p.id !== e.playerId)
       s.kicked.push(e.playerId)
-      if (run) run.queue = run.queue.filter((q) => q.playerId !== e.playerId || q.scorerId in run.judgments)
+      if (run) {
+        run.queue = run.queue.filter((q) => q.playerId !== e.playerId || q.scorerId in run.judgments)
+        unlockIfNoAnswerer(run)
+      }
       return
     case 'playerMerge':
       mergePlayers(s, e.from, e.into)
@@ -95,6 +99,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       if (s.played.includes(run.clueId)) {
         // a resumed clue keeps its earlier result
         if (run.optionsShown) closeAnswers(game, run)
+        run.buzzOpen = false // a resumed clue never comes back open
         s.runs.push(run)
       }
       s.current = null
@@ -104,6 +109,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'close':
       if (!run) return
       if (run.optionsShown) closeAnswers(game, run)
+      run.buzzOpen = false
       s.runs.push(run)
       if (!s.played.includes(run.clueId)) s.played.push(run.clueId)
       s.current = null
@@ -127,12 +133,14 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       if (!run || !run.buzzOpen || isDone(run)) return
       const scorerId = sc(e.playerId)
       if (isLockedOut(run, scorerId) || run.queue.some((q) => q.scorerId === scorerId)) return
-      let at = run.queue.findIndex((q) => q.reactionMs > e.reactionMs)
-      if (at === -1) at = run.queue.length
+      // Never before a judged entry (each wave after them is a fresh race) or a locked answerer; by press time after that.
+      let minIdx = run.queue.findLastIndex((q) => q.scorerId in run.judgments) + 1
       if (run.buzzLocked) {
         const ans = currentAnswerer(run)
-        at = Math.max(at, ans ? run.queue.indexOf(ans) + 1 : run.queue.length)
+        minIdx = Math.max(minIdx, ans ? run.queue.indexOf(ans) + 1 : run.queue.length)
       }
+      let at = run.queue.findIndex((q, i) => i >= minIdx && q.reactionMs > e.reactionMs)
+      if (at === -1) at = run.queue.length
       run.queue.splice(at, 0, { playerId: e.playerId, scorerId, reactionMs: e.reactionMs, uncertaintyMs: e.uncertaintyMs, late: e.late })
       return
     }
@@ -172,7 +180,10 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       run.picks.push(pick)
       run.judgments[scorerId] = correct
       if (correct) run.buzzOpen = false
-      else run.greyed.push(e.optionId)
+      else {
+        run.greyed.push(e.optionId)
+        unlockIfNoAnswerer(run)
+      }
       return
     }
     case 'answersClose':
@@ -184,6 +195,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       if (!run) return
       run.judgments[sc(e.playerId)] = e.type === 'correct'
       if (e.type === 'correct') run.buzzOpen = false
+      else unlockIfNoAnswerer(run)
       return
     case 'judgeOverride': {
       const r = run ?? s.runs.at(-1)
@@ -272,4 +284,9 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'undo':
       return // handled in reduce()
   }
+}
+
+/** Everyone queued has been judged (or kicked): the next press starts a fresh race with its own grace window. */
+function unlockIfNoAnswerer(run: ClueRun): void {
+  if (!currentAnswerer(run)) run.buzzLocked = false
 }

@@ -92,6 +92,14 @@ const hostView = (m: Msg<'view'> | Msg<'welcome'>) => m.view as HostView
 const publicView = (m: Msg<'view'> | Msg<'welcome'>) => m.view as PublicView
 
 describe('server', () => {
+  it('sends a boot id that changes on restart', async () => {
+    const first = srv.hub.bootId
+    expect(first).toMatch(/^[a-z2-9]{10}$/)
+    await srv.close()
+    srv = await boot()
+    expect(srv.hub.bootId).not.toBe(first)
+  })
+
   it('answers ping with the server clock', async () => {
     const tc = await TC.open(srv.port)
     tc.send({ type: 'ping', t0: 5 })
@@ -244,10 +252,10 @@ describe('server', () => {
     const h = await host()
     const p = await joined('Anna')
     p.tc.send({ type: 'health', rttMs: 42.4, jitterMs: 1, uncertaintyMs: 3 })
-    await h.next('view', (m) => m.runtime.host?.rttMs[p.playerId] === 42)
+    await h.next('view', (m) => m.runtime.host?.health[p.playerId]?.rttMs === 42)
   })
 
-  it('answers buzz/pick/wager with "unsupported" until later milestones', async () => {
+  it('answers wager and finalAnswer with "unsupported" until later milestones', async () => {
     const p = await joined('Anna')
     p.tc.send({ type: 'wager', amount: 10 })
     expect((await p.tc.next('error')).code).toBe('unsupported')

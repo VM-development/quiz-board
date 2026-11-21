@@ -7,6 +7,16 @@ const TEXT: Record<string, string> = {
   'pin-required': 'Enter the host PIN.',
   'bad-pin': 'Wrong PIN. Try again.',
   'no-resume': 'Could not continue as that player. Join as someone new.',
+  early: 'Too early',
+  locked: 'Too early, wait a moment',
+  stale: 'Missed: connection dropped',
+  closed: 'Buzzers are closed',
+  already: 'You already buzzed',
+  'not-shown': 'The options are not showing yet',
+  'not-yours': "It's not your turn to answer",
+  greyed: 'That option is already out',
+  done: 'This clue is already answered',
+  'locked-out': "You've already answered this one",
 }
 
 export const errorText = (code?: string): string => (code && TEXT[code]) || 'Something went wrong. Please try again.'

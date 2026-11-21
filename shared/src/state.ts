@@ -27,7 +27,7 @@ export interface ClueRun {
   optionsShown: boolean
   buzzOpen: boolean
   buzzLocked: boolean
-  queue: BuzzEntry[] // sorted by reactionMs (after the lock, late entries never go before the current answerer)
+  queue: BuzzEntry[] // by reactionMs within each wave; new entries never go before a judged entry or a locked answerer
   greyed: Id[] // options eliminated by wrong picks in Buzz & choose
   picks: PickEntry[]
   answersClosed: boolean

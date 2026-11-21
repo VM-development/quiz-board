@@ -1,7 +1,9 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
-import { useServer } from '../net/useServer'
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import type { PublicView, Runtime } from '@quiz/shared'
+import { useServer, type ServerClock } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
 import { errorText } from '../ui/errors'
+import { BuzzButton } from './BuzzButton'
 
 function Center({ text }: { text: string }) {
   return (
@@ -49,10 +51,71 @@ function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, co
   )
 }
 
+/** What the buzzer area shows: the buzzer test, the live clue's buzzer, or nothing between clues. */
+function BuzzPanel(props: {
+  view: PublicView
+  rt: Runtime
+  meId: string
+  color: string
+  clock: ServerClock
+  error: object | null
+  onPress: (pressAt: number) => void
+}): ReactNode {
+  const { view, rt, meId, color, clock, error, onPress } = props
+  const me = view.players.find((p) => p.id === meId)
+  if (!me) return null
+  if (rt.buzzTest) {
+    const pos = rt.buzzTest.presses.findIndex((p) => p.playerId === meId)
+    const label = pos >= 0 ? `#${pos + 1}` : rt.buzzTest.openAt === null ? 'Buzzer test' : undefined
+    return (
+      <BuzzButton
+        color={color}
+        openAt={rt.buzzTest.openAt}
+        lockedUntil={null}
+        pressed={pos >= 0}
+        label={label}
+        error={error}
+        clock={clock}
+        onPress={onPress}
+      />
+    )
+  }
+  const cur = view.current
+  if (view.phase !== 'clue' || !cur) return null
+  if (cur.ddPlayerId) return <p className="buzz-msg">Daily Double</p>
+  if (cur.kind === 'choice' && cur.choiceMode === 'all') return <p className="buzz-msg">Look at the TV</p>
+  const verdict = cur.judgments[me.scorerId]
+  if (verdict === true) return <p className="buzz-msg">Correct!</p>
+  if (verdict === false)
+    return <BuzzButton color={color} openAt={null} lockedUntil={null} pressed label="Not this time" disabled clock={clock} onPress={onPress} />
+  const pos = cur.queue.findIndex((q) => q.scorerId === me.scorerId)
+  const answering = cur.queue.find((q) => !(q.scorerId in cur.judgments))
+  // #1 is only fixed at the lock; until then the order is provisional
+  const label = pos < 0 ? undefined : cur.buzzLocked && answering?.scorerId === me.scorerId ? "You're answering" : `#${pos + 1}`
+  return (
+    <BuzzButton
+      color={color}
+      openAt={cur.buzzOpen ? rt.buzz.openAt : null}
+      lockedUntil={rt.lockedUntil}
+      pressed={pos >= 0}
+      label={label}
+      error={error}
+      clock={clock}
+      onPress={onPress}
+    />
+  )
+}
+
 export function PlayPage() {
   const room = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase()
   const s = useServer('player', { room })
   const [declined, setDeclined] = useState(false)
+  const [hiddenError, setHiddenError] = useState<typeof s.error>(null)
+  useEffect(() => {
+    if (!s.error) return
+    const t = window.setTimeout(() => setHiddenError(s.error), 4000) // each error is a new object, so a repeat shows again
+    return () => window.clearTimeout(t)
+  }, [s.error])
 
   if (!room) return <Center text="Scan the QR code on the TV to join." />
   if (s.status === 'kicked') return <Center text="You were removed from this game." />
@@ -76,11 +139,34 @@ export function PlayPage() {
 
   const me = s.view.players.find((p) => p.id === s.playerId)
   if (!me) return <Center text="Connecting…" />
+  const press = (pressAt: number) =>
+    s.sendPress({ type: 'buzz', pressAt, uncertaintyMs: s.clock.uncertainty(), seq: Math.floor(performance.timeOrigin + performance.now()) })
+  const panel = s.runtime
+    ? BuzzPanel({ view: s.view, rt: s.runtime, meId: me.id, color: me.color, clock: s.clock, error: s.error, onPress: press })
+    : null
+  const score = s.view.scores[me.scorerId] ?? 0
+  if (panel)
+    return (
+      <main className="phone joined buzzing" style={{ '--c': me.color } as CSSProperties}>
+        <header className="me">
+          <span>{me.name}</span>
+          <b>{score}</b>
+        </header>
+        {panel}
+        {s.status !== 'open' ? (
+          <p className="warn">Reconnecting…</p>
+        ) : s.error && s.error !== hiddenError ? (
+          <p className="warn">{errorText(s.error.code)}</p>
+        ) : (
+          <span />
+        )}
+      </main>
+    )
   return (
     <main className="phone joined" style={{ '--c': me.color } as CSSProperties}>
       <p className="muted">You're in</p>
       <h1>{me.name}</h1>
-      <p className="score">{s.view.scores[me.scorerId] ?? 0}</p>
+      <p className="score">{score}</p>
       <p className="muted">Keep this page open, and turn off auto-lock so your screen stays on.</p>
       {s.status !== 'open' && <p className="warn">Reconnecting…</p>}
     </main>

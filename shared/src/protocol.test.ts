@@ -29,4 +29,10 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '' } })).ok).toBe(false)
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '123' } })).ok).toBe(false)
   })
+  it('accepts buzzer-test actions and health with offset spread', () => {
+    expect(parseClientMsg('{"type":"buzzTest","action":"arm"}').ok).toBe(true)
+    expect(parseClientMsg('{"type":"buzzTest","action":"explode"}').ok).toBe(false)
+    expect(parseClientMsg('{"type":"health","rttMs":12,"jitterMs":2,"uncertaintyMs":3,"offsetSpreadMs":1.5}').ok).toBe(true)
+    expect(parseClientMsg('{"type":"health","rttMs":12,"jitterMs":2,"uncertaintyMs":3}').ok).toBe(true)
+  })
 })

@@ -30,9 +30,10 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pick'), optionId: IdSchema, pressAt: num(), uncertaintyMs: num().min(0) }),
   z.object({ type: z.literal('wager'), amount: z.number().int().min(0) }),
   z.object({ type: z.literal('finalAnswer'), text: z.string().max(200).optional(), optionId: IdSchema.optional() }),
-  z.object({ type: z.literal('health'), rttMs: num().min(0), jitterMs: num().min(0), uncertaintyMs: num().min(0) }),
+  z.object({ type: z.literal('health'), rttMs: num().min(0), jitterMs: num().min(0), uncertaintyMs: num().min(0), offsetSpreadMs: num().min(0).optional() }),
   z.object({ type: z.literal('cmd'), cmd: EventPayloadSchema }),
   z.object({ type: z.literal('settings'), patch: SettingsPatchSchema }),
+  z.object({ type: z.literal('buzzTest'), action: z.enum(['on', 'off', 'arm']) }),
 ])
 export type ClientMsg = z.infer<typeof ClientMsgSchema>
 
@@ -41,17 +42,37 @@ export interface CaptiveStatus {
   http: 'off' | 'on' | 'failed'
 }
 
-/** Live, non-event facts sent next to every view. `wifiQr` goes to board and host only; `host` to the host only. */
+export interface PlayerHealth {
+  rttMs: number
+  jitterMs: number
+  uncertaintyMs: number
+  offsetSpreadMs: number
+}
+
+export interface TestPress {
+  playerId: Id
+  reactionMs: number
+  uncertaintyMs: number
+}
+
+/**
+ * Live, non-event facts sent next to every view. All times are server milliseconds (the server's performance clock).
+ * `wifiQr` goes to board and host only; `lockedUntil` is the receiving player's own early-buzz lockout; `host` to the host only.
+ */
 export interface Runtime {
+  bootId: string
   roomCode: string
   joinUrl: string
   wifiQr: string | null
   connected: Id[]
+  buzz: { openAt: number | null; optionsShownAt: number | null }
+  lockedUntil: number | null
+  buzzTest: { openAt: number | null; presses: TestPress[] } | null
   host?: {
     lanIps: string[]
     lanIp: string
     port: number
-    rttMs: Record<Id, number>
+    health: Record<Id, PlayerHealth>
     settings: AppSettings
     captive: CaptiveStatus
   }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { PROTOCOL_VERSION, type ClientMsg, type Role, type Runtime, type ServerMsg, type View } from '@quiz/shared'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ClockSync, PROTOCOL_VERSION, type ClientMsg, type Role, type Runtime, type ServerMsg, type View } from '@quiz/shared'
 
 export type ConnStatus = 'connecting' | 'open' | 'closed' | 'kicked' | 'refused'
 
@@ -13,10 +13,19 @@ export interface ServerState {
   rttMs: number | null
 }
 
+/** Server time on this device from the clock-sync estimate (spec §5.1); null until the first pong. */
+export interface ServerClock {
+  now(): number | null
+  uncertainty(): number
+}
+
 const INITIAL: ServerState = { status: 'connecting', view: null, runtime: null, playerId: null, resumeOffer: null, error: null, rttMs: null }
 
 /** Error codes after which the server closes the socket and retrying cannot help. */
 const REFUSED = new Set(['version', 'room', 'local-only', 'pin-required', 'bad-pin'])
+
+export const PRESS_MAX_AGE_MS = 2000
+const OFFSET_WINDOW_MS = 30_000
 
 export const tokenKey = (room: string) => `quiz:token:${room}`
 
@@ -44,21 +53,43 @@ export const local = {
   },
 }
 
-function jitter(xs: number[]): number {
-  const mean = xs.reduce((a, b) => a + b, 0) / xs.length
-  return Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length)
-}
-
-/** One WebSocket to the quiz server: hello, reconnect with backoff, ping/health, token storage. */
+/** One WebSocket to the quiz server: hello, reconnect with backoff, clock sync, health, token storage, offline presses. */
 export function useServer(role: Role, opts: { room?: string; pin?: string } = {}) {
   const [state, setState] = useState<ServerState>(INITIAL)
   const wsRef = useRef<WebSocket | null>(null)
+  const syncRef = useRef(new ClockSync())
+  const bootRef = useRef<string | null>(null)
+  const pendingRef = useRef<{ msg: ClientMsg; at: number; boot: string | null }[]>([])
   const { room, pin } = opts
 
   const send = useCallback((m: ClientMsg) => {
     const ws = wsRef.current
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
   }, [])
+
+  /**
+   * Send a press now if the socket is open, and always keep it for 2 s: a socket can report OPEN after the link died,
+   * so every press under 2 s old is re-sent on the next welcome from the same server boot (spec §11.5).
+   * The server ignores a repeated (player, seq).
+   */
+  const sendPress = useCallback((m: ClientMsg) => {
+    const now = performance.now()
+    pendingRef.current = pendingRef.current.filter((q) => now - q.at < PRESS_MAX_AGE_MS)
+    pendingRef.current.push({ msg: m, at: now, boot: bootRef.current })
+    const ws = wsRef.current
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
+  }, [])
+
+  const clock = useMemo<ServerClock>(
+    () => ({
+      now: () => {
+        const e = syncRef.current.estimate()
+        return e ? performance.now() + e.offset : null
+      },
+      uncertainty: () => syncRef.current.estimate()?.uncertainty ?? 0,
+    }),
+    [],
+  )
 
   useEffect(() => {
     if (role === 'player' && !room) return // nothing to join
@@ -69,9 +100,36 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     let pinger: number | undefined
     let visTimer: number | undefined
     let connectTimer: number | undefined
+    let bursts: number[] = []
+    let lastBurst = -Infinity
     let lastPong = performance.now()
     let lastHealth = 0
-    const rtts: number[] = []
+    let lastOpenAt: number | null = null
+    const offsets: { t: number; offset: number }[] = []
+    const sync = syncRef.current
+
+    const ping = (ws: WebSocket) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
+    }
+    /**
+     * Quick pings sharpen the clock estimate right when timing matters. A cold start (welcome, waking up) sends 30 at
+     * random 25–45 ms spacing, so samples don't line up with periodic Wi-Fi delays; buzzers about to open send 10, 50 ms apart.
+     * Throttled to one per second (rapid visibility toggles must not queue pings), except a welcome: a reconnect needs it.
+     */
+    const burst = (ws: WebSocket, cold: boolean, force = false) => {
+      if (!force && performance.now() - lastBurst < 1000) return
+      lastBurst = performance.now()
+      clearBursts()
+      let at = 0
+      for (let k = 0; k < (cold ? 30 : 10); k++) {
+        bursts.push(window.setTimeout(() => ping(ws), at))
+        at += cold ? 25 + Math.random() * 20 : 50
+      }
+    }
+    const clearBursts = () => {
+      bursts.forEach((b) => window.clearTimeout(b))
+      bursts = []
+    }
 
     /** The socket may say OPEN while the phone is asleep and the link is gone: drop it and reconnect now. */
     const dead = () => {
@@ -84,6 +142,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       window.clearInterval(pinger)
       window.clearTimeout(visTimer)
       window.clearTimeout(connectTimer)
+      clearBursts()
       setState((s) => ({ ...s, status: 'closed' }))
       retry = 500
       connect()
@@ -108,8 +167,8 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
         ws.send(JSON.stringify(hello))
         pinger = window.setInterval(() => {
           if (performance.now() - lastPong > 6000) return dead()
-          ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
-        }, 2000)
+          ping(ws)
+        }, 1000)
       }
 
       ws.onmessage = (ev) => {
@@ -120,9 +179,22 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
           return // ignore bad frames
         }
         switch (m.type) {
-          case 'welcome':
+          case 'welcome': {
             lastPong = performance.now()
             if (m.you.token && room) local.set(tokenKey(room), m.you.token)
+            if (m.runtime.bootId !== bootRef.current) {
+              // the server restarted, and so did its clock: old samples and queued presses are meaningless
+              sync.reset()
+              offsets.length = 0
+              bootRef.current = m.runtime.bootId
+            }
+            if (m.you.playerId) {
+              const fresh = pendingRef.current.filter((q) => q.boot === m.runtime.bootId && performance.now() - q.at < PRESS_MAX_AGE_MS)
+              pendingRef.current = []
+              for (const q of fresh) ws.send(JSON.stringify(q.msg))
+            }
+            burst(ws, true, true)
+            lastOpenAt = m.runtime.buzz.openAt ?? m.runtime.buzzTest?.openAt ?? null
             setState((s) => ({
               ...s,
               status: 'open',
@@ -133,22 +205,38 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
               resumeOffer: null, // the server sends any resumeOffer after welcome
             }))
             return
-          case 'view':
+          }
+          case 'view': {
+            const openAt = m.runtime.buzz.openAt ?? m.runtime.buzzTest?.openAt ?? null
+            if (openAt !== null && openAt !== lastOpenAt) burst(ws, false) // buzzers about to open: sharpen the clock now
+            lastOpenAt = openAt
             setState((s) => ({ ...s, view: m.view, runtime: m.runtime }))
             return
+          }
           case 'resumeOffer':
             setState((s) => ({ ...s, resumeOffer: { playerId: m.playerId, name: m.name } }))
             return
           case 'pong': {
-            lastPong = performance.now()
+            const now = performance.now()
+            lastPong = now
             window.clearTimeout(visTimer)
-            const rtt = performance.now() - m.t0
-            rtts.push(rtt)
-            if (rtts.length > 10) rtts.shift()
-            setState((s) => ({ ...s, rttMs: Math.round(rtt) }))
-            if (role === 'player' && Date.now() - lastHealth > 5000) {
+            sync.add({ t0: m.t0, ts: m.ts, t1: now })
+            const est = sync.estimate()
+            if (est) {
+              offsets.push({ t: now, offset: est.offset })
+              while (offsets.length && offsets[0]!.t < now - OFFSET_WINDOW_MS) offsets.shift()
+            }
+            setState((s) => ({ ...s, rttMs: Math.round(now - m.t0) }))
+            if (role === 'player' && est && Date.now() - lastHealth > 5000) {
               lastHealth = Date.now()
-              const health: ClientMsg = { type: 'health', rttMs: rtt, jitterMs: jitter(rtts), uncertaintyMs: Math.min(...rtts) / 2 }
+              const os = offsets.map((o) => o.offset)
+              const health: ClientMsg = {
+                type: 'health',
+                rttMs: sync.rttMs() ?? now - m.t0,
+                jitterMs: sync.jitterMs(),
+                uncertaintyMs: est.uncertainty,
+                offsetSpreadMs: os.length ? Math.max(...os) - Math.min(...os) : 0,
+              }
               ws.send(JSON.stringify(health))
             }
             return
@@ -174,6 +262,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
         window.clearInterval(pinger)
         window.clearTimeout(visTimer)
         window.clearTimeout(connectTimer)
+        clearBursts()
         if (stopped || refused) return
         setState((s) => ({ ...s, status: 'closed' }))
         retryTimer = window.setTimeout(connect, retry)
@@ -190,7 +279,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       } else if (ws?.readyState === WebSocket.CONNECTING) {
         dead() // stuck connecting while the page was hidden: start over now
       } else if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
+        burst(ws, true) // the phone slept: resync the clock, and check the link is alive
         window.clearTimeout(visTimer)
         visTimer = window.setTimeout(dead, 2500) // no pong: the link died while the screen was locked
       }
@@ -204,9 +293,10 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       window.clearInterval(pinger)
       window.clearTimeout(visTimer)
       window.clearTimeout(connectTimer)
+      clearBursts()
       wsRef.current?.close()
     }
   }, [role, room, pin])
 
-  return { ...state, send }
+  return { ...state, send, sendPress, clock }
 }
