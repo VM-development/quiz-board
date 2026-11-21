@@ -22,6 +22,7 @@ function atomicWrite(path: string, data: string | Buffer): void {
   renameSync(tmp, path)
 }
 
+// ponytail: synchronous fs on purpose; events arrive at human speed and must hit disk before the broadcast
 export class Store {
   constructor(readonly dir: string) {
     mkdirSync(join(dir, 'games'), { recursive: true })
@@ -82,30 +83,36 @@ export class Store {
     if (!existsSync(sp)) return null
     const session = SessionFileSchema.parse(JSON.parse(readFileSync(sp, 'utf8')))
     const ep = join(d, 'events.jsonl')
-    const lines = (existsSync(ep) ? readFileSync(ep, 'utf8') : '').split('\n').filter((l) => l.trim() !== '')
+    const raw = existsSync(ep) ? readFileSync(ep, 'utf8') : ''
+    const partial = raw !== '' && !raw.endsWith('\n')
+    const lines = raw.split('\n').filter((l) => l.trim() !== '')
     const events: Event[] = []
+    let kept = lines
     for (const [i, line] of lines.entries()) {
       try {
         events.push(EventSchema.parse(JSON.parse(line)))
       } catch (err) {
-        if (i !== lines.length - 1) throw new Error(`events.jsonl line ${i + 1} is corrupt: ${(err as Error).message}`)
+        if (!(partial && i === lines.length - 1)) throw new Error(`events.jsonl line ${i + 1} is corrupt: ${(err as Error).message}`)
         console.warn(`[store] dropped a half-written last event in ${ep}`)
-        atomicWrite(ep, lines.slice(0, -1).map((l) => `${l}\n`).join(''))
+        kept = lines.slice(0, -1)
       }
     }
+    if (partial) atomicWrite(ep, kept.map((l) => `${l}\n`).join(''))
     return { session, events }
   }
 
   createSession(gameId: Id): { session: SessionFile; events: Event[] } {
     const d = this.sessionDir(gameId)
+    if (existsSync(join(d, 'session.json'))) throw new Error(`session already exists for ${gameId}`)
     mkdirSync(d, { recursive: true })
     const session: SessionFile = { gameId, roomCode: roomCode(), createdAt: Date.now() }
-    atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
     atomicWrite(join(d, 'events.jsonl'), '')
+    atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
     return { session, events: [] }
   }
 
   appendEvent(gameId: Id, e: Event): void {
+    EventSchema.parse(e)
     const fd = openSync(join(this.sessionDir(gameId), 'events.jsonl'), 'a')
     try {
       writeFileSync(fd, `${JSON.stringify(e)}\n`)

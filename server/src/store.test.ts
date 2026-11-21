@@ -67,6 +67,41 @@ describe('Store', () => {
     expect(() => store.loadSession('sample')).toThrow(/line 2/)
   })
 
+  it('repairs a valid last line that lacks a trailing newline', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    const path = join(dir, 'games', 'sample', 'session', 'events.jsonl')
+    writeFileSync(path, `${JSON.stringify(ev(1))}\n${JSON.stringify(ev(2))}`)
+    expect(store.loadSession('sample')!.events).toEqual([ev(1), ev(2)])
+    expect(readFileSync(path, 'utf8').endsWith('\n')).toBe(true)
+    store.appendEvent('sample', ev(3))
+    expect(store.loadSession('sample')!.events).toEqual([ev(1), ev(2), ev(3)])
+  })
+
+  it('refuses a newline-terminated invalid last line', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    const path = join(dir, 'games', 'sample', 'session', 'events.jsonl')
+    writeFileSync(path, `${JSON.stringify(ev(1))}\nnot json\n`)
+    expect(() => store.loadSession('sample')).toThrow(/line 2/)
+  })
+
+  it('rejects an invalid event without touching the log', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    store.appendEvent('sample', ev(1))
+    const path = join(dir, 'games', 'sample', 'session', 'events.jsonl')
+    const before = readFileSync(path, 'utf8')
+    expect(() => store.appendEvent('sample', { seq: 0 } as never)).toThrow()
+    expect(readFileSync(path, 'utf8')).toBe(before)
+  })
+
+  it('refuses to create a session twice', () => {
+    store.ensureSample()
+    store.createSession('sample')
+    expect(() => store.createSession('sample')).toThrow(/already exists/)
+  })
+
   it('rejects unsafe game ids and image names', () => {
     expect(() => store.loadGame('../etc')).toThrow(/unsafe/)
     expect(() => store.imagePath('sample', '../game.json')).toThrow(/unsafe/)
