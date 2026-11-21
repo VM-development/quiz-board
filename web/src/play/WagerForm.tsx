@@ -20,8 +20,9 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
     p.onSubmit(n)
   }
   // a newer error after sending is the server refusing it: unlock so it can be corrected
-  const rejected = !!sent && p.error !== sent.error && p.error !== null
-  const isSent = !!sent && !rejected
+  // a newer error after sending is the server's answer: forget the send so the form reopens (and stays open once the error fades)
+  if (sent && p.error && p.error !== sent.error) setSent(null)
+  const isSent = !!sent
   const locked = p.lockOnSend && isSent
   const err = local ?? (p.error && p.error !== stale ? errorText(p.error.code) : null)
   return (

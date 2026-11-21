@@ -10,7 +10,8 @@ export function FinalAnswerForm(p: { options: Option[] | null; error: { code: st
   const [sentRaw, setSent] = useState<{ v: string | true; error: object | null } | null>(null)
   const [stale] = useState(p.error) // an error from before this form opened is not about it
   // a newer error after sending is the server refusing it: unlock so it can be corrected
-  const sent: string | boolean = sentRaw && (p.error === sentRaw.error || p.error === null) ? sentRaw.v : false
+  if (sentRaw && p.error && p.error !== sentRaw.error) setSent(null) // rejected: reopen for good, not just while the error shows
+  const sent: string | boolean = sentRaw ? sentRaw.v : false
   const err = p.error && p.error !== stale ? errorText(p.error.code) : null
   if (p.options)
     return (
