@@ -1,3 +1,4 @@
+import { Glass } from '../glass/Glass'
 import { buzzLines, type ClientMsg, type Runtime, type State } from '@quiz/shared'
 
 /** Lobby tool: everyone presses; the host sees each phone's timing quality and the press order (spec §5.6). Nothing is scored. */
@@ -7,16 +8,22 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? 'Unknown'
   const action = (a: 'on' | 'off' | 'arm') => send({ type: 'buzzTest', action: a })
   return (
-    <section className="buzzer-test">
+    <Glass variant="panel" as="section" className="buzzer-test">
       <h2>Buzzer test</h2>
       <p className="muted">Everyone presses their buzzer. Check each phone's timing before the game.</p>
       <div className="row">
         {!test ? (
-          <button onClick={() => action('on')}>Start buzzer test</button>
+          <Glass variant="button" as="button" pressable onClick={() => action('on')}>
+            Start buzzer test
+          </Glass>
         ) : (
           <>
-            <button onClick={() => action('arm')}>{test.openAt === null ? 'Open buzzers' : 'New round'}</button>
-            <button onClick={() => action('off')}>End test</button>
+            <Glass variant="button" as="button" pressable onClick={() => action('arm')}>
+              {test.openAt === null ? 'Open buzzers' : 'New round'}
+            </Glass>
+            <Glass variant="button" as="button" pressable onClick={() => action('off')}>
+              End test
+            </Glass>
           </>
         )}
       </div>
@@ -63,6 +70,6 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
           ))}
         </ol>
       )}
-    </section>
+    </Glass>
   )
 }

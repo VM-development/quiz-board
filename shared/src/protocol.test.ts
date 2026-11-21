@@ -35,4 +35,9 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg('{"type":"health","rttMs":12,"jitterMs":2,"uncertaintyMs":3,"offsetSpreadMs":1.5}').ok).toBe(true)
     expect(parseClientMsg('{"type":"health","rttMs":12,"jitterMs":2,"uncertaintyMs":3}').ok).toBe(true)
   })
+  it('accepts partial glass settings', () => {
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { glass: { tier: 2 } } })).ok).toBe(true)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { glass: { theme: 'light', highContrast: true } } })).ok).toBe(true)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { glass: { tier: 4 } } })).ok).toBe(false)
+  })
 })

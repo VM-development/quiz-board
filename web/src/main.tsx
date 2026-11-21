@@ -1,5 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
+import '@fontsource/inter/800.css'
+import './glass/glass.css'
+import { StylePage } from './style/StylePage'
 import './app.css'
 import { BoardPage } from './board/BoardPage'
 import { HostPage } from './host/HostPage'
@@ -24,6 +30,8 @@ const page =
     <BoardPage host={new URLSearchParams(location.search).get('host') === '1'} />
   ) : path === '/play' ? (
     <PlayPage />
+  ) : path === '/style' ? (
+    <StylePage />
   ) : (
     <Home />
   )

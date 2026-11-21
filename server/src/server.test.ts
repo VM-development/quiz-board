@@ -329,4 +329,12 @@ describe('server', () => {
     for (const m of a.tc.msgs) expect(JSON.stringify(m)).not.toContain(b.token)
     expect(a.tc.msgs.length).toBeGreaterThan(0)
   })
+
+  it('sends glass settings to every screen and applies partial host patches', async () => {
+    const h = await host()
+    const b = await board()
+    h.send({ type: 'settings', patch: { glass: { tier: 2, highContrast: true } } })
+    const v = await b.next('view', (m) => m.runtime.glass.tier === 2)
+    expect(v.runtime.glass).toEqual({ tier: 2, highContrast: true, theme: 'dark' })
+  })
 })
