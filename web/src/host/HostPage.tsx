@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import type { EventPayload, Runtime } from '@quiz/shared'
 import { useServer } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
@@ -34,6 +34,13 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
 export function HostPage() {
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
+  const err = s.error
+  const [hidden, setHidden] = useState<typeof err>(null)
+  useEffect(() => {
+    if (!err) return
+    const t = window.setTimeout(() => setHidden(err), 4000) // each error is a new object, so a repeat shows again
+    return () => window.clearTimeout(t)
+  }, [err])
 
   if (s.status === 'refused') {
     const code = s.error?.code
@@ -76,7 +83,7 @@ export function HostPage() {
         </a>
         {state.phase === 'lobby' && <button onClick={() => cmd({ type: 'gameStart' })}>Start game</button>}
       </header>
-      {s.error && <p className="warn">{errorText(s.error.code)}</p>}
+      {err && err !== hidden && <p className="warn">{errorText(err.code)}</p>}
       <section>
         <h2>Players ({state.players.length})</h2>
         <table className="players-table">

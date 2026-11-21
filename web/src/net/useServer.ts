@@ -68,12 +68,14 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     let retryTimer: number | undefined
     let pinger: number | undefined
     let visTimer: number | undefined
+    let connectTimer: number | undefined
     let lastPong = performance.now()
     let lastHealth = 0
     const rtts: number[] = []
 
     /** The socket may say OPEN while the phone is asleep and the link is gone: drop it and reconnect now. */
     const dead = () => {
+      if (stopped || refused) return
       const ws = wsRef.current
       if (ws) {
         ws.onclose = ws.onmessage = ws.onopen = null
@@ -81,6 +83,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       }
       window.clearInterval(pinger)
       window.clearTimeout(visTimer)
+      window.clearTimeout(connectTimer)
       setState((s) => ({ ...s, status: 'closed' }))
       retry = 500
       connect()
@@ -91,8 +94,13 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
       wsRef.current = ws
       setState((s) => ({ ...s, status: 'connecting' }))
+      // a half-dead network can leave CONNECTING hanging for minutes: give up after 4 s so the retry loop runs
+      connectTimer = window.setTimeout(() => {
+        if (ws.readyState === WebSocket.CONNECTING) ws.close()
+      }, 4000)
 
       ws.onopen = () => {
+        window.clearTimeout(connectTimer)
         retry = 500
         lastPong = performance.now()
         const token = room ? (local.get(tokenKey(room)) ?? undefined) : undefined
@@ -122,7 +130,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
               view: m.view,
               runtime: m.runtime,
               playerId: m.you.playerId ?? null,
-              resumeOffer: m.you.playerId ? null : s.resumeOffer,
+              resumeOffer: null, // the server sends any resumeOffer after welcome
             }))
             return
           case 'view':
@@ -164,6 +172,8 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
 
       ws.onclose = () => {
         window.clearInterval(pinger)
+        window.clearTimeout(visTimer)
+        window.clearTimeout(connectTimer)
         if (stopped || refused) return
         setState((s) => ({ ...s, status: 'closed' }))
         retryTimer = window.setTimeout(connect, retry)
@@ -177,6 +187,8 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       if (ws?.readyState === WebSocket.CLOSED) {
         retry = 500
         connect()
+      } else if (ws?.readyState === WebSocket.CONNECTING) {
+        dead() // stuck connecting while the page was hidden: start over now
       } else if (ws?.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
         window.clearTimeout(visTimer)
@@ -191,6 +203,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       window.clearTimeout(retryTimer)
       window.clearInterval(pinger)
       window.clearTimeout(visTimer)
+      window.clearTimeout(connectTimer)
       wsRef.current?.close()
     }
   }, [role, room, pin])
