@@ -26,8 +26,11 @@ function text(res: ServerResponse, status: number, body: string): void {
 }
 
 function file(res: ServerResponse, path: string): void {
-  res.writeHead(200, { 'Content-Type': MIME[extname(path).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' })
-  createReadStream(path).pipe(res)
+  const type = MIME[extname(path).toLowerCase()] ?? 'application/octet-stream'
+  createReadStream(path)
+    .on('error', () => (res.headersSent ? res.destroy() : text(res, 500, 'Internal error')))
+    .once('open', () => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' })) // headers wait for a successful open so a failed read can still 500
+    .pipe(res)
 }
 
 /** Serves the built web app, game images, and the host-screen gate. */

@@ -6,6 +6,7 @@ import { startCaptive } from './captive'
 import { startDns } from './dns'
 import { createHttpHandler } from './http'
 import { Hub } from './hub'
+import { allowedUpgrade } from './origin'
 import { Store } from './store'
 
 export interface ServerOptions {
@@ -14,6 +15,8 @@ export interface ServerOptions {
   port: number
   portTries?: number
   captive?: boolean
+  heartbeatMs?: number
+  pinDelayMs?: number
 }
 export interface RunningServer {
   port: number
@@ -43,10 +46,11 @@ function listen(server: Server, port: number, tries: number): Promise<number> {
 export async function startServer(o: ServerOptions): Promise<RunningServer> {
   const store = new Store(o.dataDir)
   let port = o.port
-  const hub = new Hub(store, () => port)
+  const hub = new Hub(store, () => port, o.pinDelayMs ?? 1000)
   const http = createServer(createHttpHandler(o.webDir, store, hub))
   const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 })
   hub.attach(wss)
+  hub.startHeartbeat(o.heartbeatMs ?? 10000)
   http.on('upgrade', (req, socket, head) => {
     let pathname = ''
     try {
@@ -54,7 +58,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     } catch {
       /* malformed target: fall through and destroy */
     }
-    if (pathname !== '/ws') return socket.destroy()
+    if (pathname !== '/ws' || !allowedUpgrade(req.headers.host, req.headers.origin)) return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
   })
   port = await listen(http, o.port, o.portTries ?? 1)

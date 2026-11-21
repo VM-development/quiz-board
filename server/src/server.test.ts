@@ -18,9 +18,9 @@ class TC {
       this.wake.splice(0).forEach((w) => w())
     })
   }
-  static open(port: number): Promise<TC> {
+  static open(port: number, opts: WebSocket.ClientOptions = {}): Promise<TC> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`)
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, opts)
       const tc = new TC(ws)
       ws.once('open', () => resolve(tc))
       ws.once('error', reject)
@@ -265,5 +265,40 @@ describe('server', () => {
     await raw('GET // HTTP/1.1\r\nHost: x\r\n\r\n')
     await raw('GET // HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
     expect((await fetch(`http://127.0.0.1:${srv.port}/board`)).status).toBe(200)
+  })
+
+  it('refuses a cross-site Origin and a foreign Host; the normal client still works', async () => {
+    await expect(TC.open(srv.port, { headers: { Origin: 'http://evil.example' } })).rejects.toThrow()
+    await expect(TC.open(srv.port, { headers: { Host: 'evil.example:1234' } })).rejects.toThrow()
+    await host()
+  })
+
+  it('terminates a socket that stops answering pings, and drops it from connected and rtt', async () => {
+    const fast = await startServer({ dataDir: mkdtempSync(join(tmpdir(), 'quiz-hb-')), webDir, port: 0, captive: false, heartbeatMs: 50 })
+    try {
+      const tc = await TC.open(fast.port, { autoPong: false })
+      tc.send({ type: 'hello', v: 1, role: 'player', room: fast.hub.session.roomCode })
+      await tc.next('welcome')
+      tc.send({ type: 'join', name: 'Anna', color: '#ef4444' })
+      const w = await tc.next('welcome', (m) => !!m.you.playerId)
+      tc.send({ type: 'health', rttMs: 10, jitterMs: 1, uncertaintyMs: 1 })
+      expect(fast.hub.connectedIds()).toContain(w.you.playerId)
+      await Promise.race([tc.closed(), new Promise((_, rej) => setTimeout(() => rej(new Error('not terminated')), 400))])
+      for (let i = 0; i < 20 && fast.hub.connectedIds().includes(w.you.playerId!); i++) await new Promise((r) => setTimeout(r, 10))
+      expect(fast.hub.connectedIds()).not.toContain(w.you.playerId)
+      expect(fast.hub.rttOf(w.you.playerId!)).toBeUndefined()
+    } finally {
+      await fast.close()
+    }
+  })
+
+  it("a player's own view never contains another player's token", async () => {
+    const a = await joined('Anna')
+    const b = await joined('Ben')
+    const h = await host()
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } })
+    await new Promise((r) => setTimeout(r, 100))
+    for (const m of a.tc.msgs) expect(JSON.stringify(m)).not.toContain(b.token)
+    expect(a.tc.msgs.length).toBeGreaterThan(0)
   })
 })

@@ -34,6 +34,7 @@ interface Client {
   offered?: Id
   ip: string
   loopback: boolean
+  isAlive: boolean
 }
 
 export type HostAccess = 'ok' | 'local-only' | 'pin-required' | 'bad-pin'
@@ -55,10 +56,12 @@ export class Hub {
   captive: CaptiveStatus = { dns: 'off', http: 'off' }
   private clients = new Map<WebSocket, Client>()
   private rtt = new Map<Id, number>()
+  private beat?: NodeJS.Timeout
 
   constructor(
     private store: Store,
     private port: () => number,
+    private pinDelayMs = 1000,
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
@@ -85,20 +88,41 @@ export class Hub {
     return [...new Set([...this.clients.values()].flatMap((c) => (c.playerId ? [c.playerId] : [])))]
   }
 
+  rttOf(id: Id): number | undefined {
+    return this.rtt.get(id)
+  }
+
+  /** Ping every socket each interval; one that missed the previous ping is dead (phone dropped silently), so terminate it. */
+  startHeartbeat(ms: number): void {
+    this.beat = setInterval(() => {
+      for (const [ws, c] of this.clients) {
+        if (!c.isAlive) {
+          ws.terminate()
+          continue
+        }
+        c.isAlive = false
+        ws.ping()
+      }
+    }, ms)
+  }
+
   attach(wss: WebSocketServer): void {
     wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-      const c: Client = { role: null, ip: cleanIp(req.socket.remoteAddress), loopback: isLoopback(req.socket.remoteAddress) }
+      const c: Client = { role: null, ip: cleanIp(req.socket.remoteAddress), loopback: isLoopback(req.socket.remoteAddress), isAlive: true }
       this.clients.set(ws, c)
+      ws.on('pong', () => (c.isAlive = true))
       ws.on('message', (data) => this.onMessage(ws, c, data.toString()))
       ws.on('error', () => {}) // ws emits 'error' for frames over maxPayload before closing; unhandled it would crash the server
       ws.on('close', () => {
         this.clients.delete(ws)
+        if (c.playerId && !this.connectedIds().includes(c.playerId)) this.rtt.delete(c.playerId)
         if (c.role) this.broadcast()
       })
     })
   }
 
   close(): void {
+    clearInterval(this.beat)
     for (const ws of this.clients.keys()) ws.terminate()
     this.clients.clear()
   }
@@ -154,6 +178,15 @@ export class Hub {
   }
 
   private onMessage(ws: WebSocket, c: Client, raw: string): void {
+    try {
+      this.dispatch(ws, c, raw)
+    } catch (e) {
+      console.warn('[hub] message handler failed:', e)
+      this.error(ws, 'internal')
+    }
+  }
+
+  private dispatch(ws: WebSocket, c: Client, raw: string): void {
     const r = parseClientMsg(raw)
     if (!r.ok) return this.error(ws, 'bad-message', r.error)
     const m = r.msg
@@ -188,6 +221,7 @@ export class Hub {
     if (m.v !== PROTOCOL_VERSION) return refuse('version', 'Please reload the page')
     if (m.role === 'host') {
       const access = hostAccess(c.loopback, m.pin, this.settings.hostPin)
+      if (access === 'bad-pin') return void setTimeout(() => refuse(access), this.pinDelayMs) // slow down brute force
       if (access !== 'ok') return refuse(access)
     }
     if (m.role === 'player') {
@@ -212,11 +246,13 @@ export class Hub {
     const id = newId()
     const token = newToken()
     c.playerId = id
-    const err = this.append('server', { type: 'playerJoin', player: { id, name, color, token, ip: c.ip } })
-    if (err) {
-      c.playerId = undefined
-      return this.error(ws, err)
+    let err: string | null = 'internal'
+    try {
+      err = this.append('server', { type: 'playerJoin', player: { id, name, color, token, ip: c.ip } })
+    } finally {
+      if (err) c.playerId = undefined
     }
+    if (err) return this.error(ws, err)
     c.offered = undefined
     this.welcome(ws, c, token)
   }
@@ -225,11 +261,13 @@ export class Hub {
     if (c.role !== 'player' || c.offered !== playerId || this.connectedIds().includes(playerId)) return this.error(ws, 'no-resume')
     const token = newToken()
     c.playerId = playerId
-    const err = this.append('server', { type: 'playerToken', playerId, token, ip: c.ip })
-    if (err) {
-      c.playerId = undefined
-      return this.error(ws, err)
+    let err: string | null = 'internal'
+    try {
+      err = this.append('server', { type: 'playerToken', playerId, token, ip: c.ip })
+    } finally {
+      if (err) c.playerId = undefined
     }
+    if (err) return this.error(ws, err)
     c.offered = undefined
     this.welcome(ws, c, token)
   }
