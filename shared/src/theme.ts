@@ -1,3 +1,5 @@
+import { contrastRatio, hexToRgb } from './contrast'
+
 export type ThemeName = 'dark' | 'light'
 export type GlassVariant = 'tile' | 'card' | 'pill' | 'button' | 'panel'
 export const GLASS_VARIANTS: GlassVariant[] = ['tile', 'card', 'pill', 'button', 'panel']
@@ -15,6 +17,10 @@ export interface ThemeTokens {
   page: string
   /** Tint opacity per variant. */
   alpha: Record<GlassVariant, number>
+  /** White overlay opacity of the diagonal sheen gradient, at its peak. Part of the contrast proof. */
+  sheen: number
+  /** White overlay opacity of the inset glow. Part of the contrast proof. */
+  glow: number
 }
 
 const uniform = (a: number): Record<GlassVariant, number> => ({ tile: a, card: a, pill: a, button: a, panel: a })
@@ -22,11 +28,13 @@ const uniform = (a: number): Record<GlassVariant, number> => ({ tile: a, card: a
 /**
  * Opacities are the smallest that keep text and muted text at ≥ 4.5:1 over a pure-white (dark theme) or pure-black
  * (light theme) backdrop, including player-tinted surfaces (see theme.test.ts). Blur and saturation never make the
- * backdrop brighter than white or darker than black, so this holds for any mesh frame or clue image.
+ * backdrop brighter than white or darker than black, so this holds for any mesh frame or clue image. The proof composites
+ * tint, then glow, then sheen (both white, sheen at its peak). Dark alpha is 0.75 because at 0.70 a sheen of even 0.04
+ * with the 0.05 glow dropped yellow-tinted surfaces to 4.0:1.
  */
 export const THEMES: Record<ThemeName, ThemeTokens> = {
-  dark: { text: '#ffffff', muted: '#d7dce5', base: '#0b0d12', worstBackdrop: '#ffffff', page: '#05060a', alpha: uniform(0.7) },
-  light: { text: '#0b0d12', muted: '#2a3140', base: '#ffffff', worstBackdrop: '#000000', page: '#e9edf4', alpha: uniform(0.62) },
+  dark: { text: '#ffffff', muted: '#d7dce5', base: '#0b0d12', worstBackdrop: '#ffffff', page: '#05060a', alpha: uniform(0.75), sheen: 0.04, glow: 0.05 },
+  light: { text: '#0b0d12', muted: '#2a3140', base: '#ffffff', worstBackdrop: '#000000', page: '#e9edf4', alpha: uniform(0.62), sheen: 0.5, glow: 0.05 },
 }
 
 export const HIGH_CONTRAST_BOOST = 0.25
@@ -39,8 +47,15 @@ export function glassAlpha(theme: ThemeName, variant: GlassVariant, highContrast
 /** Player colours: vivid, distinct, readable as glass tints. */
 export const PLAYER_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#14b8a6',
-  '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#f43f5e',
+  '#06b6d4', '#3b82f6', '#6063f0', '#a855f7', '#ec4899', '#f43f5e',
 ] as const
+
+/** Label colour on a solid player-colour fill: whichever of white or near-black contrasts more. */
+export function onColorText(hex: string): string {
+  const dark = '#0b0d12'
+  const c = hexToRgb(hex)
+  return contrastRatio(hexToRgb(THEMES.dark.text), c) >= contrastRatio(hexToRgb(dark), c) ? THEMES.dark.text : dark
+}
 
 /** Share of the player's colour mixed into the glass base on player-owned surfaces. */
 export const PLAYER_TINT = 0.25
