@@ -1,0 +1,117 @@
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { z } from 'zod'
+import { AppSettingsSchema, EventSchema, GameSchema, roomCode, sampleGame, type AppSettings, type Event, type Game, type Id } from '@quiz/shared'
+
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
+const SAFE_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/
+
+const SessionFileSchema = z.object({ gameId: z.string(), roomCode: z.string().regex(/^[A-Z]{4}$/), createdAt: z.number() })
+export type SessionFile = z.infer<typeof SessionFileSchema>
+
+/** Write to a temp file, fsync, then rename over the target, so a crash never leaves a half-written file. */
+function atomicWrite(path: string, data: string | Buffer): void {
+  const tmp = `${path}.tmp`
+  const fd = openSync(tmp, 'w')
+  try {
+    writeFileSync(fd, data)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+  renameSync(tmp, path)
+}
+
+export class Store {
+  constructor(readonly dir: string) {
+    mkdirSync(join(dir, 'games'), { recursive: true })
+  }
+
+  private gameDir(id: Id): string {
+    if (!SAFE_ID.test(id)) throw new Error(`unsafe game id: ${id}`)
+    return join(this.dir, 'games', id)
+  }
+  private sessionDir(gameId: Id): string {
+    return join(this.gameDir(gameId), 'session')
+  }
+
+  loadSettings(): AppSettings {
+    const p = join(this.dir, 'settings.json')
+    return AppSettingsSchema.parse(existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {})
+  }
+  saveSettings(s: AppSettings): void {
+    atomicWrite(join(this.dir, 'settings.json'), JSON.stringify(AppSettingsSchema.parse(s), null, 2))
+  }
+
+  listGames(): Id[] {
+    return readdirSync(join(this.dir, 'games'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && SAFE_ID.test(d.name) && existsSync(join(this.dir, 'games', d.name, 'game.json')))
+      .map((d) => d.name)
+      .sort()
+  }
+  loadGame(id: Id): Game {
+    return GameSchema.parse(JSON.parse(readFileSync(join(this.gameDir(id), 'game.json'), 'utf8')))
+  }
+  saveGame(game: Game): void {
+    const d = this.gameDir(game.id)
+    mkdirSync(join(d, 'images'), { recursive: true })
+    atomicWrite(join(d, 'game.json'), JSON.stringify(GameSchema.parse(game), null, 2))
+  }
+
+  imagePath(gameId: Id, name: string): string {
+    if (!SAFE_FILE.test(name)) throw new Error(`unsafe image name: ${name}`)
+    return join(this.gameDir(gameId), 'images', name)
+  }
+  writeImage(gameId: Id, name: string, data: string | Buffer): void {
+    mkdirSync(join(this.gameDir(gameId), 'images'), { recursive: true })
+    atomicWrite(this.imagePath(gameId, name), data)
+  }
+
+  ensureSample(): Id {
+    const { game, images } = sampleGame()
+    if (!existsSync(join(this.gameDir(game.id), 'game.json'))) {
+      this.saveGame(game)
+      for (const [name, svg] of Object.entries(images)) this.writeImage(game.id, name, svg)
+    }
+    return game.id
+  }
+
+  loadSession(gameId: Id): { session: SessionFile; events: Event[] } | null {
+    const d = this.sessionDir(gameId)
+    const sp = join(d, 'session.json')
+    if (!existsSync(sp)) return null
+    const session = SessionFileSchema.parse(JSON.parse(readFileSync(sp, 'utf8')))
+    const ep = join(d, 'events.jsonl')
+    const lines = (existsSync(ep) ? readFileSync(ep, 'utf8') : '').split('\n').filter((l) => l.trim() !== '')
+    const events: Event[] = []
+    for (const [i, line] of lines.entries()) {
+      try {
+        events.push(EventSchema.parse(JSON.parse(line)))
+      } catch (err) {
+        if (i !== lines.length - 1) throw new Error(`events.jsonl line ${i + 1} is corrupt: ${(err as Error).message}`)
+        console.warn(`[store] dropped a half-written last event in ${ep}`)
+        atomicWrite(ep, lines.slice(0, -1).map((l) => `${l}\n`).join(''))
+      }
+    }
+    return { session, events }
+  }
+
+  createSession(gameId: Id): { session: SessionFile; events: Event[] } {
+    const d = this.sessionDir(gameId)
+    mkdirSync(d, { recursive: true })
+    const session: SessionFile = { gameId, roomCode: roomCode(), createdAt: Date.now() }
+    atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
+    atomicWrite(join(d, 'events.jsonl'), '')
+    return { session, events: [] }
+  }
+
+  appendEvent(gameId: Id, e: Event): void {
+    const fd = openSync(join(this.sessionDir(gameId), 'events.jsonl'), 'a')
+    try {
+      writeFileSync(fd, `${JSON.stringify(e)}\n`)
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+  }
+}
