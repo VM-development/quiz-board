@@ -25,7 +25,7 @@
 .b-scores { margin-top: auto; width: 100%; font-size: 3vh; }
 .b-scores .g-scores { justify-content: center; gap: 1vh 1vw; }
 .b-scores .g-score { padding: 1vh 2.6vh; }
-.b-scores .g-score-sub { font-size: 2.2vh; }
+.b-scores .g-score-sub { font-size: 2.2vh; font-weight: 600; }
 
 /* Clue */
 .b-clue { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2vw; align-items: start; }
