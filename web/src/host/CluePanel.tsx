@@ -35,7 +35,10 @@ export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: 
       data-testid={p.testId}
       disabled={!!err || p.off}
       title={p.label ? `${p.label}${err ? ` (${err})` : ''}` : (err ?? undefined)}
-      onClick={() => p.send({ type: 'cmd', cmd: p.cmd })}
+      onClick={(e) => {
+        if (e.detail > 0) e.currentTarget.blur() // a mouse click leaves no focus behind for Space/Enter (host keys) to re-click
+        p.send({ type: 'cmd', cmd: p.cmd })
+      }}
     >
       {p.children}
     </Glass>
