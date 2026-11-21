@@ -1,5 +1,6 @@
 export * from './types'
 export * from './ids'
+export * from './clock'
 export * from './wifi'
 export * from './game'
 export * from './state'
