@@ -190,11 +190,11 @@ Each clue has `kind: 'open' | 'choice'`. New clues default to `settings.defaultK
 
 | Area | Behaviour |
 |---|---|
-| Rounds | Any number of rounds, each C categories × R rows (default 5 × 5). Each clue has its own value. **Value ladder helper:** start + step per row; each new round defaults to double the previous one. Played tiles show as clear, empty glass and can be reopened. The host chooses the active round (`roundSet`). |
+| Rounds | Any number of rounds, each C categories × R rows (default 5 × 5). Each clue has its own value. **Value ladder helper:** start + step per row; each new round defaults to double the previous one. Played tiles show as clear, empty glass and can be reopened. Reopening resumes that clue's earlier play (judgments, picks, reveal), so its points are never counted twice. The host chooses the active round (`roundSet`). |
 | Clue | Question text + optional image, answer text + optional image, optional host note (host only), Daily Double flag, kind, and options. |
 | Images | Upload, drag and drop, or paste. Downscaled in the browser so the long edge is ≤ 1920 px (WebP, quality 0.85; SVG is kept as is), then stored as `images/<sha256-12>.<ext>`. Clicking an image on the board zooms it to full screen. |
 | Scoring | ✓/✗ per player, which can be toggled. Clicking a score lets the host adjust it (`adjust {delta}`). Unlimited undo (Cmd/Ctrl+Z or Z). |
-| Daily Double | When the tile opens, the host picks the player. The wager is entered on that player's phone, from 0 to max(their score, the top value on the current round's board). The host confirms (`ddConfirm`), then the clue plays with only that player able to answer. Team mode: any phone on the team can wager, and the first wager counts. |
+| Daily Double | When the tile opens, the host picks the player. The wager is entered on that player's phone, from 0 to max(their score, the top value on the current round's board). The host confirms (`ddConfirm`), then the clue plays with only that player able to answer. The wagering player may change the amount until the host confirms. A wrong answer always subtracts the wager, whatever `wrongSubtracts` says. Team mode: any phone on the team can wager, and the first phone to wager owns it. |
 | Final round | Players (or teams) with a score > 0 take part. The category is shown first, then each phone enters a secret wager (0 to score). The board shows "3/4 locked in". The question appears, then answers come in (text, or MC options) under the timer. The host reveals each player's answer, then their wager, one by one, and marks them. It ends on a standings podium. |
 | Timer | A per-clue countdown (default `timerSec` = 20), started with T or automatically when options are shown in `all` mode. It shows on the board and phones using `endsAt` in server time, with a WebAudio beep at zero. When it runs out, `all` mode answers close and the final round's answers lock. |
 | Team mode | Teams have a name and a colour. Players are assigned by the host. The team holds the score, and each clue gets one answer per team (D8). |
@@ -394,23 +394,24 @@ type Event = EventBase & (
   | { type: 'playerMerge'; from: Id; into: Id } | { type: 'playerReorder'; order: Id[] }
   | { type: 'playerToken'; playerId: Id; token: string; ip?: string }
   | { type: 'teamCreate'; team: Team } | { type: 'teamAssign'; playerId: Id; teamId: Id | null }
-  | { type: 'roundSet'; index: number }
-  | { type: 'open'; clueId: Id; ddPlayerId?: Id } | { type: 'putBack' } | { type: 'optionsOrder'; order: Id[] }
+  | { type: 'roundSet'; index: number } | { type: 'gameStart' }
+  | { type: 'open'; clueId: Id; ddPlayerId?: Id } | { type: 'putBack' } | { type: 'close' } | { type: 'optionsOrder'; order: Id[] }
   | { type: 'buzzOpen'; leadMs: number } | { type: 'buzz'; playerId: Id; reactionMs: number; uncertaintyMs: number; late: boolean }
   | { type: 'buzzLock' } | { type: 'buzzSwap'; a: Id; b: Id } | { type: 'buzzClose' }
   | { type: 'optionsShow' } | { type: 'choicePick'; playerId: Id; optionId: Id; elapsedMs: number; uncertaintyMs: number }
   | { type: 'answersClose'; reason: 'host' | 'timer' | 'all' }
-  | { type: 'correct'; playerId: Id } | { type: 'wrong'; playerId: Id } | { type: 'judgeOverride'; playerId: Id; correct: boolean }
+  | { type: 'correct'; playerId: Id } | { type: 'wrong'; playerId: Id } | { type: 'judgeOverride'; scorerId: Id; correct: boolean }
   | { type: 'reveal' } | { type: 'timerStart'; durationMs: number } | { type: 'timerStop' } | { type: 'timerEnd' }
   | { type: 'ddWager'; playerId: Id; amount: number } | { type: 'ddConfirm' }
   | { type: 'finalStart' } | { type: 'finalShowQuestion' } | { type: 'finalWager'; playerId: Id; amount: number }
   | { type: 'finalAnswer'; playerId: Id; text?: string; optionId?: Id }
-  | { type: 'finalReveal'; playerId: Id; step: 'answer' | 'wager' } | { type: 'finalMark'; playerId: Id; correct: boolean }
-  | { type: 'adjust'; playerId: Id; delta: number }
+  | { type: 'finalReveal'; scorerId: Id; step: 'answer' | 'wager' } | { type: 'finalMark'; scorerId: Id; correct: boolean }
+  | { type: 'showPodium' }
+  | { type: 'adjust'; scorerId: Id; delta: number }
   | { type: 'undo'; targetSeq: number }
 )
 ```
-- In team mode, scores are keyed by the team id; otherwise by the player id.
+- In team mode, scores are keyed by the team id; otherwise by the player id. Events that act on a score (`judgeOverride`, `finalReveal`, `finalMark`, `adjust`) carry that scorer id. `gameStart` leaves the lobby, `close` finishes a clue and marks it played, `showPodium` shows the standings.
 - `reduce` folds the events, skipping any event targeted by a later, non-undone `undo`.
 - **Undo** targets the latest host event that hasn't been undone. Player and server events are only undone as consequences: undoing `open` removes everything after it that belongs to that clue.
 - `resetBoard` isn't an event. The log is archived instead (§11.2). The new log starts with `playerJoin`, `playerToken`, `teamCreate` and `teamAssign` events for the current players and teams, so phones stay joined with the same tokens and all scores go back to 0.
