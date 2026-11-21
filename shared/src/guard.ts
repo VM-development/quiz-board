@@ -75,7 +75,7 @@ export function guard(game: Game, s: State, e: EventPayload, by: string): string
     case 'buzzOpen':
       if (!run) return 'no-clue'
       if (run.ddPlayerId || mode === 'all') return 'no-buzz'
-      if (run.buzzOpen) return 'already'
+      if (run.buzzOpen && by !== 'server') return 'already'
       return isDone(run) ? 'done' : null
     case 'buzz': {
       if (!run || !run.buzzOpen) return 'closed'

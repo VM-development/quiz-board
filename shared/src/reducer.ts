@@ -175,7 +175,7 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
     case 'wrong':
       if (!run) return
       run.judgments[sc(e.playerId)] = e.type === 'correct'
-      run.buzzOpen = false // judging closes the buzzers; the host/server reopens them (buzzOpen)
+      if (e.type === 'correct') run.buzzOpen = false
       return
     case 'judgeOverride': {
       const r = run ?? s.runs.at(-1)

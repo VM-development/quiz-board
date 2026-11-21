@@ -38,6 +38,15 @@ describe('open clue buzzing', () => {
     expect(l.state.current!.queue.map((q) => q.playerId)).toEqual(['p2'])
   })
 
+  it('buzzers stay open after a wrong answer so others can still join the queue', () => {
+    const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 })
+    l.buzz('p1', 400).host({ type: 'wrong', playerId: 'p1' })
+    expect(l.state.current!.buzzOpen).toBe(true)
+    l.buzz('p2', 900)
+    expect(currentAnswerer(l.state.current!)!.playerId).toBe('p2')
+    expect(() => l.host({ type: 'buzzOpen', leadMs: 0 })).toThrow(/already/)
+  })
+
   it('refuses buzzes while closed and duplicate buzzes', () => {
     const l = started().host({ type: 'open', clueId: 'open100' })
     expect(() => l.buzz('p1', 100)).toThrow(/closed/)
