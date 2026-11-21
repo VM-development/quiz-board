@@ -61,13 +61,30 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
   }, [])
 
   useEffect(() => {
+    if (role === 'player' && !room) return // nothing to join
     let stopped = false
     let refused = false
     let retry = 500
     let retryTimer: number | undefined
     let pinger: number | undefined
+    let visTimer: number | undefined
+    let lastPong = performance.now()
     let lastHealth = 0
     const rtts: number[] = []
+
+    /** The socket may say OPEN while the phone is asleep and the link is gone: drop it and reconnect now. */
+    const dead = () => {
+      const ws = wsRef.current
+      if (ws) {
+        ws.onclose = ws.onmessage = ws.onopen = null
+        ws.close()
+      }
+      window.clearInterval(pinger)
+      window.clearTimeout(visTimer)
+      setState((s) => ({ ...s, status: 'closed' }))
+      retry = 500
+      connect()
+    }
 
     const connect = () => {
       window.clearTimeout(retryTimer)
@@ -77,16 +94,26 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
 
       ws.onopen = () => {
         retry = 500
+        lastPong = performance.now()
         const token = room ? (local.get(tokenKey(room)) ?? undefined) : undefined
         const hello: ClientMsg = { type: 'hello', v: PROTOCOL_VERSION, role, room, token, pin }
         ws.send(JSON.stringify(hello))
-        pinger = window.setInterval(() => ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg)), 2000)
+        pinger = window.setInterval(() => {
+          if (performance.now() - lastPong > 6000) return dead()
+          ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
+        }, 2000)
       }
 
       ws.onmessage = (ev) => {
-        const m = JSON.parse(String(ev.data)) as ServerMsg
+        let m: ServerMsg
+        try {
+          m = JSON.parse(String(ev.data)) as ServerMsg
+        } catch {
+          return // ignore bad frames
+        }
         switch (m.type) {
           case 'welcome':
+            lastPong = performance.now()
             if (m.you.token && room) local.set(tokenKey(room), m.you.token)
             setState((s) => ({
               ...s,
@@ -105,6 +132,8 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
             setState((s) => ({ ...s, resumeOffer: { playerId: m.playerId, name: m.name } }))
             return
           case 'pong': {
+            lastPong = performance.now()
+            window.clearTimeout(visTimer)
             const rtt = performance.now() - m.t0
             rtts.push(rtt)
             if (rtts.length > 10) rtts.shift()
@@ -118,7 +147,12 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
           }
           case 'error':
             if (REFUSED.has(m.code)) refused = true
-            setState((s) => ({ ...s, error: { code: m.code, message: m.message }, status: refused ? 'refused' : s.status }))
+            setState((s) => ({
+              ...s,
+              error: { code: m.code, message: m.message },
+              status: refused ? 'refused' : s.status,
+              resumeOffer: m.code === 'no-resume' ? null : s.resumeOffer, // offer is stale: show the join form
+            }))
             return
           case 'kicked':
             stopped = true
@@ -138,9 +172,15 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
     }
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && !stopped && !refused && wsRef.current?.readyState === WebSocket.CLOSED) {
+      if (document.visibilityState !== 'visible' || stopped || refused) return
+      const ws = wsRef.current
+      if (ws?.readyState === WebSocket.CLOSED) {
         retry = 500
         connect()
+      } else if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping', t0: performance.now() } satisfies ClientMsg))
+        window.clearTimeout(visTimer)
+        visTimer = window.setTimeout(dead, 2500) // no pong: the link died while the screen was locked
       }
     }
     document.addEventListener('visibilitychange', onVisible)
@@ -150,6 +190,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       document.removeEventListener('visibilitychange', onVisible)
       window.clearTimeout(retryTimer)
       window.clearInterval(pinger)
+      window.clearTimeout(visTimer)
       wsRef.current?.close()
     }
   }, [role, room, pin])

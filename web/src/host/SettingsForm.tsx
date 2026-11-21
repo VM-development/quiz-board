@@ -22,7 +22,7 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
       type: 'settings',
       patch: {
         lanIp,
-        wifi: ssid.trim() ? { ssid: ssid.trim(), password, security, hidden } : null,
+        wifi: ssid.trim() ? { ssid: ssid.trim(), password: security === 'nopass' ? '' : password, security, hidden } : null,
         hostPin: pin.trim() || null,
         captivePortal: { enabled: captive, markOnlineAfterJoin: online },
       },

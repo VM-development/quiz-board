@@ -13,7 +13,7 @@
   font-weight: 500;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); }
+body { margin: 0; background: var(--bg); color: var(--fg); overscroll-behavior: none; }
 a { color: var(--accent); }
 button {
   font: inherit; font-weight: 600; color: var(--fg); background: var(--card);
@@ -51,7 +51,7 @@ input, select {
 /* Phone */
 .phone {
   min-height: 100dvh; padding: 24px 16px; touch-action: manipulation;
-  user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none;
 }
 .phone input { user-select: text; -webkit-user-select: text; font-size: 1.2rem; }
 .phone .big { width: 100%; font-size: 1.3rem; padding: 0.9em; background: var(--accent); border: none; }
