@@ -4,8 +4,10 @@ import { Log, testGame } from '../../shared/src/testing'
 import { Buzzer } from './buzzer'
 
 /** A Buzzer over an in-memory event log (guarded like the hub), with a manual server clock. */
-function rig(settings: Partial<Settings> = {}) {
-  const l = new Log(testGame(settings)).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
+function rig(settings: Partial<Settings> = {}, pre?: (l: Log) => void, start = true) {
+  const l = new Log(testGame(settings)).join('Anna', 'Ben', 'Chris')
+  if (start) l.host({ type: 'gameStart' })
+  pre?.(l)
   let t = 10_000
   const append = (by: string, p: EventPayload): string | null => {
     try {
@@ -197,5 +199,55 @@ describe('Buzzer', () => {
     expect(r.l.events.length).toBe(n)
     r.b.setTest('off')
     expect(r.b.test).toBeNull()
+  })
+
+  it('a stale grace timer does not lock the window reopened by a wrong answer', () => {
+    const r = rig({ graceMs: 300, afterWrong: 'reopen' })
+    r.host({ type: 'open', clueId: 'open100' })
+    r.b.open('host')
+    r.b.press('p1', r.b.openAt! + 200, 4, 1, r.b.openAt! + 210)
+    vi.advanceTimersByTime(100)
+    r.host({ type: 'wrong', playerId: 'p1' })
+    expect(r.l.state.current!.buzzOpen).toBe(true)
+    vi.advanceTimersByTime(250)
+    expect(r.l.state.current!.buzzLocked).toBe(false)
+    expect(r.l.state.current!.buzzOpen).toBe(true)
+    r.b.press('p2', r.b.openAt! + 200, 4, 1, r.b.openAt! + 210)
+    vi.advanceTimersByTime(300)
+    expect(r.l.state.current!.buzzLocked).toBe(true)
+  })
+
+  it('a buzzer test ends when the game starts', () => {
+    const r = rig({}, undefined, false)
+    r.b.setTest('on')
+    r.l.host({ type: 'gameStart' })
+    r.b.afterEvent({ type: 'gameStart' })
+    expect(r.b.test).toBeNull()
+  })
+
+  it('afterSec does not reopen buzzers the host already opened and closed', () => {
+    const r = rig({ buzzOpenMode: { kind: 'afterSec', sec: 2 } })
+    r.host({ type: 'open', clueId: 'open100' })
+    vi.advanceTimersByTime(500)
+    r.b.open('host')
+    vi.advanceTimersByTime(500)
+    r.host({ type: 'buzzClose' })
+    vi.advanceTimersByTime(5000)
+    expect(r.l.state.current!.buzzOpen).toBe(false)
+  })
+
+  it('arming the buzzer test honours a fixed buzzLeadMs', () => {
+    const r = rig({ buzzLeadMs: 250 })
+    r.b.setTest('arm')
+    expect(r.b.test!.openAt).toBe(r.now() + 250)
+  })
+
+  it('after a restart with options already shown, picks are timed from when the server came back', () => {
+    const r = rig({}, (l) => l.host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }))
+    expect(r.b.optionsShownAt).toBeNull()
+    r.b.afterEvent({ type: 'reveal' } as never) // any event syncs the timing state
+    const shown = r.b.optionsShownAt!
+    expect(shown).toBe(r.now())
+    expect(r.b.pick('p1', 'b', shown + 500, 4, shown + 520)).toBeNull()
   })
 })

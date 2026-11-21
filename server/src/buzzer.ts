@@ -36,6 +36,7 @@ export class Buzzer {
   test: { openAt: number | null; presses: TestPress[] } | null = null
   private lockedUntil = new Map<Id, number>()
   private seen = new Set<string>()
+  private everOpened = false // buzzers opened at least once for the current clue (afterSec must not reopen after a host close)
   private graceTimer?: NodeJS.Timeout
   private autoTimer?: NodeJS.Timeout
   private readonly now: () => number
@@ -51,6 +52,12 @@ export class Buzzer {
       this.seen.clear()
       this.lockedUntil.clear()
       this.optionsShownAt = null
+      this.everOpened = false
+    }
+    if (p.type === 'gameStart') this.test = null
+    if (p.type === 'buzzOpen') {
+      this.everOpened = true
+      clearTimeout(this.graceTimer) // a grace timer from the previous window must not lock this one
     }
     if (p.type === 'buzzOpen' && run?.buzzOpen) this.openAt = this.now() + p.leadMs
     if (p.type === 'optionsShow' && run?.optionsShown) this.optionsShownAt = this.now()
@@ -58,6 +65,8 @@ export class Buzzer {
       this.openAt = null
       clearTimeout(this.graceTimer)
     } else if (this.openAt === null) this.openAt = this.now() // an undo brought an open window back: treat it as open now
+    if (run?.queue.length === 0) clearTimeout(this.graceTimer) // the first press is gone (undo, wrong): nothing to lock yet
+    if (run?.optionsShown && this.optionsShownAt === null) this.optionsShownAt = this.now() // restart or undo: time picks from now
     if (!run) {
       this.optionsShownAt = null
       clearTimeout(this.autoTimer)
@@ -69,9 +78,12 @@ export class Buzzer {
 
   /** Open buzzers `lead` ms from now so every screen arms at the same instant (spec §5.2). */
   open(by: 'host' | 'server' = 'server'): string | null {
-    const st = this.d.game().settings
-    const leadMs = st.buzzLeadMs === 'auto' ? autoLeadMs(this.d.rtts()) : st.buzzLeadMs
-    return this.d.append(by, { type: 'buzzOpen', leadMs })
+    return this.d.append(by, { type: 'buzzOpen', leadMs: this.leadMs() })
+  }
+
+  private leadMs(): number {
+    const lead = this.d.game().settings.buzzLeadMs
+    return lead === 'auto' ? autoLeadMs(this.d.rtts()) : lead
   }
 
   /** A phone's buzz. Returns an error code for the phone, or null when accepted (or a harmless repeat). */
@@ -108,7 +120,7 @@ export class Buzzer {
   setTest(action: 'on' | 'off' | 'arm'): void {
     if (action === 'off') this.test = null
     else if (action === 'on') this.test ??= { openAt: null, presses: [] }
-    else this.test = { openAt: this.now() + autoLeadMs(this.d.rtts()), presses: [] }
+    else this.test = { openAt: this.now() + this.leadMs(), presses: [] }
   }
 
   lockedUntilFor(id: Id): number | null {
@@ -135,8 +147,11 @@ export class Buzzer {
   /** #1 is fixed `graceMs` after the first press arrives, so slower links can still slot in by press time. */
   private startGrace(): void {
     clearTimeout(this.graceTimer)
+    const clueId = this.d.state().current?.clueId
+    const openAt = this.openAt
     this.graceTimer = setTimeout(() => {
-      if (this.d.state().current?.buzzOpen) this.d.append('server', { type: 'buzzLock' })
+      const cur = this.d.state().current
+      if (cur?.buzzOpen && cur.clueId === clueId && this.openAt === openAt) this.d.append('server', { type: 'buzzLock' })
     }, this.d.game().settings.graceMs)
   }
 
@@ -153,7 +168,7 @@ export class Buzzer {
       const clueId = run.clueId
       this.autoTimer = setTimeout(() => {
         const r = this.d.state().current
-        if (r?.clueId === clueId && !r.buzzOpen && !isDone(r)) this.open()
+        if (r?.clueId === clueId && !this.everOpened && !r.buzzOpen && !isDone(r)) this.open()
       }, (mode.sec ?? 0) * 1000)
     }
   }

@@ -173,7 +173,7 @@ describe('buzzer engine over real sockets', () => {
   }, 30_000)
 
   it('locks out an early press, refuses a press inside the lockout, then accepts', async () => {
-    const s = await boot({ earlyBuzzLockoutMs: 250, graceMs: 50 })
+    const s = await boot({ earlyBuzzLockoutMs: 250, graceMs: 50, buzzLeadMs: 100 })
     const h = await host(s)
     const p = await player(s, 'Anna')
     await p.c.warmUp(10)
@@ -188,11 +188,9 @@ describe('buzzer engine over real sockets', () => {
     h.send({ type: 'cmd', cmd: { type: 'buzzOpen', leadMs: 0 } }, 0)
     const ov = await h.next('view', (m) => m.runtime.buzz.openAt !== null)
     const openAt = ov.runtime.buzz.openAt!
-    if (openAt + 10 < early + 250) {
-      await sleep(Math.max(0, openAt + 10 - p.c.serverTime()))
-      p.c.send({ type: 'buzz', pressAt: p.c.serverTime(), uncertaintyMs: 1, seq: 2 }, 0)
-      expect((await p.c.next('error')).code).toBe('locked')
-    }
+    await sleep(Math.max(0, openAt + 10 - p.c.serverTime()))
+    p.c.send({ type: 'buzz', pressAt: p.c.serverTime(), uncertaintyMs: 1, seq: 2 }, 0)
+    expect((await p.c.next('error')).code).toBe('locked')
     await sleep(Math.max(0, early + 300 - p.c.serverTime()))
     p.c.send({ type: 'buzz', pressAt: p.c.serverTime(), uncertaintyMs: 1, seq: 3 }, 0)
     await h.next('view', (m) => hv(m).state.current?.queue.length === 1)
@@ -291,8 +289,7 @@ describe('buzzer engine over real sockets', () => {
     const pv = await h.next('view', (m) => m.runtime.buzzTest?.presses.length === 1)
     expect(pv.runtime.buzzTest!.presses[0]!.playerId).toBe(p.id)
     expect(s.hub.events.length).toBe(n)
-    h.send({ type: 'buzzTest', action: 'off' }, 0)
-    h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0) // starting the game ends a test that is still on
     await h.next('view', (m) => hv(m).state.phase === 'board' && m.runtime.buzzTest === null)
     h.send({ type: 'buzzTest', action: 'on' }, 0)
     expect((await h.next('error')).code).toBe('phase')
