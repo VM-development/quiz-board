@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FrameMonitor, GLASS_VARIANTS, glassAlpha, PALETTES, PLAYER_TINT, pickTier, THEMES, type AppSettings, type Palette, type Tier } from '@quiz/shared'
+import { FrameMonitor, GLASS_VARIANTS, glassAlpha, PALETTES, PLAYER_TINT, pickTier, STATE_COLORS, THEMES, type AppSettings, type Palette, type Tier } from '@quiz/shared'
 import { debugTier, detectEnv } from './env'
 import { FpsOverlay } from './FpsOverlay'
 import { GlassFilters } from './GlassFilters'
@@ -49,6 +49,7 @@ export function GlassProvider(props: {
     if (filtersReady) root.dataset.glassTier = String(tier)
     const white = (o: number) => `rgba(255, 255, 255, ${o})`
     root.style.setProperty('--player-tint', `${PLAYER_TINT * 100}%`)
+    root.style.setProperty('--good', STATE_COLORS.good)
     root.style.setProperty('--sheen', white(THEMES[s.theme].sheen))
     root.style.setProperty('--glow', white(THEMES[s.theme].glow))
     for (const v of GLASS_VARIANTS) root.style.setProperty(`--glass-alpha-${v}`, `${Math.round(glassAlpha(s.theme, v, s.highContrast) * 100)}%`)

@@ -43,8 +43,8 @@
 .b-light {
   box-shadow:
     inset 1.5px 1.5px 0 var(--rim-hi),
-    0 0 0 0.5vh #1f9d55,
-    0 0 4vh #1f9d55,
+    0 0 0 0.5vh var(--good),
+    0 0 4vh var(--good),
     var(--drop);
 }
 .b-progress { display: flex; align-items: center; gap: 1.5vh; }
@@ -62,8 +62,8 @@
 .board .g-option--correct .g-option-face {
   box-shadow:
     inset 1.5px 1.5px 0 var(--rim-hi),
-    0 0 0 0.5vh #1f9d55,
-    0 0 5vh #1f9d55,
+    0 0 0 0.5vh var(--good),
+    0 0 5vh var(--good),
     var(--drop);
 }
 .board .g-dist { gap: 1vh; margin-top: 0.8vh; }

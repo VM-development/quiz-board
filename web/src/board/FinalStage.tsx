@@ -10,14 +10,16 @@ import { scorerOf } from './Podium'
 export function FinalStage({ view, runtime, clock, gameId }: { view: PublicView; runtime: Runtime; clock: ServerClock; gameId?: string }) {
   const f = view.final!
   const revealing = f.stage === 'reveal'
-  const correct = f.correctOptionId
+  // the answer and correct option stay hidden until every eligible scorer has a mark
+  const allMarked = f.eligible.every((id) => id in f.marks)
+  const correct = allMarked ? f.correctOptionId : null
   return (
     <section className="b-clue">
       <div className="b-clue-main">
         <Glass variant="card" hero className="b-card">
-          <p className="b-card-head">Final round · {f.category}</p>
+          <p className="b-card-head">Final round{f.question ? ` · ${f.category}` : ''}</p>
           {f.question ? <SideView side={f.question} gameId={gameId} className="b-q" /> : <p className="b-q b-final-cat">{f.category}</p>}
-          {f.answer && (
+          {f.answer && allMarked && (
             <Glass variant="panel" className="inner b-answer">
               <SideView side={f.answer} gameId={gameId} className="b-a" />
             </Glass>
@@ -28,6 +30,7 @@ export function FinalStage({ view, runtime, clock, gameId }: { view: PublicView;
             options={f.options}
             marks={boardMarks(f.options, correct ? { [correct]: 'correct' } : {}, revealing && !!correct)}
             size="board"
+            gameId={gameId}
           />
         )}
         {revealing && (

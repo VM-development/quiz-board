@@ -27,12 +27,15 @@ export function HostDock({ view, runtime, send, clock }: { view: HostView; runti
             Start game
           </Act>
         ) : state.phase === 'final' ? (
-          <FinalPanel {...p} />
+          <FinalPanel {...p} hideSecrets />
         ) : state.current ? (
           <>
             <CluePanel {...p} hideSecrets />
             <QueuePanel view={view} send={send} testIds={false} />
-            <PicksPanel view={view} send={send} />
+            <details className="h-secrets">
+              <summary>Show answer</summary>
+              <PicksPanel view={view} send={send} />
+            </details>
           </>
         ) : (
           <HostGrid view={view} send={send} testIds={false} />

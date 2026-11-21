@@ -96,7 +96,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
             {cur.dailyDouble && ` · Daily Double${ddPlayer ? ` · ${ddPlayer.name}` : ''}${cur.ddWager !== null ? ` · wager ${cur.ddWager}` : ''}`}
           </p>
           {cur.question && <SideView side={cur.question} gameId={gameId} className="b-q" />}
-          {cur.revealed && cur.kind === 'open' && cur.answer && (
+          {cur.revealed && cur.answer && (cur.kind === 'open' || !cur.options) && (
             <Glass variant="panel" className="inner b-answer">
               <SideView side={cur.answer} gameId={gameId} className="b-a" />
             </Glass>

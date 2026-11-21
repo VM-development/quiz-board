@@ -8,7 +8,7 @@ import { scorerInfo } from './ScoresPanel'
 const STAGE = { category: 'Category shown · wagers coming in', question: 'Question shown · answers coming in', reveal: 'Reveal' } as const
 
 /** Final round (spec §7): stages, then per scorer reveal answer → reveal wager → mark. The host sees everything first. */
-export function FinalPanel({ view, runtime, send, clock }: { view: HostView; runtime: Runtime; send: Send; clock: ServerClock }) {
+export function FinalPanel({ view, runtime, send, clock, hideSecrets }: { view: HostView; runtime: Runtime; send: Send; clock: ServerClock; hideSecrets?: boolean }) {
   const { game, state, scores } = view
   const fin = game.final
   const f = state.final
@@ -30,9 +30,26 @@ export function FinalPanel({ view, runtime, send, clock }: { view: HostView; run
         </span>
       </header>
       <SideView game={game} side={fin.question} label="Question" />
-      <SideView game={game} side={fin.answer} label="Answer" />
+      {!hideSecrets && <SideView game={game} side={fin.answer} label="Answer" />}
       {options.length > 0 && (
-        <OptionGrid options={options} marks={Object.fromEntries(options.map((o) => [o.id, o.id === fin.correctOptionId ? 'correct' : 'idle']))} size="host" gameId={game.id} />
+        <OptionGrid options={options} marks={Object.fromEntries(options.map((o) => [o.id, o.id === fin.correctOptionId && !hideSecrets ? 'correct' : 'idle']))} size="host" gameId={game.id} />
+      )}
+      {hideSecrets && (
+        <details className="h-secrets">
+          <summary>Show answer</summary>
+          <SideView game={game} side={fin.answer} label="Answer" />
+          {fin.correctOptionId && <p><small className="muted">Correct option</small> {letter(fin.correctOptionId)}</p>}
+          <ul>
+            {f.eligible.map((id) => {
+              const ans = f.answers[id]
+              return (
+                <li key={id}>
+                  {scorerInfo(state, id).name}: wager {id in f.wagers ? f.wagers[id] : '…'} · {ans ? (ans.text ?? letter(ans.optionId)) : '…'}
+                </li>
+              )
+            })}
+          </ul>
+        </details>
       )}
       <div className="h-actions">
         <Act {...a} cmd={{ type: 'finalShowQuestion' }} testId="host-action-final-question">
@@ -67,8 +84,8 @@ export function FinalPanel({ view, runtime, send, clock }: { view: HostView; run
                 <td className="name">
                   {s.name} <small className="muted">({scores[id] ?? 0})</small>
                 </td>
-                <td className="num">{id in f.wagers ? f.wagers[id] : <span className="muted">waiting</span>}</td>
-                <td>{ans ? (ans.text ?? letter(ans.optionId)) : <span className="muted">{f.stage === 'category' ? '—' : 'waiting'}</span>}</td>
+                <td className="num">{id in f.wagers ? (hideSecrets ? 'in' : f.wagers[id]) : <span className="muted">waiting</span>}</td>
+                <td>{ans ? (hideSecrets ? 'in' : (ans.text ?? letter(ans.optionId))) : <span className="muted">{f.stage === 'category' ? '—' : 'waiting'}</span>}</td>
                 <td className="h-row-acts">
                   <Act {...a} cmd={{ type: 'finalReveal', scorerId: id, step: 'answer' }} off={rev?.answer} testId={`final-reveal-answer-${id}`}>
                     {rev?.answer ? 'Answer shown' : 'Show answer'}

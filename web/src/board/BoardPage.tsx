@@ -47,7 +47,12 @@ function useMorph(next: PublicView | null): PublicView | null {
         card = document.querySelector<HTMLElement>(CARD)
         if (!reduce) card?.style.setProperty('view-transition-name', 'clue')
       })
-      void t.finished.finally(() => card?.style.removeProperty('view-transition-name'))
+      void t.finished
+        .finally(() => {
+          tile.style.removeProperty('view-transition-name')
+          card?.style.removeProperty('view-transition-name')
+        })
+        .catch(() => {})
       return
     }
     if (!reduce) flipFrom.current = tile.getBoundingClientRect()
@@ -56,9 +61,9 @@ function useMorph(next: PublicView | null): PublicView | null {
 
   useLayoutEffect(() => {
     const from = flipFrom.current
+    flipFrom.current = null // consumed or not, it never animates a later unrelated card
     const card = from && document.querySelector<HTMLElement>(CARD)
     if (!from || !card) return
-    flipFrom.current = null
     const to = card.getBoundingClientRect()
     const frames = [
       { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },

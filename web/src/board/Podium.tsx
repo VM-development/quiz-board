@@ -9,11 +9,8 @@ export function scorerOf(view: PublicView, scorerId: string): { name: string; co
   return { name: p?.name ?? '?', color: p?.color ?? '#888888' }
 }
 
-const STEPS = [
-  { idx: 1, height: 45 },
-  { idx: 0, height: 60 },
-  { idx: 2, height: 35 },
-] // second, first, third from left
+const STEPS = [1, 0, 2] // row index of second, first, third from left
+const HEIGHT: Record<number, number> = { 1: 60, 2: 45, 3: 35 } // by place, so ties stand level
 
 /** Final standings: the top three on raised glass steps, the rest listed below (spec §7 Final round). */
 export function Podium({ view }: { view: PublicView }) {
@@ -29,12 +26,12 @@ export function Podium({ view }: { view: PublicView }) {
         Final standings
       </Glass>
       <ol className="b-steps">
-        {STEPS.map(({ idx, height }) => {
+        {STEPS.map((idx) => {
           const e = rows[idx]
           if (!e) return null
           const s = scorerOf(view, e.scorerId)
           return (
-            <Glass key={e.scorerId} variant="tile" hero as="li" tint={s.color} className="b-step" style={{ height: `${height}vh` }}>
+            <Glass key={e.scorerId} variant="tile" hero as="li" tint={s.color} className="b-step" style={{ height: `${HEIGHT[e.place] ?? 35}vh` }}>
               <span className="b-place">{e.place}</span>
               <span className="b-podium-name">{s.name}</span>
               {score(e.scorerId, e.score)}
