@@ -13,7 +13,7 @@ You pick clues on the board, players buzz in on their phones, and you judge the 
 ## What you need
 
 - A Mac with macOS (Apple Silicon or Intel).
-- Node 22: `brew install node@22`.
+- Node 22: install Homebrew from https://brew.sh, then run `brew install node@22`.
 - Google Chrome (recommended; the TV board looks best there).
 - A Wi-Fi router. It does not need internet.
 - A TV as a second display for the Mac.
@@ -22,9 +22,9 @@ You pick clues on the board, players buzz in on their phones, and you judge the 
 ## Quick start
 
 1. Double-click `Start Quiz.command`.
-   - The first time, macOS may block it. Right-click the file, choose Open, then Open again.
-   - The first run needs internet once, to install the app's packages.
-2. Two Chrome windows open: the host screen and the board.
+   - The first time, macOS may block it. Right-click the file, choose Open, then Open again. If macOS says it cannot open the file, open System Settings, Privacy & Security, scroll down and click **Open Anyway**.
+   - The first run, and the first run after an update, need internet.
+2. Two windows open (in Chrome if it is installed, otherwise your default browser): the host screen and the board.
 3. Drag the Board window to the TV and press Control+Command+F.
 
 What the launcher does:
@@ -32,9 +32,10 @@ What the launcher does:
 - Checks that Node 22 is installed.
 - Installs packages and builds the web app when needed.
 - Starts the server and restarts it if it crashes.
+- Keeps the Mac awake while the quiz runs.
 - Opens the host screen and the board, and prints the address phones use.
 
-To stop it, press Ctrl+C in its window or close the window. Games, scores and settings are saved in the `data/` folder next to the app, so a restart picks up where you were.
+Keep the Terminal window open all evening; it is the quiz. To stop, press Ctrl+C in it (or close it). Games, scores and settings are saved in the `data/` folder next to the app, so starting again picks up where you were.
 
 Optional environment variables, mostly for testing:
 
@@ -72,7 +73,7 @@ If the Mac has several network interfaces (Wi-Fi, Ethernet, VPN), open the host 
 
 The board checks its own frame rate and lowers the glass effect when the TV or Mac struggles. The host bar then shows "Board: tier N, X fps". You can force a level in Settings under "Glass effect": Automatic, Refraction (Chrome), Frosted, or Solid (fastest).
 
-No second display? Open `/board?host=1`. It is the board with host controls on one screen.
+No second display? Open `http://localhost:4000/board?host=1` on the Mac. It is the board with host controls on one screen.
 
 ## Players joining
 
@@ -89,7 +90,7 @@ Captive portal (experimental, off by default):
 
 - What it does: after the Wi-Fi scan, the phone shows its Wi-Fi sign-in sheet with the join page in it, so players skip the second code.
 - It needs the router's DNS set to the Mac, and ports 53 and 80.
-- To turn it on: Play tab, Settings, tick "Open the join page after the Wi-Fi scan", save, restart the server. The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
+- To turn it on: Play tab, Settings, tick "Open the join page after the Wi-Fi scan", save, then restart Quiz Board (Ctrl+C in the Terminal window, then double-click `Start Quiz.command` again). The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
 - "Report 'online' to phones that joined" tries to keep phones on Wi-Fi instead of mobile data.
 - Do not rely on it until you have run the phone test in `docs/captive-portal-test.md`. Joining with the Play code always works.
 
@@ -101,7 +102,9 @@ The host screen has three tabs: Play, Edit and Library.
 - Edit: the game editor (see Making a game).
 - Library: your games.
 
-Before you start, run the Buzzer Test in the lobby. Everyone presses their buzzer, and you see each phone's round trip, jitter and timing quality. Nothing is scored.
+Before you start, run the Buzzer Test in the lobby. Everyone presses their buzzer, and you see each phone's round trip, jitter, uncertainty and clock drift. Nothing is scored.
+
+When everyone has joined, click **Start game** in the host bar (it warns you if some clues have problems). After the last clue, click **Final round** under the host grid; when the final is marked, click **Podium**.
 
 A typical clue:
 
@@ -137,7 +140,7 @@ Host keys:
 | Shift + 1 to 9 | Mark player n wrong |
 | T | Start or stop the timer |
 | Esc | Back to the board |
-| F | Full screen |
+| F | Full screen (this window) |
 | Z or Cmd/Ctrl+Z | Undo |
 
 Keys are ignored while you type in a text box.
@@ -211,6 +214,7 @@ category,value,type,question,answer,options,correct
 Geography,100,open,Capital of France?,Paris,,
 Geography,200,choice,Longest river in Europe?,Volga,A) Danube|B) Volga|C) Rhine,B
 Science,100,choice,"Which symbol means ""sodium""?",Na,A) So|B) Na|C) Sd,B
+Music,300,choice,Which is a band?,Pipe Dream,A) Pipe \| Dream|B) ABBA,A
 ```
 
 Rules:
@@ -254,6 +258,7 @@ Decision: pending the phone test.
 
 - [ ] Router: WAN unplugged, isolation off, the Mac has its reserved address.
 - [ ] The Mac is on Ethernet and the right address is picked in Settings.
+- [ ] The Mac is plugged in and will not sleep.
 - [ ] A real iPhone and a real Android phone join by QR code with the WAN unplugged.
 - [ ] Lock a phone's screen, and switch its Wi-Fi off and on. It comes back with the same name and score.
 - [ ] The TV is an extended display and the Board window fills it.
@@ -266,12 +271,12 @@ Decision: pending the phone test.
 |---|---|
 | Phones cannot open the page | Same Wi-Fi as the Mac? Firewall allowed for Node? Router client isolation off? Is the address in Settings ("Address in the QR code") the Mac's address on that network? |
 | An Android phone does not load the page | It may be using mobile data. Turn on Airplane mode, then Wi-Fi, and scan again. Answer "Stay connected?" with Yes. |
-| Port busy | The server tries the next ten ports and prints the one it used. Phones that joined before must scan the QR code again. |
+| Port busy | The server tries up to ten ports (4000 to 4009) and prints the one it used. The launcher opens the right one. Phones that joined before must scan the QR code again. |
 | "Another Quiz Board server is already using" the data folder | Another copy is running. Close it, or use another folder with `QUIZ_DATA_DIR`. |
 | The board looks flat | Use Chrome, not Safari or Firefox. Check Settings, "Glass effect". A lowered tier shown in the host bar is deliberate: the TV was too slow. |
 | Scores look wrong | Undo with Z. To fix a score by hand, click it and enter a change. |
 | The editor is read-only | The game has started. Reset the board and scores in the Library tab. |
-| Host screen shows "Forbidden" on another device | Set a host PIN in Settings on the Mac. |
+| Another device shows "The host screen only opens on the quiz Mac" | Set a host PIN in Settings on the Mac, then enter it on the other device. |
 
 ## For developers
 

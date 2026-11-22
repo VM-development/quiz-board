@@ -23,17 +23,16 @@ if [ -z "$QUIZ_NO_SETUP" ]; then
   # 2. Install
   if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
     echo "Installing (needs internet once)…"
-    npm ci || fail "Installing failed. The first run needs an internet connection to download what Quiz Board needs; connect and try again."
+    npm ci --prefer-offline --no-audit --no-fund || fail "Installing failed. The first run needs an internet connection to download what Quiz Board needs; connect and try again."
   fi
   # 3. Build
-  if [ ! -f web/dist/index.html ] || [ -n "$(find web/src shared/src web/index.html web/vite.config.ts -newer web/dist/index.html 2>/dev/null | head -1)" ]; then
+  if [ ! -f web/dist/index.html ] || [ -n "$(find web/src shared/src web/index.html web/vite.config.ts package-lock.json -newer web/dist/index.html 2>/dev/null | head -1)" ]; then
     npm run build || fail "Building the web app failed (see the error above)."
   fi
 fi
 
 data_dir="${QUIZ_DATA_DIR:-$PWD/data}"
-log="${TMPDIR:-/tmp}/quiz-board.log"
-: > "$log"
+log=$(mktemp -t quiz-board) || fail "Could not create a temporary log file."
 
 open_windows() {
   host=
@@ -46,8 +45,9 @@ open_windows() {
   [ -n "$host" ] || return
   board="${host%/host}/board"
   phones=$(sed -n 's/^  Phones: //p' "$log" | head -1)
-  if open -Ra "Google Chrome" 2>/dev/null; then
+  if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
     open -na "Google Chrome" --args --new-window "$host"
+    sleep 1
     open -na "Google Chrome" --args --new-window --app="$board"
   else
     open "$host"
@@ -62,6 +62,13 @@ stopping=
 pid=
 opener=
 trap 'stopping=1; [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null' INT TERM HUP
+trap 'rm -f "$log"; [ -n "$awake" ] && kill "$awake" 2>/dev/null' EXIT
+# Keep the Mac awake while this script runs (-w: caffeinate also ends by itself when we do).
+awake=
+if command -v caffeinate >/dev/null; then
+  caffeinate -dimsu -w $$ &
+  awake=$!
+fi
 while [ -z "$stopping" ]; do
   started=$(date +%s)
   node --import tsx server/src/main.ts > >(tee -ia "$log") 2>&1 &
