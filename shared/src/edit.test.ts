@@ -248,6 +248,6 @@ describe('played tile image', () => {
   it('counts as an image ref', () => {
     const g = E.updateSettings(E.blankGame('T'), { playedImage: 'images/logo.png' })
     expect(imageRefs(g)).toContain('images/logo.png')
-    expect(imageRefs(E.blankGame('T'))).not.toContain(undefined)
+    expect(imageRefs(E.blankGame('T'))).toEqual([])
   })
 })
