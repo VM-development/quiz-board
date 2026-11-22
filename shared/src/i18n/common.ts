@@ -2,7 +2,6 @@ import { messages } from './define'
 
 export const common = messages({
   uk: {
-    'common.language': 'Мова',
     'common.lang.uk': 'Українська',
     'common.lang.en': 'English',
     'common.appName': 'Quiz Board',
@@ -12,11 +11,11 @@ export const common = messages({
     'common.secondsLeft': 'Залишилось секунд: {n}',
     'common.correct': 'правильно',
     'common.wrong': 'неправильно',
-    'common.eliminated': 'виключено',
+    'common.eliminated': 'відкинуто',
+    // plural test fixture (i18n.test.ts), keep
     'common.players': { one: '{count} гравець', few: '{count} гравці', many: '{count} гравців', other: '{count} гравця' },
   },
   en: {
-    'common.language': 'Language',
     'common.lang.uk': 'Українська',
     'common.lang.en': 'English',
     'common.appName': 'Quiz Board',
@@ -27,6 +26,7 @@ export const common = messages({
     'common.correct': 'correct',
     'common.wrong': 'wrong',
     'common.eliminated': 'eliminated',
+    // plural test fixture (i18n.test.ts), keep
     'common.players': { one: '{count} player', other: '{count} players' },
   },
 })

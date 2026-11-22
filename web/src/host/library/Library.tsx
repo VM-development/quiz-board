@@ -145,7 +145,7 @@ export function Library({ view }: { view: HostView }) {
                   >
                     {t('library.open')}
                   </Glass>
-                  <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-duplicate-${g.id}`} onClick={() => void run(() => api.create({ from: g.id }))}>
+                  <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-duplicate-${g.id}`} onClick={() => void run(() => api.create({ from: g.id, title: t('library.copyTitle', { title: g.title }) }))}>
                     {t('library.duplicate')}
                   </Glass>
                   <Glass

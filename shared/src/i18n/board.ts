@@ -12,7 +12,7 @@ export const board = messages({
     'board.wifi': 'Wi-Fi',
     'board.password': 'Пароль',
     'board.room': 'Кімната',
-    'board.offline': '(не в мережі)',
+    'board.offline': '(офлайн)',
     'board.played': 'зіграно',
     'board.dailyDouble': 'Подвійна ставка',
     'board.wager': 'Ставка {wager}',

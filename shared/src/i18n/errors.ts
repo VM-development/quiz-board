@@ -16,7 +16,7 @@ export const errors = messages({
     'error.stale': "Не зараховано: зв'язок обірвався",
     'error.closed': 'Кнопки закрито',
     'error.already': 'Уже надіслано, змінити не можна',
-    'error.too-high': 'Це більше за дозволену ставку',
+    'error.too-high': 'Ставка більша за дозволену',
     'error.phase': 'Зараз недоступно',
     'error.unsupported': 'Це ще недоступно',
     'error.not-shown': 'Варіанти ще не показано',

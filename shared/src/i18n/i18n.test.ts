@@ -29,6 +29,12 @@ describe('dictionary', () => {
     })
   }
 
+  it('a plural en entry has a plural uk entry', () => {
+    for (const [area, d] of Object.entries(AREAS))
+      for (const k of Object.keys(d.en) as (keyof typeof d.en)[])
+        if (typeof d.en[k] !== 'string') expect(typeof d.uk[k], `${area}: ${k}`).not.toBe('string')
+  })
+
   it('no key is defined in two areas', () => {
     const keys = Object.values(AREAS).flatMap((d) => Object.keys(d.en))
     expect(keys.length).toBe(new Set(keys).size)

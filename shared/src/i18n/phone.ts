@@ -18,7 +18,7 @@ export const phone = messages({
     'phone.answering': '{name} відповідає',
     'phone.join.title': 'Приєднатися до гри',
     'phone.join.name': "Ваше ім'я",
-    'phone.join.colour': 'Оберіть колір',
+    'phone.join.colour': 'Виберіть колір',
     'phone.join.colourAria': 'Колір {colour}',
     'phone.join.submit': 'Увійти',
     'phone.scan': 'Скануйте QR-код на табло, щоб приєднатися.',

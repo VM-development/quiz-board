@@ -36,5 +36,11 @@ export function useT(): { lang: Lang; t: (key: MsgKey, values?: Values) => strin
   return useMemo(() => ({ lang, t: (key, values) => t(lang, key, values), tp: (key, count, values) => tp(lang, key, count, values) }), [lang])
 }
 
+type SecT = (key: 'common.sec', values: { n: string }) => string
+const dec = (lang: Lang, n: string): string => (lang === 'uk' ? n.replace('.', ',') : n)
+
+/** "0.412 s" in the current language: unit swapped, decimal comma in Ukrainian. */
+export const sec = (t: SecT, lang: Lang, n: string): string => t('common.sec', { n: dec(lang, n) })
+
 /** Swaps the unit of shared buzzLines/speedRanking text ("0.412 s", "+0.084 s") into the current language. */
-export const secText = (t: (key: 'common.sec', values: { n: string }) => string, s: string): string => s.replace(/^([+-]?[\d.]+) s$/, (_, n: string) => t('common.sec', { n }))
+export const secText = (t: SecT, lang: Lang, s: string): string => s.replace(/^([+-]?[\d.]+) s$/, (_, n: string) => sec(t, lang, n))

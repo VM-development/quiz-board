@@ -12,7 +12,7 @@ export function BuzzPills(p: {
   testIds?: boolean
   children?: (e: BuzzEntry) => ReactNode
 }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const ref = useRef<HTMLOListElement>(null)
   useFlip(ref)
   const lines = buzzLines(p.queue)
@@ -27,7 +27,7 @@ export function BuzzPills(p: {
             <Glass variant="pill" hero tint={player?.color} className="g-pill">
               <span>
                 {i + 1}. {player?.name ?? '?'} {line.tie && p.showTies ? '≈' : ''}
-                {secText(t, line.text)}
+                {secText(t, lang, line.text)}
               </span>
               {verdict !== undefined && (
                 <span className="g-icon" aria-label={t(verdict ? 'common.correct' : 'common.wrong')}>

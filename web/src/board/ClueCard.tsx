@@ -85,7 +85,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
   const optionsAt = useAt(runtime.buzz.optionsShownAt, clock)
   const buzzAt = useAt(runtime.buzz.openAt, clock)
   const ddHold = useDdHold(cur)
-  const { t } = useT()
+  const { t, lang } = useT()
   const category = view.board.rounds.flatMap((r) => r.categories).find((c) => c.clues.some((x) => x.id === cur.clueId))?.name
   const ddPlayer = view.players.find((p) => p.id === cur.ddPlayerId)
   const buzzing = cur.ddPlayerId === null && (cur.kind === 'open' || cur.choiceMode === 'buzz')
@@ -128,7 +128,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
             {speed.map((l, i) => (
               <Glass key={l.playerId} variant="pill" as="li" tint={nameOf(l.playerId)?.color}>
                 {i + 1}. {nameOf(l.playerId)?.name ?? '?'} {l.tie ? '≈' : ''}
-                {secText(t, l.text)}
+                {secText(t, lang, l.text)}
               </Glass>
             ))}
           </ol>

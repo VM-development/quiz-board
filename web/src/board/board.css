@@ -41,6 +41,8 @@
 .b-img { display: block; max-width: 60vw; margin-top: 2vh; padding: 0; border: none; background: none; cursor: zoom-in; }
 /* a definite height: an SVG with only a viewBox has no intrinsic width and would collapse in the centred column */
 .b-img img { display: block; height: 40vh; max-width: 60vw; width: auto; object-fit: contain; border-radius: 18px; }
+/* an image beside the answer panel or the option grid: smaller, so a two-line question still fits 1080p */
+.b-card:has(.b-answer) .b-img img, .b-clue-main:has(.g-options) .b-img img { height: 25vh; }
 .b-answer { margin-top: 2vh; }
 .b-a { margin: 0; font-size: 4vh; font-weight: 800; }
 .b-ready, .b-light, .b-progress { font-size: 3vh; font-weight: 700; padding: 1vh 3vh; }

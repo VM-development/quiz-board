@@ -4,7 +4,7 @@ import { buzzLines, type ClientMsg, type Runtime, type State } from '@quiz/share
 
 /** Lobby tool: everyone presses; the host sees each phone's timing quality and the press order (spec §5.6). Nothing is scored. */
 export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; send: (m: ClientMsg) => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const test = rt.buzzTest
   const health = rt.host?.health ?? {}
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? t('host.unknown')
@@ -66,7 +66,7 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
         <ol className="order">
           {buzzLines(test.presses).map((l) => (
             <li key={l.playerId}>
-              <b>{name(l.playerId)}</b> {secText(t, l.text)}
+              <b>{name(l.playerId)}</b> {secText(t, lang, l.text)}
               {l.tie ? ' ≈' : ''}
             </li>
           ))}
