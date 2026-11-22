@@ -4,6 +4,7 @@ import { Glass } from '../glass/Glass'
 import { api, apiErrorText } from '../net/api'
 import { imageUrl } from '../board/ImageZoom'
 import { downscale } from './image'
+import { useT } from '../i18n'
 
 /** A small glass button used across the clue panel. */
 export const Btn = ({ className, ...p }: Omit<ComponentProps<typeof Glass>, 'variant' | 'as'>) => (
@@ -27,6 +28,7 @@ const imageIn = (d: DataTransfer | null) => Array.from(d?.files ?? []).find((f) 
  */
 export function ImageField(p: { gameId: string; value?: string; readOnly: boolean; onChange: (path: string | undefined) => void; label: string }) {
   const ref = useRef<HTMLDivElement>(null)
+  const { lang } = useT()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +47,7 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
       const path = await api.uploadImage(gameId, await downscale(file))
       if (!latest.current.readOnly) onChange(path)
     } catch (e) {
-      setError(`Upload failed: ${apiErrorText(e)}`)
+      setError(`Upload failed: ${apiErrorText(e, lang)}`)
     } finally {
       busyRef.current = false
       setBusy(false)

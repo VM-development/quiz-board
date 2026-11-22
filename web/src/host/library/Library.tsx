@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameSummary, HostView } from '@quiz/shared'
 import { api, apiErrorText } from '../../net/api'
 import { Glass } from '../../glass/Glass'
+import { useT } from '../../i18n'
 import './library.css'
 
 export function Library({ view }: { view: HostView }) {
+  const { lang } = useT()
   const [games, setGames] = useState<GameSummary[]>([])
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
@@ -13,7 +15,7 @@ export function Library({ view }: { view: HostView }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const canOpen = view.state.phase === 'lobby' || view.state.phase === 'podium'
 
-  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(apiErrorText(e))), [])
+  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(apiErrorText(e, lang))), [lang])
   useEffect(() => void refresh(), [refresh, view.game.id])
 
   // Runs an action, shows its error inline, refreshes the list afterwards.
@@ -24,7 +26,7 @@ export function Library({ view }: { view: HostView }) {
     try {
       await fn()
     } catch (e) {
-      setError(apiErrorText(e))
+      setError(apiErrorText(e, lang))
     }
     await refresh()
     setBusy(false)

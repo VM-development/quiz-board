@@ -1,8 +1,11 @@
 import type { HostView, PublicView, Runtime } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { Qr } from '../ui/Qr'
 
 export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime: Runtime }) {
+  const { t } = useT()
+  const wifi = runtime.wifi
   const players: { id: string; name: string; color: string }[] = view.role === 'host' ? view.state.players : view.players
   return (
     <main className="lobby">
@@ -13,15 +16,15 @@ export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime:
         Airplane mode on → Wi-Fi on → scan
       </Glass>
       <div className="qrs">
-        {runtime.wifiQr && (
-          <Glass variant="card" hero as="figure" className="qr-card">
-            <Qr text={runtime.wifiQr} />
-            <figcaption>1 · Join the Wi-Fi</figcaption>
+        {wifi && ( // ponytail: plain text until Task 4 restyles the lobby
+          <Glass variant="card" hero className="qr-card" data-testid="lobby-wifi">
+            <p>{t('board.wifi', { ssid: wifi.ssid })}</p>
+            {wifi.password && <p>{t('board.password', { password: wifi.password })}</p>}
           </Glass>
         )}
         <Glass variant="card" hero as="figure" className="qr-card">
           <Qr text={runtime.joinUrl} />
-          <figcaption>{runtime.wifiQr ? '2 · ' : ''}Open the game</figcaption>
+          <figcaption>Open the game</figcaption>
         </Glass>
       </div>
       <Glass variant="pill" className="url">

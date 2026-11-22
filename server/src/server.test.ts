@@ -234,19 +234,47 @@ describe('server', () => {
     expect(hostView(w).state.phase).toBe('board')
   })
 
-  it('host settings: Wi-Fi QR goes to the board, not to players; saved to disk', async () => {
+  it('host settings: Wi-Fi name and password go to the host and board, not to players; saved to disk', async () => {
     const h = await host()
     const b = await board()
     const p = await joined('Anna')
-    h.send({ type: 'settings', patch: { wifi: { ssid: 'Quiz', password: 'pw', security: 'WPA' } } })
-    const bv = await b.next('view', (m) => m.runtime.wifiQr !== null)
-    expect(bv.runtime.wifiQr).toBe('WIFI:T:WPA;S:Quiz;P:pw;;')
+    h.send({ type: 'settings', patch: { wifi: { ssid: 'Quiz', password: 'pw' } } })
+    const bv = await b.next('view', (m) => m.runtime.wifi !== null)
+    expect(bv.runtime.wifi).toEqual({ ssid: 'Quiz', password: 'pw' })
+    expect((await h.next('view', (m) => m.runtime.wifi !== null)).runtime.wifi).toEqual({ ssid: 'Quiz', password: 'pw' })
     const pv = await p.tc.next('view')
-    expect(pv.runtime.wifiQr).toBeNull()
+    expect(pv.runtime.wifi).toBeNull()
+    expect(pv.runtime.lang).toBe('uk')
     expect(pv.runtime.host).toBeUndefined()
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).wifi.ssid).toBe('Quiz')
     p.tc.send({ type: 'settings', patch: { hostPin: '1234' } })
     expect((await p.tc.next('error')).code).toBe('host-only')
+  })
+
+  it('language: everyone gets runtime.lang; changeable in the lobby only', async () => {
+    const h = await host()
+    const p = await joined('Anna')
+    h.send({ type: 'settings', patch: { language: 'en' } })
+    expect((await p.tc.next('view', (m) => m.runtime.lang === 'en')).runtime.lang).toBe('en')
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).language).toBe('en')
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } })
+    await h.next('view', (m) => hostView(m).state.phase !== 'lobby')
+    h.send({ type: 'settings', patch: { language: 'uk', hostPin: '9999' } })
+    expect((await h.next('error')).code).toBe('locked-language')
+    expect(srv.hub.settings.language).toBe('en')
+    expect(srv.hub.settings.hostPin).toBeUndefined() // nothing else from that patch applies
+    h.send({ type: 'settings', patch: { language: 'en', lanIp: '10.0.0.9' } }) // unchanged language is not a change
+    await h.next('view', (m) => m.runtime.host?.settings.lanIp === '10.0.0.9')
+  })
+
+  it('loads an old settings.json whose Wi-Fi has security and hidden', async () => {
+    await srv.close()
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ wifi: { ssid: 'Old', password: 'pw', security: 'WPA', hidden: true } }))
+    srv = await boot()
+    expect(srv.hub.settings.language).toBe('uk')
+    const b = await TC.open(srv.port)
+    b.send({ type: 'hello', v: 1, role: 'board' })
+    expect((await b.next('welcome')).runtime.wifi).toEqual({ ssid: 'Old', password: 'pw' })
   })
 
   it('reports phone round-trip times to the host', async () => {

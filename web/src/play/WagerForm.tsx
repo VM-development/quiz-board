@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Glass } from '../glass/Glass'
 import { errorText } from '../ui/errors'
+import { useT } from '../i18n'
 
 /** Wager entry. Daily Double: can be re-sent until the host confirms. Final: locks once sent. */
 export function WagerForm(p: { max: number; current: number | null; lockOnSend: boolean; offline?: boolean; error: { code: string } | null; onSubmit: (amount: number) => void }) {
   const [text, setText] = useState(p.current === null ? '' : String(p.current))
   const [sent, setSent] = useState<{ error: object | null } | null>(null) // the error seen when sent
   const [local, setLocal] = useState<string | null>(null)
+  const { lang } = useT()
   const [stale] = useState(p.error) // an error from before this form opened is not about it
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -24,7 +26,7 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
   if (sent && p.error && p.error !== sent.error) setSent(null)
   const isSent = !!sent
   const locked = p.lockOnSend && isSent
-  const err = local ?? (p.error && p.error !== stale ? errorText(p.error.code) : null)
+  const err = local ?? (p.error && p.error !== stale ? errorText(p.error.code, lang) : null)
   return (
     <Glass variant="panel" as="form" className="join play-form" onSubmit={submit}>
       <label>
