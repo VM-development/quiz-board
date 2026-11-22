@@ -9,7 +9,7 @@ import { OptionGrid } from '../ui/OptionGrid'
 export function FinalAnswerForm(p: { options: Option[] | null; gameId?: string; offline?: boolean; error: { code: string } | null; onSend: (a: { text?: string; optionId?: string }) => void }) {
   const [text, setText] = useState('')
   const [sentRaw, setSent] = useState<{ v: string | true; error: object | null } | null>(null)
-  const { lang } = useT()
+  const { lang, t } = useT()
   const [stale] = useState(p.error) // an error from before this form opened is not about it
   // a newer error after sending is the server refusing it: unlock so it can be corrected
   if (sentRaw && p.error && p.error !== sentRaw.error) setSent(null) // rejected: reopen for good, not just while the error shows
@@ -41,12 +41,12 @@ export function FinalAnswerForm(p: { options: Option[] | null; gameId?: string; 
   return (
     <Glass variant="panel" as="form" className="join play-form" onSubmit={submit}>
       <label>
-        Your answer
+        {t('phone.final.answer')}
         <input data-testid="final-answer-input" value={text} maxLength={200} disabled={!!sent} autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
       </label>
       {err && <p className="warn">{err}</p>}
       <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="final-answer-submit" disabled={!!sent || !!p.offline || !text.trim()}>
-        Lock in answer
+        {t('phone.final.lock')}
       </Glass>
     </Glass>
   )
