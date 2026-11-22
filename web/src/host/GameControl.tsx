@@ -1,5 +1,6 @@
 import type { HostView, Runtime } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import type { ServerClock } from '../net/useServer'
 import { CluePanel, type Send } from './CluePanel'
 import { FinalPanel } from './FinalPanel'
@@ -12,6 +13,7 @@ import { useHostKeys } from './useHostKeys'
 /** In-game host screen: grid on the left, the clue (or final) in the middle, queue/picks and scores on the right. */
 export function GameControl({ view, runtime, send, clock }: { view: HostView; runtime: Runtime; send: Send; clock: ServerClock }) {
   useHostKeys(view, send)
+  const { t } = useT()
   const { state } = view
   const p = { view, runtime, send, clock }
   return (
@@ -24,7 +26,7 @@ export function GameControl({ view, runtime, send, clock }: { view: HostView; ru
           <CluePanel {...p} />
         ) : (
           <Glass variant="pill" as="p" className="h-idle">
-            {state.phase === 'podium' ? 'The podium is on the board.' : 'Pick a clue on the grid.'}
+            {t(state.phase === 'podium' ? 'host.idlePodium' : 'host.idlePick')}
           </Glass>
         )}
       </div>
