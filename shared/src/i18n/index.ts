@@ -20,7 +20,7 @@ export type MsgKey =
   | keyof typeof editor.en
 export type Values = Record<string, string | number>
 
-const DICT = {
+export const DICT = {
   uk: Object.assign({}, ...AREAS.map((a) => a.uk)) as Record<MsgKey, Entry>,
   en: Object.assign({}, ...AREAS.map((a) => a.en)) as Record<MsgKey, Entry>,
 }
@@ -34,9 +34,11 @@ export function t(lang: Lang, key: MsgKey, values?: Values): string {
 }
 
 /** The plural form for `count` (Intl.PluralRules), with `{count}` and `values` filled. A plain string entry works too. */
+const RULES = { uk: new Intl.PluralRules('uk'), en: new Intl.PluralRules('en') }
+
 export function tp(lang: Lang, key: MsgKey, count: number, values?: Values): string {
   const e = DICT[lang][key]
-  const s = typeof e === 'string' ? e : (e[new Intl.PluralRules(lang).select(count) as keyof typeof e] ?? e.other)
+  const s = typeof e === 'string' ? e : (e[RULES[lang].select(count) as keyof typeof e] ?? e.other)
   return fill(s, { count, ...values })
 }
 

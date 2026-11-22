@@ -82,3 +82,11 @@ describe('hasKey', () => {
     expect(hasKey('toString')).toBe(false)
   })
 })
+
+describe('Ukrainian plurals', () => {
+  it('every Ukrainian plural entry has one, few, many and other', async () => {
+    const { DICT } = await import('./index')
+    for (const [key, e] of Object.entries(DICT.uk))
+      if (typeof e !== 'string') for (const f of ['one', 'few', 'many', 'other'] as const) expect(e[f], `${key}.${f}`).toBeTruthy()
+  })
+})
