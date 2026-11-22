@@ -143,7 +143,7 @@ export function Library({ view }: { view: HostView }) {
                   <strong>{g.title}</strong>
                 )}
                 <span className="lib-meta">
-                  {g.rounds} rounds · {g.clues} clues
+                  {g.rounds} {g.rounds === 1 ? 'round' : 'rounds'} · {g.clues} {g.clues === 1 ? 'clue' : 'clues'}
                   {g.problems > 0 && <b className="lib-badge"> {g.problems} problems</b>}
                   {g.active && <b className="lib-badge"> Active</b>}
                 </span>
