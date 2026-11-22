@@ -96,6 +96,19 @@ describe('API', () => {
     expect(await r.json()).toMatchObject({ error: 'invalid', issues: [expect.stringContaining('evil.example')] })
   })
 
+  it('checks the played tile image like any other image', async () => {
+    const { s, call } = await client()
+    const game = (await (await call('GET', '/api/games/sample')).json()) as Game
+    const bad = { ...game, settings: { ...game.settings, playedImage: 'https://evil.example/x.png' } }
+    const r = await call('PUT', '/api/games/sample', bad)
+    expect(r.status).toBe(400)
+    expect(await r.json()).toMatchObject({ error: 'invalid', issues: [expect.stringContaining('evil.example')] })
+    s.store.saveGame({ ...game, settings: { ...game.settings, playedImage: 'images/nope.svg' } })
+    const r2 = await call('GET', '/api/games/sample/export')
+    expect(r2.status).toBe(409)
+    expect(await r2.json()).toEqual({ error: 'missing-image', issues: ['images/nope.svg'] })
+  })
+
   it('exports a title with a lone surrogate, and answers 409 for a legacy unsafe image name', async () => {
     const { s, call } = await client()
     const game = s.store.loadGame('sample')

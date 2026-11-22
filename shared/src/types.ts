@@ -61,6 +61,8 @@ export const SettingsSchema = z.object({
   earlyBuzzLockoutMs: z.number().int().min(0).max(5000).default(250),
   afterWrong: z.enum(['queue', 'reopen']).default('queue'),
   teamMode: z.boolean().default(false),
+  /** `images/<file>` shown on every played board tile (optional). */
+  playedImage: z.string().optional(),
 })
 export type Settings = z.infer<typeof SettingsSchema>
 export const DEFAULT_SETTINGS: Settings = SettingsSchema.parse({})

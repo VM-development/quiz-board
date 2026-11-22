@@ -16,6 +16,8 @@ export interface Grid {
   hasFinal: boolean
   timerSec: number
   teamMode: boolean
+  /** Shown on every played tile; absent when the game has none. */
+  playedImage?: string
 }
 export interface PublicPlayer {
   id: Id
@@ -105,6 +107,7 @@ function grid(game: Game): Grid {
     hasFinal: !!game.final,
     timerSec: game.settings.timerSec,
     teamMode: game.settings.teamMode,
+    ...(game.settings.playedImage ? { playedImage: game.settings.playedImage } : {}),
   }
 }
 

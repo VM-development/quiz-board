@@ -132,7 +132,11 @@ export const setFinal = (g: Game, final: Final | undefined): Game =>
     else delete d.final
   })
 export const updateSettings = (g: Game, patch: Partial<Settings>): Game =>
-  edit(g, (d) => void Object.assign(d.settings, patch))
+  edit(g, (d) => {
+    Object.assign(d.settings, patch)
+    // ponytail: playedImage is the only optional setting; clearing it drops the key
+    if ('playedImage' in patch && !patch.playedImage) delete d.settings.playedImage
+  })
 export const addCsvRound = (g: Game, round: Round): Game => edit(g, (d) => void d.rounds.push(round))
 
 export const clueOrder = (g: Game): string[] =>
