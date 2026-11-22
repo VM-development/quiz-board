@@ -66,10 +66,6 @@ export function TimerControl({ view, send, runtime, clock }: { view: HostView; s
   )
 }
 
-/** "+0.123 s" from the shared buzz helpers with the unit in the host's language. */
-// ponytail: shared buzzLines/speedRanking build the English text; returning numbers there would touch board and phone too
-export const secText = (t: (k: 'host.sec', v: { n: string }) => string, s: string): string => s.replace(/^([+-]?[\d.]+) s$/, (_, n: string) => t('host.sec', { n }))
-
 export function SideView({ game, side, label }: { game: Game; side: Side; label: string }) {
   return (
     <div className="h-side">

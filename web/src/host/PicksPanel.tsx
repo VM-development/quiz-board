@@ -1,7 +1,7 @@
 import { choiceModeOf, findClue, orderOptions, speedRanking, viewFor, type HostView, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { useT } from '../i18n'
-import { Act, secText, type Send } from './CluePanel'
+import { secText, useT } from '../i18n'
+import { Act, type Send } from './CluePanel'
 
 /** Every pick on a choice clue with its automatic judgement and an override (spec §6.1). */
 export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
@@ -31,7 +31,7 @@ export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
                 <td>
                   <b>{letters.get(p.optionId) ?? '?'}</b>
                 </td>
-                <td className="num">{t('host.sec', { n: (p.elapsedMs / 1000).toFixed(3) })}</td>
+                <td className="num">{t('common.sec', { n: (p.elapsedMs / 1000).toFixed(3) })}</td>
                 <td>{ok === undefined ? <span className="muted">{t('host.pending')}</span> : t(ok ? 'host.isCorrect' : 'host.isWrong')}</td>
                 <td>
                   {ok !== undefined && (

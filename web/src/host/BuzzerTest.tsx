@@ -1,6 +1,5 @@
 import { Glass } from '../glass/Glass'
-import { useT } from '../i18n'
-import { secText } from './CluePanel'
+import { secText, useT } from '../i18n'
 import { buzzLines, type ClientMsg, type Runtime, type State } from '@quiz/shared'
 
 /** Lobby tool: everyone presses; the host sees each phone's timing quality and the press order (spec §5.6). Nothing is scored. */

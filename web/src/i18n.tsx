@@ -35,3 +35,6 @@ export function useT(): { lang: Lang; t: (key: MsgKey, values?: Values) => strin
   const lang = useContext(Ctx)
   return useMemo(() => ({ lang, t: (key, values) => t(lang, key, values), tp: (key, count, values) => tp(lang, key, count, values) }), [lang])
 }
+
+/** Swaps the unit of shared buzzLines/speedRanking text ("0.412 s", "+0.084 s") into the current language. */
+export const secText = (t: (key: 'common.sec', values: { n: string }) => string, s: string): string => s.replace(/^([+-]?[\d.]+) s$/, (_, n: string) => t('common.sec', { n }))

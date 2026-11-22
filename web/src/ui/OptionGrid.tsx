@@ -1,4 +1,5 @@
 import { STATE_COLORS, type Option } from '@quiz/shared'
+import { useT } from '../i18n'
 import { Glass } from '../glass/Glass'
 import { imageUrl } from '../board/ImageZoom'
 
@@ -14,6 +15,7 @@ export function OptionGrid(p: {
   /** Game id for option images (`images/x.svg` lives under `/games/<id>/`). */
   gameId?: string
 }) {
+  const { t } = useT()
   const max = Math.max(1, ...Object.values(p.distribution ?? {}).map((d) => d.count))
   const live = !!p.onPick && !p.disabled
   return (
@@ -40,7 +42,7 @@ export function OptionGrid(p: {
               {src && <img className="g-option-img" src={src} alt="" />}
               <span className="g-option-text">{o.text}</span>
               {struck && (
-                <span className="g-icon" aria-label={mark === 'wrong' ? 'wrong' : 'eliminated'}>
+                <span className="g-icon" aria-label={t(mark === 'wrong' ? 'common.wrong' : 'common.eliminated')}>
                   ✗
                 </span>
               )}

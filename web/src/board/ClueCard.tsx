@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { distribution, optionMarks, progressLine, speedRanking, type CurrentView, type PublicView, type Runtime, type Side } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { useT } from '../i18n'
+import { secText, useT } from '../i18n'
 import { useAt } from '../net/useAt'
 import type { ServerClock } from '../net/useServer'
 import { BuzzPills } from '../ui/BuzzPills'
@@ -128,7 +128,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
             {speed.map((l, i) => (
               <Glass key={l.playerId} variant="pill" as="li" tint={nameOf(l.playerId)?.color}>
                 {i + 1}. {nameOf(l.playerId)?.name ?? '?'} {l.tie ? '≈' : ''}
-                {l.text}
+                {secText(t, l.text)}
               </Glass>
             ))}
           </ol>
