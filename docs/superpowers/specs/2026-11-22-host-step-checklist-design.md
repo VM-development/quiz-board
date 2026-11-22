@@ -33,7 +33,7 @@ Step lists (ids in brackets) and when each step counts as done:
 Done when:
 - `options`: `run.optionsShown`
 - `buzz`: `run.buzzOpen || run.queue.length > 0`
-- `judge`: `run.revealed`, or some judgment in `run.judgments` is `true` (a correct answer ends judging). A wrong answer that reopens the buzzers leaves `judge` not done.
+- `judge`: `run.revealed`, or some judgment in `run.judgments` is `true` (a correct answer ends judging). A wrong answer that reopens the buzzers leaves `judge` not done, except on a Daily Double (no buzzers): any judgment there, right or wrong, makes `judge` done.
 - `closeAnswers` (clue): `run.answersClosed`
 - `ddConfirm`: `run.ddConfirmed`
 - `reveal`: `run.revealed`
@@ -51,7 +51,7 @@ The clue panel (`web/src/host/CluePanel.tsx`) and the final panel (`web/src/host
 - A numbered vertical list, one row per step: number · button (or text) · short hint. Keyboard keys stay on the buttons (`O`, `B`, `A`, `Space`, `Esc`).
 - Step `judge` has no button: its row reads «Оцінити відповідь» with the hint «у панелі «Порядок натискань»» (en: "Judge the answer" / "in the Buzz order panel"). On a Daily Double the hint names the Daily Double panel instead. ✓/✗, swaps and later corrections stay in the queue panel as today.
 - Step `finalJudge` has no button: its row reads «Розкрити й оцінити гравців» with the hint «у таблиці нижче». The per-player reveal/mark table stays below the checklist.
-- An «Інше» / "Other" group holds the buttons that are not steps: Таймер (with its countdown ring), Повернути, Відмінити for clues; Таймер for the final. On the host page it is a column to the right of the checklist; where the panel is narrower than ~560px (the host dock on `/board?host=1` is 520px) it wraps below the checklist.
+- An «Інше» / "Other" group holds the buttons that are not steps: Таймер (with its countdown ring), Повернути, Відмінити for clues; Таймер for the final. On the host page it is a column to the right of the checklist; where the panel is narrower than 640px (the host dock on `/board?host=1` is 520px) it wraps below the checklist.
 - Everything else in the panels (header, question, answer, note, options, secrets peek, wager line) is unchanged.
 
 Hints (uk / en), one line each, shown in muted text:

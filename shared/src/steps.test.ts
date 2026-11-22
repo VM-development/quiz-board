@@ -54,11 +54,21 @@ describe('clueSteps', () => {
     expect(show(clueSteps(l.game, l.state))).toBe('ddConfirm:done judge:done reveal:current close:todo')
   })
 
+  it('Daily Double judged wrong: no buzzers to reopen, so judging is done', () => {
+    const l = started().host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' })
+    l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 50 }).host({ type: 'ddConfirm' }).host({ type: 'wrong', playerId: 'p1' })
+    expect(show(clueSteps(l.game, l.state))).toBe('ddConfirm:done judge:done reveal:current close:todo')
+  })
+
   it('Daily Double with options: ddConfirm → options → judge → reveal → close', () => {
     const game = testGame()
     game.rounds[0]!.categories[1]!.clues[0]!.dailyDouble = true // buzz100
     const l = started(game).host({ type: 'open', clueId: 'buzz100', ddPlayerId: 'p1' })
     expect(show(clueSteps(l.game, l.state))).toBe('ddConfirm:current options:todo judge:todo reveal:todo close:todo')
+    l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 50 }).host({ type: 'ddConfirm' })
+    expect(show(clueSteps(l.game, l.state))).toBe('ddConfirm:done options:current judge:todo reveal:todo close:todo')
+    l.host({ type: 'optionsShow' })
+    expect(show(clueSteps(l.game, l.state))).toBe('ddConfirm:done options:done judge:current reveal:todo close:todo')
   })
 })
 

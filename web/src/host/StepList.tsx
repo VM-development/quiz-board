@@ -3,17 +3,11 @@ import { guard, type EventPayload, type HostView, type Step, type StepId } from 
 import { useT } from '../i18n'
 import { Act, type Send } from './CluePanel'
 
-export const DONE_TINT = '#34c759'
-export const CURRENT_TINT = '#0a84ff'
+export const DONE_TINT = '#34c759' // keep in sync with the green in host.css (.h-step-n)
+export const CURRENT_TINT = '#0a84ff' // keep in sync with the blue in host.css (.h-step-n)
 
 /** One step's control: a command button, or (no `cmd`) a text row that points to another panel. */
-export interface StepDef {
-  label: ReactNode
-  hint: string
-  cmd?: EventPayload
-  testId?: string
-  off?: boolean
-}
+export type StepDef = { label: ReactNode; hint: string } & ({ cmd: EventPayload; testId: string; off?: boolean } | { cmd?: undefined })
 
 /** Numbered checklist of the host's next actions plus the "Other" group (host-step-checklist spec §2–3). */
 export function StepList({ view, send, steps, defs, other }: { view: HostView; send: Send; steps: Step[]; defs: Partial<Record<StepId, StepDef>>; other: ReactNode }) {
@@ -33,7 +27,7 @@ export function StepList({ view, send, steps, defs, other }: { view: HostView; s
                 {s.status === 'done' ? '✓' : i + 1}
               </span>
               {d.cmd ? (
-                <Act view={view} send={send} cmd={d.cmd} testId={d.testId ?? `step-action-${s.id}`} off={!!d.off} tint={tint}>
+                <Act view={view} send={send} cmd={d.cmd} testId={d.testId} off={!!d.off} tint={tint}>
                   {d.label}
                 </Act>
               ) : (

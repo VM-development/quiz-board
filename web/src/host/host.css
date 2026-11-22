@@ -13,17 +13,28 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-actions { margin-top: 12px; }
 .h-timer { display: inline-flex; align-items: center; gap: 8px; }
 /* Step checklist (host-step-checklist spec §2–3): steps on the left, "Other" beside them; wraps below in narrow panels (the 520px board dock) */
+.h-clue { container-type: inline-size; }
 .h-flow { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; align-items: flex-start; }
-.h-steps { flex: 1 1 340px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.h-step { display: grid; grid-template-columns: 1.9em auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.h-steps { flex: 1 1 340px; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.9em auto minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+.h-step { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.h-step > .glass { justify-self: stretch; text-align: start; }
 .h-step-n { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; border: 1.5px solid var(--glass-muted); color: var(--glass-muted); }
-.h-step[data-status='current'] .h-step-n { background: #0a84ff; border-color: #0a84ff; color: #ffffff; }
-.h-step[data-status='done'] .h-step-n { background: #34c759; border-color: #34c759; color: #0b0d12; }
+.h-step[data-status='current'] .h-step-n { background: #0a84ff; /* = CURRENT_TINT in StepList.tsx */ border-color: #0a84ff; color: #ffffff; }
+.h-step[data-status='done'] .h-step-n { background: #34c759; /* = DONE_TINT in StepList.tsx */ border-color: #34c759; color: #0b0d12; }
 .h-step[data-status='current'] .h-act { font-weight: 800; }
 .h-step-text { font-weight: 700; padding: 8px 0; }
 .h-step-hint { color: var(--glass-muted); font-size: 0.85rem; }
 .h-other { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .h-other-head { color: var(--glass-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+/* narrow panel (the 520px board dock): "Other" goes under the steps as a wrapping row */
+@container (max-width: 640px) {
+  .h-steps { flex-basis: 100%; }
+  .h-other { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center; }
+}
+/* very narrow (the dock): the hint drops under its button instead of wrapping in a sliver */
+@container (max-width: 480px) {
+  .h-step-hint { grid-column: 2 / -1; margin: 2px 0 4px; }
+}
 .h-health { font-size: 0.9rem; }
 
 /* Grid */
@@ -89,8 +100,18 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-dock-body { overflow: auto; display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .h-dock h2 { font-size: 1rem; margin: 0 0 8px; }
 
-/* Disabled controls: flat (no rim or drop) with muted text; no opacity, so text keeps its contrast */
-.h-game .glass:disabled, .h-dock .glass:disabled, .h-teams .glass:disabled { color: var(--glass-muted); box-shadow: inset 0 0 0 1.5px var(--rim-lo); }
+/* Disabled controls (host-step-checklist spec §3): see-through, dashed outline, muted text, not-allowed cursor.
+   No opacity, so text keeps its contrast. Tinted glass (a done step) keeps its tint and stays solid. */
+.host .glass:disabled:not([data-tinted]), .h-dock .glass:disabled:not([data-tinted]) {
+  --a: 0%;
+  color: var(--glass-muted);
+  box-shadow: none;
+  outline: 1.5px dashed var(--glass-muted);
+  outline-offset: -1.5px;
+  cursor: not-allowed;
+}
+/* A done step: solid green (glass.css resets a disabled button's tint, so restore it here) with the contrast-checked text colour */
+.h-step[data-status='done'] .glass[data-tinted] { --glass-surface: var(--player); --a: 100%; color: var(--player-text); cursor: default; }
 .h-final-table .h-row-acts b { margin-right: 6px; }
 .h-teams .swatches { max-width: 360px; }
 

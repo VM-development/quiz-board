@@ -24,8 +24,8 @@ export function clueSteps(game: Game, s: State): Step[] {
   const run = s.current
   const clue = run ? findClue(game, run.clueId)?.clue : undefined
   if (!run || !clue) return []
-  // a correct answer (or the reveal) ends judging; a wrong one reopens the buzzers, so judging goes on
-  const judged = run.revealed || Object.values(run.judgments).some(Boolean)
+  // a correct answer (or the reveal) ends judging; a wrong one reopens the buzzers, so judging goes on, except on a Daily Double (no buzzers)
+  const judged = run.revealed || Object.values(run.judgments).some(Boolean) || (!!run.ddPlayerId && Object.keys(run.judgments).length > 0)
   const choice = clue.kind === 'choice'
   const tail: [StepId, boolean][] = [
     ['reveal', run.revealed],
