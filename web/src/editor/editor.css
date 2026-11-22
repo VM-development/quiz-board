@@ -48,6 +48,7 @@
 .ed-settings label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
 .ed-settings label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
 .ed-settings label.check input { width: auto; margin-top: 0.2em; }
+.ed-set-image { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
 
 
 /* ClueEditor (Task 4): clue side panel, options, images, final editor, board preview. Never opacity/filter/mask. */
