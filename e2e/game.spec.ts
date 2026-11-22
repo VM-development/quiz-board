@@ -5,13 +5,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { speedPoints } from '@quiz/shared'
 import { startServer, type RunningServer } from '../server/src/main'
 import { Store } from '../server/src/store'
-import { iPhone, shooter, webDir } from './helpers'
+import { iPhone, shooter, webDir, writeSettings } from './helpers'
 
 /** A whole game in Chrome (spec §12.4): host, board and three phones against an in-process server. */
 
 // sample game ids (shared/src/sample.ts)
 const OPEN = 'space-100' // open, 100
-const BUZZ_MC = 'space-400' // buzz & choose, 400, correct b ("The Sun")
+const BUZZ_MC = 'space-400' // buzz & choose, 400, correct b («Сонце»)
 const ALL_MC = 'space-200' // everyone answers, 200, correct b ("8")
 const DD = 'animals-300' // Daily Double, open
 const RESTART = 'food-100' // open, 100
@@ -29,6 +29,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
   const g = st.loadGame('sample')
   st.saveGame({ ...g, settings: { ...g.settings, mcSpeedScoring: true, graceMs: 2000 } })
   st.close()
+  writeSettings(dataDir, { language: 'en' })
   let srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
   const base = `http://127.0.0.1:${srv.port}`
 
@@ -122,7 +123,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await expect(chris.getByTestId('option-a')).toBeVisible()
       await expect(status(anna)).toHaveText('Chris is answering')
       await expect(status(ben)).toHaveText('Chris is answering')
-      await chris.getByTestId('option-a').click() // wrong: Proxima Centauri
+      await chris.getByTestId('option-a').click() // wrong: «Проксима Центавра»
       await expect(board.getByTestId('option-a')).toHaveAttribute('data-mark', 'greyed') // struck through with an icon
       await expect(board.getByTestId('option-a').locator('.g-icon')).toBeVisible()
       await expect(anna.getByTestId('option-b')).toBeVisible()

@@ -5,7 +5,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import { referencedImages, type Game, type GameSummary } from '@quiz/shared'
 import { startServer, type RunningServer } from '../server/src/main'
-import { iPhone, root, shooter, webDir } from './helpers'
+import { iPhone, root, shooter, webDir, writeSettings } from './helpers'
 
 /** The editor end to end (spec §8, §11.3): build a game with an image and MC in the host's editor, play it, round-trip it as a zip. */
 
@@ -17,6 +17,7 @@ const imgSize = (img: Locator) => img.evaluate((e: HTMLImageElement) => ({ w: e.
 
 test('build a game with images and MC in the editor, play it, round-trip it through zip export/import', async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
+  writeSettings(dataDir, { language: 'en' })
   const srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
   const base = `http://127.0.0.1:${srv.port}`
   // GETs only: loopback needs no PIN, and only non-GET requests need an Origin header
