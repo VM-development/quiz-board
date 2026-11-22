@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Glass } from '../glass/Glass'
-import type { ClientMsg, Runtime } from '@quiz/shared'
+import { LANGS, type ClientMsg, type Lang, type Phase, type Runtime } from '@quiz/shared'
+import { useT } from '../i18n'
 
 type HostRuntime = NonNullable<Runtime['host']>
 
-export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: ClientMsg) => void }) {
+export function SettingsForm({ host, phase, send }: { host: HostRuntime; phase: Phase; send: (m: ClientMsg) => void }) {
+  const { lang, t } = useT()
   const st = host.settings
   const [ssid, setSsid] = useState(st.wifi?.ssid ?? '')
   const [password, setPassword] = useState(st.wifi?.password ?? '')
@@ -35,22 +37,34 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
 
   return (
     <Glass variant="panel" as="form" className="settings" onSubmit={save} onChange={changed}>
-      <h2>Settings</h2>
+      <h2>{t('host.settings')}</h2>
+      <label>
+        {t('host.languageLabel')}
+        {/* applies at once (all screens switch); the server refuses it outside the lobby with `locked-language` */}
+        <select value={lang} disabled={phase !== 'lobby'} data-testid="host-language" onChange={(e) => send({ type: 'settings', patch: { language: e.target.value as Lang } })}>
+          {LANGS.map((l) => (
+            <option key={l} value={l}>
+              {t(`common.lang.${l}`)}
+            </option>
+          ))}
+        </select>
+        {phase !== 'lobby' && <small className="muted">{t('host.languageLocked')}</small>}
+      </label>
       <fieldset>
-        <legend>Wi-Fi for the QR code</legend>
+        <legend>{t('host.wifi')}</legend>
         <label>
-          Network name
+          {t('host.wifiName')}
           <input value={ssid} onChange={(e) => setSsid(e.target.value)} />
         </label>
         <label>
-          Password
+          {t('host.wifiPassword')}
           <input value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
       </fieldset>
       <fieldset>
-        <legend>Network</legend>
+        <legend>{t('host.network')}</legend>
         <label>
-          Address in the QR code
+          {t('host.lanIp')}
           <select value={lanIp} onChange={(e) => setLanIp(e.target.value)}>
             {[...new Set([host.lanIp, ...host.lanIps])].map((ip) => (
               <option key={ip}>{ip}</option>
@@ -58,46 +72,46 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
           </select>
         </label>
         <label>
-          Host PIN (lets other devices open the host screen)
-          <input value={pin} inputMode="numeric" minLength={4} maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder="none" />
+          {t('host.hostPin')}
+          <input value={pin} inputMode="numeric" minLength={4} maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder={t('host.hostPinNone')} />
         </label>
       </fieldset>
       <fieldset>
-        <legend>Captive portal (experimental, applies after restarting the server)</legend>
+        <legend>{t('host.captive')}</legend>
         <label className="check">
-          <input type="checkbox" checked={captive} onChange={(e) => setCaptive(e.target.checked)} /> Open the join page after the Wi-Fi scan
+          <input type="checkbox" checked={captive} onChange={(e) => setCaptive(e.target.checked)} /> {t('host.captiveOpen')}
         </label>
         <label className="check">
-          <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> Report "online" to phones that joined
+          <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> {t('host.captiveOnline')}
         </label>
         <p className="muted">
-          DNS: {host.captive.dns} · HTTP: {host.captive.http}
+          DNS: {t(`host.status.${host.captive.dns}`)} · HTTP: {t(`host.status.${host.captive.http}`)}
         </p>
       </fieldset>
       <fieldset>
-        <legend>Look</legend>
+        <legend>{t('host.look')}</legend>
         <label>
-          Glass effect
+          {t('host.glass')}
           <select value={String(glassTier)} onChange={(e) => setGlassTier(e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as 1 | 2 | 3))}>
-            <option value="auto">Automatic (best this browser can do)</option>
-            <option value="3">Refraction (Chrome)</option>
-            <option value="2">Frosted</option>
-            <option value="1">Solid (fastest)</option>
+            <option value="auto">{t('host.glassAuto')}</option>
+            <option value="3">{t('host.glass3')}</option>
+            <option value="2">{t('host.glass2')}</option>
+            <option value="1">{t('host.glass1')}</option>
           </select>
         </label>
         <label className="check">
-          <input type="checkbox" checked={highContrast} onChange={(e) => setHighContrast(e.target.checked)} /> High contrast (more opaque glass)
+          <input type="checkbox" checked={highContrast} onChange={(e) => setHighContrast(e.target.checked)} /> {t('host.highContrast')}
         </label>
         <label>
-          Theme
+          {t('host.theme')}
           <select value={theme} onChange={(e) => setTheme(e.target.value as 'dark' | 'light')}>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
+            <option value="dark">{t('host.themeDark')}</option>
+            <option value="light">{t('host.themeLight')}</option>
           </select>
         </label>
       </fieldset>
       <Glass variant="button" as="button" type="submit" pressable hero>
-        {saved ? 'Saved' : 'Save settings'}
+        {saved ? t('host.saved') : t('host.saveSettings')}
       </Glass>
     </Glass>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { PALETTES, gameProblems, type EventPayload } from '@quiz/shared'
+import { PALETTES, gameProblems, t, tp, type EventPayload, type MsgKey, type Values } from '@quiz/shared'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
 import { LangProvider, pickLang, useT } from '../i18n'
@@ -17,7 +17,7 @@ import './host.css'
 import './library/library.css'
 
 function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => void }) {
-  const { lang } = useT()
+  const { lang, t } = useT()
   const [pin, setPin] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -26,11 +26,11 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
   return (
     <main className="center">
       <Glass variant="panel" as="form" onSubmit={submit} className="pin">
-        <h1>Host PIN</h1>
+        <h1>{t('host.pinTitle')}</h1>
         <input value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value)} autoFocus />
         {wrong && <p className="warn">{errorText('bad-pin', lang)}</p>}
         <Glass variant="button" as="button" type="submit" pressable>
-          Open host screen
+          {t('host.pinOpen')}
         </Glass>
       </Glass>
     </main>
@@ -40,8 +40,8 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
 type Tab = 'play' | 'edit' | 'library'
 const readTab = (): Tab => {
   try {
-    const t = localStorage.getItem('host-tab')
-    if (t === 'edit' || t === 'library') return t
+    const v = localStorage.getItem('host-tab')
+    if (v === 'edit' || v === 'library') return v
   } catch {
     /* storage blocked: default tab */
   }
@@ -50,10 +50,10 @@ const readTab = (): Tab => {
 
 export function HostPage() {
   const [tab, setTabState] = useState<Tab>(readTab)
-  const setTab = (t: Tab) => {
-    setTabState(t)
+  const setTab = (v: Tab) => {
+    setTabState(v)
     try {
-      localStorage.setItem('host-tab', t)
+      localStorage.setItem('host-tab', v)
     } catch {
       /* ignore */
     }
@@ -63,6 +63,7 @@ export function HostPage() {
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
   const lang = pickLang(s.runtime?.lang)
+  const T = (key: MsgKey, values?: Values) => t(lang, key, values) // outside LangProvider: the provider wraps what this returns
   const phase = s.view?.role === 'host' ? s.view.state.phase : undefined
   useEffect(() => {
     if (phase !== 'lobby') setConfirmStart(false)
@@ -74,8 +75,8 @@ export function HostPage() {
   const [hidden, setHidden] = useState<typeof err>(null)
   useEffect(() => {
     if (!err) return
-    const t = window.setTimeout(() => setHidden(err), 4000) // each error is a new object, so a repeat shows again
-    return () => window.clearTimeout(t)
+    const id = window.setTimeout(() => setHidden(err), 4000) // each error is a new object, so a repeat shows again
+    return () => window.clearTimeout(id)
   }, [err])
 
   const shell = (node: ReactNode) => (
@@ -108,7 +109,7 @@ export function HostPage() {
     return shell(
       <main className="center">
         <Glass variant="pill" as="p">
-          Connecting…
+          {T('host.connecting')}
         </Glass>
       </main>,
     )
@@ -126,38 +127,38 @@ export function HostPage() {
   return shell(
     <main className={`host${state.phase === 'lobby' ? '' : ' host--game'}${tab === 'edit' ? ' host--wide' : ''}`}>
       <Glass variant="panel" as="header" hero className="host-bar">
-        <h1>Quiz Board · host</h1>
+        <h1>{T('host.title')}</h1>
         <span>
-          Room <b>{rt.roomCode}</b>
+          {T('host.room')} <b>{rt.roomCode}</b>
         </span>
         <a href="/board" target="_blank" rel="noreferrer">
-          Open board
+          {T('host.openBoard')}
         </a>
         {board && (
-          <Glass variant="pill" as="span" className="h-health" title="The board lowered its glass effect to keep up">
-            Board: tier {board.tier}, {Math.round(board.fps)} fps
+          <Glass variant="pill" as="span" className="h-health" title={T('host.boardHealthHint')}>
+            {T('host.boardHealth', { tier: board.tier, fps: Math.round(board.fps) })}
           </Glass>
         )}
         {state.phase === 'lobby' && (
           <Glass variant="button" as="button" pressable hero data-testid="host-action-start" onClick={() => (problems ? setConfirmStart(true) : start())}>
-            Start game
+            {T('host.start')}
           </Glass>
         )}
       </Glass>
-      <Glass variant="panel" as="section" className="host-tabs" aria-label="Host sections">
-        {(['play', 'edit', 'library'] as const).map((t) => (
-          <Glass key={t} variant="button" as="button" pressable aria-pressed={tab === t} data-testid={`tab-${t}`} onClick={() => setTab(t)}>
-            {t[0].toUpperCase() + t.slice(1)}
+      <Glass variant="panel" as="section" className="host-tabs" aria-label={T('host.sections')}>
+        {(['play', 'edit', 'library'] as const).map((k) => (
+          <Glass key={k} variant="button" as="button" pressable aria-pressed={tab === k} data-testid={`tab-${k}`} onClick={() => setTab(k)}>
+            {T(`host.tab.${k}`)}
           </Glass>
         ))}
       </Glass>
       {confirmStart && state.phase === 'lobby' && (
-        <Glass variant="panel" as="section" role="group" aria-label="Start warning">
+        <Glass variant="panel" as="section" role="group" aria-label={T('host.startWarning')}>
           <p>
-            {problems === 1 ? '1 clue has problems' : `${problems} clues have problems`}. Start anyway?
+            {tp(lang, 'host.problems', problems)}. {T('host.startAnywayAsk')}
           </p>
           <Glass variant="button" as="button" pressable ref={anyway} data-testid="host-start-anyway" onClick={start}>
-            Start anyway
+            {T('host.startAnyway')}
           </Glass>{' '}
           <Glass
             variant="button"
@@ -168,7 +169,7 @@ export function HostPage() {
               setTab('edit')
             }}
           >
-            Edit
+            {T('host.edit')}
           </Glass>
         </Glass>
       )}
@@ -184,7 +185,7 @@ export function HostPage() {
       ) : state.phase === 'lobby' ? (
         <>
           <Glass variant="panel" as="section">
-            <h2>Players ({state.players.length})</h2>
+            <h2>{T('host.playersCount', { count: state.players.length })}</h2>
             <PlayersTable state={state} rt={rt} send={s.send} />
           </Glass>
           {s.view.game.settings.teamMode && <TeamsPanel state={state} send={s.send} />}
@@ -193,7 +194,7 @@ export function HostPage() {
       ) : (
         <GameControl view={s.view} runtime={rt} send={s.send} clock={s.clock} />
       )}
-      {tab === 'play' && <SettingsForm host={s.runtime.host} send={s.send} />}
+      {tab === 'play' && <SettingsForm host={s.runtime.host} phase={state.phase} send={s.send} />}
     </main>,
   )
 }

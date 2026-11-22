@@ -1,10 +1,12 @@
 import { useState, type CSSProperties } from 'react'
 import { guard, type EventPayload, type HostView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { Act, type Send } from './CluePanel'
 
 /** Mini grid of the active round (click to open; a Daily Double first asks who plays it), round switcher, final, podium, undo. */
 export function HostGrid({ view, send, testIds = true }: { view: HostView; send: Send; testIds?: boolean }) {
+  const { t } = useT()
   const { game, state } = view
   const [ask, setAsk] = useState<string | null>(null) // Daily Double tile waiting for a player
   const round = game.rounds[state.roundIndex]
@@ -18,9 +20,9 @@ export function HostGrid({ view, send, testIds = true }: { view: HostView; send:
   const askClue = ask ? round?.categories.flatMap((c) => c.clues.map((x) => ({ cat: c.name, ...x }))).find((x) => x.id === ask) : undefined
 
   return (
-    <Glass variant="panel" as="section" className="h-grid-panel" aria-label="Board">
+    <Glass variant="panel" as="section" className="h-grid-panel" aria-label={t('host.board')}>
       {game.rounds.length > 1 && (
-        <div className="h-rounds" role="group" aria-label="Round">
+        <div className="h-rounds" role="group" aria-label={t('host.round')}>
           {game.rounds.map((r, i) => (
             <Glass
               key={r.id}
@@ -60,14 +62,14 @@ export function HostGrid({ view, send, testIds = true }: { view: HostView; send:
                     data-played={played ? '' : undefined}
                     data-current={state.current?.clueId === x.id ? '' : undefined}
                     data-testid={`host-open-${x.id}`}
-                    aria-label={`${c.name} ${x.value}${x.dailyDouble ? ', Daily Double' : ''}${played ? ', played' : ''}`}
+                    aria-label={`${c.name} ${x.value}${x.dailyDouble ? `, ${t('host.dd')}` : ''}${played ? `, ${t('host.played')}` : ''}`}
                     disabled={disabled}
                     onClick={() => open(x.id)}
                   >
                     {played ? null : (
                       <>
                         {x.value}
-                        {x.dailyDouble && <small className="h-dd-mark">DD</small>}
+                        {x.dailyDouble && <small className="h-dd-mark">{t('host.ddMark')}</small>}
                       </>
                     )}
                   </Glass>
@@ -80,7 +82,7 @@ export function HostGrid({ view, send, testIds = true }: { view: HostView; send:
       {askClue && state.phase === 'board' && (
         <div className="h-ask">
           <p>
-            Daily Double · {askClue.cat} {askClue.value}: who plays it?
+            {t('host.ddWho', { category: askClue.cat, value: askClue.value })}
           </p>
           <div className="h-row-acts">
             {state.players.map((p) => (
@@ -100,7 +102,7 @@ export function HostGrid({ view, send, testIds = true }: { view: HostView; send:
               </Glass>
             ))}
             <Glass variant="button" as="button" pressable onClick={() => setAsk(null)}>
-              Cancel
+              {t('host.cancel')}
             </Glass>
           </div>
         </div>
@@ -108,17 +110,17 @@ export function HostGrid({ view, send, testIds = true }: { view: HostView; send:
       <div className="h-actions">
         {game.final && (
           <Act view={view} send={send} cmd={{ type: 'finalStart' }} testId="host-action-final-start">
-            Final round
+            {t('host.finalRound')}
           </Act>
         )}
         {state.phase === 'board' && (
           <Act view={view} send={send} cmd={{ type: 'showPodium' }} testId="host-action-podium">
-            Podium
+            {t('host.podium')}
           </Act>
         )}
         {!state.current && (
           <Act view={view} send={send} cmd={{ type: 'undo', targetSeq: 1 }} testId="host-action-undo">
-            Undo <kbd>Z</kbd>
+            {t('host.undo')} <kbd>Z</kbd>
           </Act>
         )}
       </div>

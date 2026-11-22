@@ -1,9 +1,11 @@
 import { choiceModeOf, findClue, orderOptions, speedRanking, viewFor, type HostView, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { Act, type Send } from './CluePanel'
+import { useT } from '../i18n'
+import { Act, secText, type Send } from './CluePanel'
 
 /** Every pick on a choice clue with its automatic judgement and an override (spec §6.1). */
 export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
+  const { t } = useT()
   const { game, state } = view
   const run = state.current
   const clue = run ? findClue(game, run.clueId)?.clue : undefined
@@ -14,11 +16,11 @@ export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
   const ranking = pub.current ? speedRanking(pub.current) : []
   const all = choiceModeOf(game, clue) === 'all'
   return (
-    <Glass variant="panel" as="section" className="h-picks" aria-label="Picks">
+    <Glass variant="panel" as="section" className="h-picks" aria-label={t('host.picks')}>
       <h2>
-        Picks <small className="muted">{run.picks.length}{all && !run.answersClosed ? ' · answers open' : ''}</small>
+        {t('host.picks')} <small className="muted">{run.picks.length}{all && !run.answersClosed ? ` · ${t('host.answersOpen')}` : ''}</small>
       </h2>
-      {run.picks.length === 0 && <p className="muted">No picks yet</p>}
+      {run.picks.length === 0 && <p className="muted">{t('host.noPicks')}</p>}
       <table className="h-table">
         <tbody>
           {run.picks.map((p) => {
@@ -29,12 +31,12 @@ export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
                 <td>
                   <b>{letters.get(p.optionId) ?? '?'}</b>
                 </td>
-                <td className="num">{(p.elapsedMs / 1000).toFixed(3)} s</td>
-                <td>{ok === undefined ? <span className="muted">pending</span> : ok ? '✓ correct' : '✗ wrong'}</td>
+                <td className="num">{t('host.sec', { n: (p.elapsedMs / 1000).toFixed(3) })}</td>
+                <td>{ok === undefined ? <span className="muted">{t('host.pending')}</span> : t(ok ? 'host.isCorrect' : 'host.isWrong')}</td>
                 <td>
                   {ok !== undefined && (
                     <Act view={view} send={send} cmd={{ type: 'judgeOverride', scorerId: p.scorerId, correct: !ok }} testId={`override-${p.scorerId}`}>
-                      Mark {ok ? 'wrong' : 'correct'}
+                      {t(ok ? 'host.markWrong' : 'host.markCorrect')}
                     </Act>
                   )}
                 </td>
@@ -47,7 +49,7 @@ export function PicksPanel({ view, send }: { view: HostView; send: Send }) {
         <ol className="h-ranking">
           {ranking.map((r) => (
             <li key={r.playerId}>
-              {name(r.playerId)} {r.text}
+              {name(r.playerId)} {secText(t, r.text)}
               {r.tie ? ' ≈' : ''}
             </li>
           ))}
