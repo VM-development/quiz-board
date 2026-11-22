@@ -12,6 +12,25 @@ export class ApiError extends Error {
   }
 }
 
+const API_TEXT: Record<string, string> = {
+  locked: 'The game has started. Reset board and scores to edit it.',
+  phase: 'Only possible in the lobby or on the podium.',
+  active: 'The active game cannot be deleted.',
+  invalid: 'That file or game is not valid.',
+  'not-found': 'That game no longer exists.',
+  'too-large': 'That file is too large.',
+  type: 'That file type is not supported.',
+  origin: 'Request refused: open the host page from the quiz Mac or its own address.',
+  'bad-pin': 'Wrong host PIN.',
+  'pin-required': 'Enter the host PIN.',
+}
+
+/** A readable sentence for a failed API call (or anything else thrown). */
+export const apiErrorText = (e: unknown): string =>
+  e instanceof ApiError
+    ? (API_TEXT[e.error] ?? 'Something went wrong. Please try again.') + (e.issues.length ? ' ' + e.issues.join('; ') : '')
+    : 'Something went wrong. Please try again.'
+
 async function call(method: string, path: string, body?: Blob | object): Promise<Response> {
   const headers: Record<string, string> = {}
   const pin = readPin()

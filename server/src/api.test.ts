@@ -87,6 +87,28 @@ describe('API', () => {
     expect(await r.json()).toMatchObject({ error: 'invalid', issues: [expect.stringContaining('a b.svg')] })
   })
 
+  it('rejects a PUT whose image is not under images/', async () => {
+    const { call } = await client()
+    const game = (await (await call('GET', '/api/games/sample')).json()) as Game
+    const bad = { ...game, final: { ...game.final!, question: { text: 'q', image: 'https://evil.example/x.png' } } }
+    const r = await call('PUT', '/api/games/sample', bad)
+    expect(r.status).toBe(400)
+    expect(await r.json()).toMatchObject({ error: 'invalid', issues: [expect.stringContaining('evil.example')] })
+  })
+
+  it('exports a title with a lone surrogate, and answers 409 for a legacy unsafe image name', async () => {
+    const { s, call } = await client()
+    const game = s.store.loadGame('sample')
+    s.store.saveGame({ ...game, title: 'Bad \ud800 title' })
+    const r = await call('GET', '/api/games/sample/export')
+    expect(r.status).toBe(200)
+    expect(r.headers.get('content-disposition')).not.toContain('filename*')
+    s.store.saveGame({ ...game, final: { ...game.final!, question: { text: 'q', image: 'images/a b.svg' } } })
+    const r2 = await call('GET', '/api/games/sample/export')
+    expect(r2.status).toBe(409)
+    expect(await r2.json()).toEqual({ error: 'missing-image', issues: ['images/a b.svg'] })
+  })
+
   it('refuses to export a game whose image is missing on disk', async () => {
     const { s, call } = await client()
     rmSync(s.store.imagePath('sample', 'planet.svg'))

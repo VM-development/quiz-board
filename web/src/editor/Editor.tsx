@@ -42,6 +42,7 @@ export function Editor({ view }: { view: HostView }) {
   useEffect(() => {
     if (view.game === draft) return
     if (readOnly || view.game.id !== draft.id || !auto.dirty()) {
+      if (auto.dirty()) auto.retryNow() // adopt drops the pending save: send it first (a switch saves to the old game; a start gets 409 and shows the locked banner)
       auto.adopt(view.game)
       setDraft(view.game)
       if (view.game.id !== draft.id) setSel(null)
@@ -60,12 +61,12 @@ export function Editor({ view }: { view: HostView }) {
     const i = id ? roundOf(draft, id) : -1
     if (i >= 0) setRi(i)
   }
-  const problems = gameProblems(draft).reduce((n, p) => n + p.problems.length, 0)
+  const problems = gameProblems(draft).length
   const clueOpen = sel !== null && sel !== 'final' && roundOf(draft, sel) >= 0
   const finalOpen = sel === 'final' && !!draft.final
 
   return (
-    <div className="editor">
+    <div className="editor" onBlur={auto.retryNow}>
       <Glass variant="panel" as="header" className="ed-head">
         <label className="ed-title">
           <span className="sr-only">Game title</span>
@@ -77,7 +78,7 @@ export function Editor({ view }: { view: HostView }) {
         <Glass variant="pill" as="span" data-testid="editor-problems">
           {problems ? (
             <>
-              <small className="ed-badge ed-warn">!</small> {problems} problem{problems === 1 ? '' : 's'} to fix
+              <small className="ed-badge ed-warn">!</small> {problems} {problems === 1 ? 'clue' : 'clues'} with problems
             </>
           ) : (
             'No problems'

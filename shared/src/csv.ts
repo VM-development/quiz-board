@@ -75,6 +75,7 @@ export function csvToRound(text: string, name = 'Imported'): { round: Round | nu
   rows.slice(1).forEach(({ cells: r, line }) => {
     const fail = (msg: string) => void errors.push(`line ${line}: ${msg}`)
     const [category = '', value = '', type = '', question = '', answer = '', options = '', correct = ''] = r.map((f) => f.trim())
+    if (!question && !answer) return // a blank template tile
     if (!category) return fail('category is empty')
     const v = Number(value)
     if (value === '' || !Number.isInteger(v) || v < 0) return fail(`value "${value}" is not a whole number`)
@@ -116,7 +117,7 @@ export function roundToCsv(round: Round): string {
         x.kind,
         x.question.text,
         x.answer.text,
-        x.options?.map((o) => o.text.replace(/[\\|]/g, '\\$&')).join('|') ?? '',
+        x.options?.map((o, k) => `${LETTERS[k]}) ${o.text.replace(/[\\|]/g, '\\$&')}`).join('|') ?? '',
         ci >= 0 ? LETTERS[ci]! : '',
       ])
     }

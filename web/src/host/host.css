@@ -81,3 +81,8 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-game .glass:disabled, .h-dock .glass:disabled, .h-teams .glass:disabled { color: var(--glass-muted); box-shadow: inset 0 0 0 1.5px var(--rim-lo); }
 .h-final-table .h-row-acts b { margin-right: 6px; }
 .h-teams .swatches { max-width: 360px; }
+
+.host-tabs { display: flex; gap: 0.5rem; }
+.host-tabs [aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); text-decoration: none; }
+/* the editor needs the room: widen the host page on the Edit tab */
+.host.host--wide { max-width: 1440px; }

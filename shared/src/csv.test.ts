@@ -17,6 +17,18 @@ describe('parseCsv / toCsv', () => {
   })
 })
 
+describe('csv round trip', () => {
+  it('keeps option text that looks like a letter prefix, and skips blank template rows', () => {
+    const round: Round = { id: 'r', name: 'R', categories: [{ id: 'c', name: 'C', clues: [{ id: 'k', value: 100, kind: 'choice', question: { text: 'Q' }, answer: { text: 'A' }, options: [{ id: 'a', text: 'A. Lincoln' }, { id: 'b', text: 'B' }], correctOptionId: 'a' }] }] }
+    const csv = roundToCsv(round)
+    expect(csv).toContain('A) A. Lincoln|B) B')
+    expect(csvToRound(csv).round!.categories[0]!.clues[0]!.options!.map((o) => o.text)).toEqual(['A. Lincoln', 'B'])
+    const withBlank = csv + 'C,200,open,,,,\r\n'
+    expect(csvToRound(withBlank)).toMatchObject({ errors: [] })
+    expect(csvToRound(withBlank).round!.categories).toHaveLength(1)
+  })
+})
+
 describe('csvToRound', () => {
   const csv = [
     'category,value,type,question,answer,options,correct',

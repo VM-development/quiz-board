@@ -53,6 +53,11 @@ describe('zip', () => {
     expect(() => importZip(bytes, new Set())).toThrow(/unsafe/i)
   })
 
+  it('rejects an image reference outside images/', () => {
+    const g = { ...game, rounds: [], final: { ...game.final!, question: { text: 'q', image: 'https://evil.example/x.png' } } }
+    expect(() => importZip(zipSync({ 'game.json': gameJson(g) }), new Set())).toThrow(/images\//)
+  })
+
   it('rejects a declared size over the cap before inflating', () => {
     expect(() => importZip(exportZip(game, read), new Set(), 100)).toThrow(ZipError)
   })

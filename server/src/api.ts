@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
-import { blankGame, GameSchema, referencedImages } from '@quiz/shared'
+import { blankGame, GameSchema, imageRefs, referencedImages } from '@quiz/shared'
 import { pinCheck, type HostAccess, type Hub } from './hub'
 import { isLoopback } from './lan'
 import { allowedUpgrade } from './origin'
@@ -115,8 +115,8 @@ export function createApiHandler(store: Store, hub: Hub) {
       const parsed = GameSchema.safeParse(await readJson(req))
       if (!parsed.success) throw new HttpError(400, 'invalid', issuesOf(parsed.error))
       if (parsed.data.id !== id) throw new HttpError(400, 'invalid', ['id: must match the URL'])
-      const bad = referencedImages(parsed.data).filter((r) => !SAFE_FILE.test(r.slice('images/'.length)))
-      if (bad.length) throw new HttpError(400, 'invalid', bad.map((r) => `image: unsafe file name ${r}`))
+      const bad = imageRefs(parsed.data).filter((r) => !r.startsWith('images/') || !SAFE_FILE.test(r.slice('images/'.length)))
+      if (bad.length) throw new HttpError(400, 'invalid', bad.map((r) => `image: unsafe file name or not under images/: ${r}`))
       if (hub.setGame(parsed.data)) throw new HttpError(409, 'locked')
       return send(res, 200, { ok: true })
     }
@@ -138,14 +138,22 @@ export function createApiHandler(store: Store, hub: Hub) {
     if (at('GET', 'games', '*', 'export')) {
       need(id)
       const game = store.loadGame(id)
-      const missing = referencedImages(game).filter((r) => !store.imageExists(id, r.slice('images/'.length)))
+      const missing = referencedImages(game).filter((r) => {
+        const n = r.slice('images/'.length)
+        return !SAFE_FILE.test(n) || !store.imageExists(id, n) // a legacy unsafe name counts as missing
+      })
       if (missing.length) throw new HttpError(409, 'missing-image', missing)
       const zip = exportZip(game, (n) => store.readImage(id, n))
       const title = game.title.replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 100) || 'quiz'
-      const utf8 = encodeURIComponent(game.title.trim().slice(0, 100) || 'quiz')
+      let utf8 = ''
+      try {
+        utf8 = `; filename*=UTF-8''${encodeURIComponent(game.title.trim().slice(0, 100) || 'quiz')}.quizboard.zip`
+      } catch {
+        // lone surrogate: the ASCII name only
+      }
       res.writeHead(200, {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${title}.quizboard.zip"; filename*=UTF-8''${utf8}.quizboard.zip`,
+        'Content-Disposition': `attachment; filename="${title}.quizboard.zip"${utf8}`,
         'Content-Length': zip.length,
       })
       return void res.end(zip)

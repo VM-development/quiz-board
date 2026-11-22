@@ -1,25 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameSummary, HostView } from '@quiz/shared'
-import { api, ApiError } from '../../net/api'
+import { api, apiErrorText } from '../../net/api'
 import { Glass } from '../../glass/Glass'
 import './library.css'
-
-const API_TEXT: Record<string, string> = {
-  locked: 'The game has started. Reset board and scores to edit it.',
-  phase: 'Only possible in the lobby or on the podium.',
-  active: 'The active game cannot be deleted.',
-  invalid: 'That file or game is not valid.',
-  'not-found': 'That game no longer exists.',
-  'too-large': 'That file is too large.',
-  type: 'That file type is not supported.',
-  origin: 'Request refused: open the host page from the quiz Mac or its own address.',
-  'bad-pin': 'Wrong host PIN.',
-  'pin-required': 'Enter the host PIN.',
-}
-const msg = (e: unknown) =>
-  e instanceof ApiError
-    ? (API_TEXT[e.error] ?? 'Something went wrong. Please try again.') + (e.issues.length ? ' ' + e.issues.join('; ') : '')
-    : 'Something went wrong. Please try again.'
 
 export function Library({ view }: { view: HostView }) {
   const [games, setGames] = useState<GameSummary[]>([])
@@ -30,7 +13,7 @@ export function Library({ view }: { view: HostView }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const canOpen = view.state.phase === 'lobby' || view.state.phase === 'podium'
 
-  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(msg(e))), [])
+  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(apiErrorText(e))), [])
   useEffect(() => void refresh(), [refresh, view.game.id])
 
   // Runs an action, shows its error inline, refreshes the list afterwards.
@@ -41,7 +24,7 @@ export function Library({ view }: { view: HostView }) {
     try {
       await fn()
     } catch (e) {
-      setError(msg(e))
+      setError(apiErrorText(e))
     }
     await refresh()
     setBusy(false)
@@ -144,7 +127,7 @@ export function Library({ view }: { view: HostView }) {
                 )}
                 <span className="lib-meta">
                   {g.rounds} {g.rounds === 1 ? 'round' : 'rounds'} · {g.clues} {g.clues === 1 ? 'clue' : 'clues'}
-                  {g.problems > 0 && <b className="lib-badge"> {g.problems} problems</b>}
+                  {g.problems > 0 && <b className="lib-badge"> {g.problems} {g.problems === 1 ? 'clue' : 'clues'} with problems</b>}
                   {g.active && <b className="lib-badge"> Active</b>}
                 </span>
                 <span className="lib-btns">

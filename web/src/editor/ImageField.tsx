@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import type { Side } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { api } from '../net/api'
+import { api, apiErrorText } from '../net/api'
 import { imageUrl } from '../board/ImageZoom'
 import { downscale } from './image'
 
@@ -45,7 +45,7 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
       const path = await api.uploadImage(gameId, await downscale(file))
       if (!latest.current.readOnly) onChange(path)
     } catch (e) {
-      setError(e instanceof Error ? `Upload failed: ${e.message}` : 'Upload failed')
+      setError(`Upload failed: ${apiErrorText(e)}`)
     } finally {
       busyRef.current = false
       setBusy(false)

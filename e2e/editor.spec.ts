@@ -60,7 +60,7 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
     await test.step('2. edit: category, image clue, MC clue, final', async () => {
       await host.getByTestId('tab-edit').click()
       await expect(host.getByTestId('editor-title')).toHaveValue(TITLE)
-      await expect(host.getByTestId('editor-problems')).toHaveText('! 25 problems to fix')
+      await expect(host.getByTestId('editor-problems')).toHaveText('! 25 clues with problems')
       await host.getByTestId('editor-category-0').fill('Pictures')
 
       // clue 1: open, with a question image
@@ -109,7 +109,7 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
       await final.getByLabel('Question', { exact: true }).fill('Who patented the telephone in 1876?')
       await final.getByLabel('Answer', { exact: true }).fill('Alexander Graham Bell')
       await expect(host.getByTestId('editor-warn-final')).toBeHidden()
-      await expect(host.getByTestId('editor-problems')).toHaveText('! 23 problems to fix') // the 23 untouched clues
+      await expect(host.getByTestId('editor-problems')).toHaveText('! 23 clues with problems') // the 23 untouched clues
       await saved()
       await shot(host, 'editor-final')
 

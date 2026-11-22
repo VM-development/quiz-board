@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { GameSchema, newId, referencedImages, type Game } from '@quiz/shared'
+import { GameSchema, newId, imageRefs, referencedImages, type Game } from '@quiz/shared'
 import { SAFE_FILE, SAFE_ID } from './store'
 
 /** A `.quizboard.zip` that cannot be imported; the message is shown to the host. */
@@ -46,8 +46,9 @@ export function importZip(bytes: Uint8Array, takenIds: Set<string>, limitBytes =
   const game = parsed.data
 
   const images: Record<string, Uint8Array> = {}
-  for (const ref of referencedImages(game)) {
+  for (const ref of imageRefs(game)) {
     const name = ref.slice('images/'.length)
+    if (!ref.startsWith('images/')) throw new ZipError(`Image must be under images/: ${ref}`)
     if (!SAFE_FILE.test(name)) throw new ZipError(`Unsafe image name: ${ref}`)
     const data = entries[ref]
     if (!data) throw new ZipError(`Missing image: ${ref}`)
