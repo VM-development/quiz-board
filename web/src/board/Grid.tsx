@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react'
 import type { PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 
 /** The round's categories and value tiles; played tiles stay as clear, empty glass (spec §7). */
 export function Grid({ view }: { view: PublicView }) {
   const round = view.board.rounds[view.roundIndex]
+  const { t } = useT()
   if (!round) return null
   const rows = Math.max(0, ...round.categories.map((c) => c.clues.length))
   return (
@@ -27,7 +29,7 @@ export function Grid({ view }: { view: PublicView }) {
                 variant="tile"
                 className={`b-tile${played ? ' played' : ''}`}
                 data-testid={`tile-${clue.id}`}
-                aria-label={played ? 'played' : undefined}
+                aria-label={played ? t('board.played') : undefined}
                 style={{ gridColumn: ci + 1, gridRow: ri + 2 }}
               >
                 {played ? null : clue.value}

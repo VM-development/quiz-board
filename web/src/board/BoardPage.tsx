@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { paletteForRound, viewFor, type PublicView } from '@quiz/shared'
+import { paletteForRound, t, viewFor, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
 import { HostDock } from '../host/HostDock'
@@ -104,7 +104,7 @@ export function BoardPage({ host }: { host: boolean }) {
     return shell(
       <main className="center">
         <Glass variant="pill" as="p">
-          Connecting…
+          {t(pickLang(s.runtime?.lang), 'board.connecting')}
         </Glass>
       </main>,
     )
