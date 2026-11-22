@@ -1,8 +1,9 @@
-import type { HostView, Runtime } from '@quiz/shared'
+import { finalSteps, type HostView, type Runtime, type StepId } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { useT } from '../i18n'
 import type { ServerClock } from '../net/useServer'
 import { OptionGrid } from '../ui/OptionGrid'
+import { StepList, type StepDef } from './StepList'
 import { Act, SideView, TimerControl, type Send } from './CluePanel'
 import { scorerInfo } from './ScoresPanel'
 
@@ -20,6 +21,12 @@ export function FinalPanel({ view, runtime, send, clock, hideSecrets }: { view: 
     return i < 0 ? '?' : `${String.fromCharCode(65 + i)}. ${options[i]!.text}`
   }
   const others = Object.keys(scores).filter((id) => !f.eligible.includes(id))
+  const defs: Partial<Record<StepId, StepDef>> = {
+    finalQuestion: { label: t('host.showQuestion'), hint: t('host.hint.finalQuestion'), cmd: { type: 'finalShowQuestion' }, testId: 'host-action-final-question' },
+    closeAnswers: { label: <>{t('host.closeAnswers')} <kbd>A</kbd></>, hint: t('host.hint.closeAnswers'), cmd: { type: 'answersClose', reason: 'host' }, testId: 'host-action-close-answers' },
+    finalJudge: { label: t('host.step.finalJudge'), hint: t('host.hint.finalJudge') },
+    podium: { label: t('host.podium'), hint: t('host.hint.podium'), cmd: { type: 'showPodium' }, testId: 'host-action-podium' },
+  }
   return (
     <Glass variant="panel" as="section" className="h-clue h-final" aria-label={t('host.final')}>
       <header className="h-clue-head">
@@ -51,18 +58,7 @@ export function FinalPanel({ view, runtime, send, clock, hideSecrets }: { view: 
           </ul>
         </details>
       )}
-      <div className="h-actions">
-        <Act {...a} cmd={{ type: 'finalShowQuestion' }} testId="host-action-final-question">
-          {t('host.showQuestion')}
-        </Act>
-        <TimerControl view={view} send={send} runtime={runtime} clock={clock} />
-        <Act {...a} cmd={{ type: 'answersClose', reason: 'host' }} testId="host-action-close-answers">
-          {t('host.closeAnswers')} <kbd>A</kbd>
-        </Act>
-        <Act {...a} cmd={{ type: 'showPodium' }} testId="host-action-podium">
-          {t('host.podium')}
-        </Act>
-      </div>
+      <StepList view={view} send={send} steps={finalSteps(state)} defs={defs} other={<TimerControl view={view} send={send} runtime={runtime} clock={clock} />} />
       <table className="h-table h-final-table">
         <thead>
           <tr>
