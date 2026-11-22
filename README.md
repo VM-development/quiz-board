@@ -22,7 +22,7 @@ You pick clues on the board, players buzz in on their phones, and you judge the 
 ## Quick start
 
 1. Double-click `Start Quiz.command`.
-   - The first time, macOS may block it. Right-click the file, choose Open, then Open again. If macOS says it cannot open the file, open System Settings, Privacy & Security, scroll down and click **Open Anyway**.
+   - If macOS says it cannot open the file, open System Settings, Privacy & Security, scroll down and click **Open Anyway**.
    - The first run, and the first run after an update, need internet.
 2. Two windows open (in Chrome if it is installed, otherwise your default browser): the host screen and the board.
 3. Drag the Board window to the TV and press Control+Command+F.
