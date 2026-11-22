@@ -29,7 +29,7 @@ describe('Store', () => {
   it('seeds the sample game and its images once', () => {
     expect(store.ensureSample()).toBe('sample')
     expect(store.listGames()).toEqual(['sample'])
-    expect(store.loadGame('sample').title).toBe('Sample Quiz')
+    expect(store.loadGame('sample').title).toBe('Пробна вікторина')
     expect(readFileSync(store.imagePath('sample', 'planet.svg'), 'utf8')).toMatch(/^<svg /)
     const g = store.loadGame('sample')
     store.saveGame({ ...g, title: 'Edited' })
@@ -163,8 +163,8 @@ describe('Store', () => {
     const id = store.duplicateGame('sample')
     expect(id).not.toBe('sample')
     const copy = store.loadGame(id)
-    expect(copy.title).toBe('Sample Quiz (copy)')
-    expect({ ...copy, id: 'sample', title: 'Sample Quiz' }).toEqual(store.loadGame('sample'))
+    expect(copy.title).toBe('Пробна вікторина (copy)')
+    expect({ ...copy, id: 'sample', title: 'Пробна вікторина' }).toEqual(store.loadGame('sample'))
     expect(store.readImage(id, 'planet.svg')).toEqual(store.readImage('sample', 'planet.svg'))
     expect(store.loadGame(store.duplicateGame('sample', 'Named')).title).toBe('Named')
 
@@ -177,7 +177,7 @@ describe('Store', () => {
   it('summarises the library', () => {
     store.ensureSample()
     const [s] = store.summaries('sample')
-    expect(s).toEqual({ id: 'sample', title: 'Sample Quiz', rounds: 1, clues: 25, problems: 0, hasFinal: true, active: true })
+    expect(s).toEqual({ id: 'sample', title: 'Пробна вікторина', rounds: 1, clues: 25, problems: 0, hasFinal: true, active: true })
     expect(store.summaries('other')[0]!.active).toBe(false)
   })
 
