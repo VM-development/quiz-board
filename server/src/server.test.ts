@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -278,10 +279,17 @@ describe('server', () => {
     const img = await fetch(`${base}/games/sample/images/planet.svg`)
     expect(img.status).toBe(200)
     expect(img.headers.get('content-type')).toBe('image/svg+xml')
-    expect(img.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'")
+    expect(img.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox")
     expect(img.headers.get('x-content-type-options')).toBe('nosniff')
     expect((await fetch(`${base}/games/sample/images/..%2Fgame.json`)).status).toBe(404)
     expect((await fetch(`${base}/nope.js`)).status).toBe(404)
+  })
+
+  it('refuses game images for a foreign Host header (DNS rebinding)', async () => {
+    const status = await new Promise<number>((resolve, reject) =>
+      httpRequest({ host: '127.0.0.1', port: srv.port, path: '/games/sample/images/planet.svg', headers: { Host: `evil.example:${srv.port}` } }, (res) => (res.resume(), resolve(res.statusCode!))).on('error', reject).end(),
+    )
+    expect(status).toBe(403)
   })
 
   it('survives malformed request targets', async () => {

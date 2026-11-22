@@ -1,16 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { devices, expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { speedPoints } from '@quiz/shared'
 import { startServer, type RunningServer } from '../server/src/main'
 import { Store } from '../server/src/store'
+import { iPhone, shooter, webDir } from './helpers'
 
 /** A whole game in Chrome (spec §12.4): host, board and three phones against an in-process server. */
-const root = fileURLToPath(new URL('..', import.meta.url))
-const webDir = join(root, 'web', 'dist')
-if (!existsSync(join(webDir, 'index.html'))) throw new Error('web/dist/index.html is missing: run `npm run build` first')
 
 // sample game ids (shared/src/sample.ts)
 const OPEN = 'space-100' // open, 100
@@ -20,26 +17,17 @@ const DD = 'animals-300' // Daily Double, open
 const RESTART = 'food-100' // open, 100
 const TIMER_SEC = 20 // sample default, used by speed scoring
 
-/** E2E_SHOTS=<dir> saves a numbered full-viewport PNG at each key moment for review; without it this is a no-op. */
-let shotN = 0
-const shot = async (page: Page, name: string) => {
-  const dir = process.env.E2E_SHOTS
-  if (!dir) return
-  mkdirSync(dir, { recursive: true })
-  await page.screenshot({ path: join(dir, `${String(++shotN).padStart(2, '0')}-${name}.png`) })
-}
-
-const { defaultBrowserType: _, ...iPhone } = devices['iPhone 13']
+const shot = shooter()
 
 test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, final, podium', async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
   // the sample with mcSpeedScoring on, written before the first start (the hub then loads it instead of creating it).
-  // graceMs 1000 (default 300): three Playwright clicks 120 ms apart across three browser contexts take longer than
+  // graceMs 2000 (default 300): three Playwright clicks 120 ms apart across three browser contexts take longer than
   // 300 ms, and once the race locks the other phones swap the buzz button for "Ben is answering".
   const st = new Store(dataDir)
   st.ensureSample()
   const g = st.loadGame('sample')
-  st.saveGame({ ...g, settings: { ...g.settings, mcSpeedScoring: true, graceMs: 1000 } })
+  st.saveGame({ ...g, settings: { ...g.settings, mcSpeedScoring: true, graceMs: 2000 } })
   st.close()
   let srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
   const base = `http://127.0.0.1:${srv.port}`
@@ -187,6 +175,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await expect(ben.getByTestId('wager-input')).toBeVisible()
       await expect(status(anna)).toHaveText('Ben is answering')
       await expect(board.getByRole('dialog', { name: 'Daily Double' })).toBeVisible()
+      await board.waitForTimeout(500) // the board is mid view-transition
       await shot(board, 'board-dd-splash')
       await shot(ben, 'phone-dd-wager')
       await ben.getByTestId('wager-input').fill('200')

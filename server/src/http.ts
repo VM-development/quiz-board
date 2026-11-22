@@ -1,8 +1,10 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
+import { createApiHandler } from './api'
 import type { Hub } from './hub'
 import { isLoopback } from './lan'
+import { allowedUpgrade } from './origin'
 import type { Store } from './store'
 
 const MIME: Record<string, string> = {
@@ -19,7 +21,7 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
 }
 /** Uploaded images are untrusted (an SVG can carry script): lock them down. */
-const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff' }
+const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff' }
 const APP_ROUTES = new Set(['/', '/host', '/board', '/play', '/style'])
 
 function text(res: ServerResponse, status: number, body: string): void {
@@ -35,10 +37,12 @@ function file(res: ServerResponse, path: string, extra: Record<string, string> =
     .pipe(res)
 }
 
-/** Serves the built web app, game images, and the host-screen gate. */
+/** Serves the API (the only non-GET routes), the built web app, game images, and the host-screen gate. */
 export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
   const root = resolve(webDir)
+  const api = createApiHandler(store, hub)
   return (req: IncomingMessage, res: ServerResponse): void => {
+    if (api(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed')
     let path: string
     try {
@@ -49,6 +53,7 @@ export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
 
     const img = /^\/games\/([^/]+)\/images\/([^/]+)$/.exec(path)
     if (img) {
+      if (!allowedUpgrade(req.headers.host)) return text(res, 403, 'Forbidden') // DNS rebinding
       try {
         const p = store.imagePath(img[1]!, img[2]!)
         return existsSync(p) ? file(res, p, IMAGE_HEADERS) : text(res, 404, 'Not found')

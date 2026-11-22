@@ -22,6 +22,7 @@ export interface ServerOptions {
 export interface RunningServer {
   port: number
   hub: Hub
+  store: Store
   close(): Promise<void>
 }
 
@@ -97,6 +98,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
   return {
     port,
     hub,
+    store,
     close: () =>
       new Promise<void>((resolve) => {
         hub.close()

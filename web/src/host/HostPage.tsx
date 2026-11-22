@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { PALETTES, type EventPayload } from '@quiz/shared'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { PALETTES, gameProblems, type EventPayload } from '@quiz/shared'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
 import { Glass } from '../glass/Glass'
@@ -10,7 +10,10 @@ import { SettingsForm } from './SettingsForm'
 import { GameControl } from './GameControl'
 import { PlayersTable } from './ScoresPanel'
 import { TeamsPanel } from './TeamsPanel'
+import { Editor } from '../editor/Editor'
+import { Library } from './library/Library'
 import './host.css'
+import './library/library.css'
 
 function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => void }) {
   const [pin, setPin] = useState('')
@@ -32,9 +35,38 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
   )
 }
 
+type Tab = 'play' | 'edit' | 'library'
+const readTab = (): Tab => {
+  try {
+    const t = localStorage.getItem('host-tab')
+    if (t === 'edit' || t === 'library') return t
+  } catch {
+    /* storage blocked: default tab */
+  }
+  return 'play'
+}
+
 export function HostPage() {
+  const [tab, setTabState] = useState<Tab>(readTab)
+  const setTab = (t: Tab) => {
+    setTabState(t)
+    try {
+      localStorage.setItem('host-tab', t)
+    } catch {
+      /* ignore */
+    }
+  }
+  const [confirmStart, setConfirmStart] = useState(false)
+  const anyway = useRef<HTMLElement>(null)
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
+  const phase = s.view?.role === 'host' ? s.view.state.phase : undefined
+  useEffect(() => {
+    if (phase !== 'lobby') setConfirmStart(false)
+  }, [phase])
+  useEffect(() => {
+    if (confirmStart) anyway.current?.focus()
+  }, [confirmStart])
   const err = s.error
   const [hidden, setHidden] = useState<typeof err>(null)
   useEffect(() => {
@@ -82,9 +114,14 @@ export function HostPage() {
   const rt = s.runtime
   const board = rt.host?.board // set only after the board stepped its glass down
   const cmd = (c: EventPayload) => s.send({ type: 'cmd', cmd: c })
+  const problems = gameProblems(s.view.game).length
+  const start = () => {
+    setConfirmStart(false)
+    cmd({ type: 'gameStart' })
+  }
 
   return shell(
-    <main className={state.phase === 'lobby' ? 'host' : 'host host--game'}>
+    <main className={`host${state.phase === 'lobby' ? '' : ' host--game'}${tab === 'edit' ? ' host--wide' : ''}`}>
       <Glass variant="panel" as="header" hero className="host-bar">
         <h1>Quiz Board · host</h1>
         <span>
@@ -99,17 +136,49 @@ export function HostPage() {
           </Glass>
         )}
         {state.phase === 'lobby' && (
-          <Glass variant="button" as="button" pressable hero data-testid="host-action-start" onClick={() => cmd({ type: 'gameStart' })}>
+          <Glass variant="button" as="button" pressable hero data-testid="host-action-start" onClick={() => (problems ? setConfirmStart(true) : start())}>
             Start game
           </Glass>
         )}
       </Glass>
+      <Glass variant="panel" as="section" className="host-tabs" aria-label="Host sections">
+        {(['play', 'edit', 'library'] as const).map((t) => (
+          <Glass key={t} variant="button" as="button" pressable aria-pressed={tab === t} data-testid={`tab-${t}`} onClick={() => setTab(t)}>
+            {t[0].toUpperCase() + t.slice(1)}
+          </Glass>
+        ))}
+      </Glass>
+      {confirmStart && state.phase === 'lobby' && (
+        <Glass variant="panel" as="section" role="group" aria-label="Start warning">
+          <p>
+            {problems === 1 ? '1 clue has problems' : `${problems} clues have problems`}. Start anyway?
+          </p>
+          <Glass variant="button" as="button" pressable ref={anyway} data-testid="host-start-anyway" onClick={start}>
+            Start anyway
+          </Glass>{' '}
+          <Glass
+            variant="button"
+            as="button"
+            pressable
+            onClick={() => {
+              setConfirmStart(false)
+              setTab('edit')
+            }}
+          >
+            Edit
+          </Glass>
+        </Glass>
+      )}
       {err && err !== hidden && (
         <Glass variant="pill" className="warn">
           {errorText(err.code)}
         </Glass>
       )}
-      {state.phase === 'lobby' ? (
+      {tab === 'edit' ? (
+        <Editor view={s.view} />
+      ) : tab === 'library' ? (
+        <Library view={s.view} />
+      ) : state.phase === 'lobby' ? (
         <>
           <Glass variant="panel" as="section">
             <h2>Players ({state.players.length})</h2>
@@ -121,7 +190,7 @@ export function HostPage() {
       ) : (
         <GameControl view={s.view} runtime={rt} send={s.send} clock={s.clock} />
       )}
-      <SettingsForm host={s.runtime.host} send={s.send} />
+      {tab === 'play' && <SettingsForm host={s.runtime.host} send={s.send} />}
     </main>,
   )
 }

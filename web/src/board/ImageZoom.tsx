@@ -18,10 +18,7 @@ export function ImageZoom({ src, onClose }: { src: string; onClose: () => void }
   )
 }
 
-/**
- * Clue images are stored per game (`images/x.svg` → `/games/<id>/images/x.svg`). The public view carries no game id,
- * so only the single-screen board (host view) can build the URL; absolute paths pass through.
- */
+/** Clue images are stored per game (`images/x.svg` → `/games/<id>/images/x.svg`); absolute paths pass through. */
 export function imageUrl(gameId: string | undefined, path: string | undefined): string | null {
   if (!path) return null
   if (/^(\/|https?:|data:|blob:)/.test(path)) return path

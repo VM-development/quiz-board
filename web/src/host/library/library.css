@@ -1,0 +1,10 @@
+.lib-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.6rem 0.9rem; }
+.lib-row strong { flex: 1 1 12rem; }
+.lib-btns { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.lib-badge { margin-left: 0.4rem; padding: 0 0.45rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.8em; }
+.lib-btn { padding: 0.25rem 0.75rem; min-height: 2rem; }
+.lib-rename { display: flex; flex: 1 1 12rem; gap: 0.35rem; }
+.lib-rename input { flex: 1; min-width: 0; }
+.lib-why { flex-basis: 100%; color: var(--glass-muted); }
