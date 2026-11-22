@@ -81,8 +81,8 @@ export const host = messages({
     'host.close': 'Закрити',
     'host.putBack': 'Повернути',
     'host.putBackHint': 'Назад до табло, не позначаючи питання зіграним',
-    'host.undo': 'Скасувати',
-    'host.cancel': 'Відміна',
+    'host.undo': 'Відмінити',
+    'host.cancel': 'Скасувати',
     // queue and picks
     'host.correct': 'Правильно',
     'host.wrong': 'Неправильно',

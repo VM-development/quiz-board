@@ -14,7 +14,7 @@ export const library = messages({
     'library.whyPhase': "лише під час очікування гравців або на п'єдесталі",
     'library.gameTitle': 'Назва гри',
     'library.save': 'Зберегти',
-    'library.cancel': 'Відміна',
+    'library.cancel': 'Скасувати',
     'library.rounds': { one: '{count} раунд', few: '{count} раунди', many: '{count} раундів', other: '{count} раунду' },
     'library.clues': { one: '{count} питання', few: '{count} питання', many: '{count} питань', other: '{count} питання' },
     'library.problems': { one: '{count} питання з проблемами', few: '{count} питання з проблемами', many: '{count} питань з проблемами', other: '{count} питання з проблемами' },

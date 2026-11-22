@@ -6,7 +6,7 @@ export const board = messages({
     'board.lockedIn': '{done}/{total} готові',
     'board.connecting': 'Підключення…',
     'board.title': 'Вікторина',
-    'board.tip': 'Режим польоту → увімкніть Wi-Fi → скануйте код',
+    'board.tip': 'Увімкніть режим польоту → увімкніть Wi-Fi → скануйте код',
     'board.joinWifi': 'Підключіться до Wi-Fi',
     'board.scan': 'Скануйте, щоб відкрити гру',
     'board.wifi': 'Wi-Fi',
