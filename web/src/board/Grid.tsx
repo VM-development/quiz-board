@@ -2,12 +2,14 @@ import type { CSSProperties } from 'react'
 import type { PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { useT } from '../i18n'
+import { imageUrl } from './ImageZoom'
 
-/** The round's categories and value tiles; played tiles stay as clear, empty glass (spec §7). */
+/** The round's categories and value tiles; played tiles are clear glass with the game's played image, if any (spec §7). */
 export function Grid({ view }: { view: PublicView }) {
   const round = view.board.rounds[view.roundIndex]
   const { t } = useT()
   if (!round) return null
+  const tileImg = imageUrl(view.board.gameId, view.board.playedImage)
   const rows = Math.max(0, ...round.categories.map((c) => c.clues.length))
   return (
     <>
@@ -32,7 +34,7 @@ export function Grid({ view }: { view: PublicView }) {
                 aria-label={played ? t('board.played') : undefined}
                 style={{ gridColumn: ci + 1, gridRow: ri + 2 }}
               >
-                {played ? null : clue.value}
+                {played ? tileImg && <img src={tileImg} alt="" /> : clue.value}
               </Glass>
             )
           }),

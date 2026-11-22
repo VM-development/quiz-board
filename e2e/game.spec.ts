@@ -27,7 +27,7 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
   const st = new Store(dataDir)
   st.ensureSample()
   const g = st.loadGame('sample')
-  st.saveGame({ ...g, settings: { ...g.settings, mcSpeedScoring: true, graceMs: 2000 } })
+  st.saveGame({ ...g, settings: { ...g.settings, mcSpeedScoring: true, graceMs: 2000, playedImage: 'images/planet.svg' } })
   st.close()
   writeSettings(dataDir, { language: 'en' })
   let srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
@@ -110,6 +110,8 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await expectScores({ Anna: 100, Ben: -100, Chris: 0 })
       await host.getByTestId('host-action-close').click()
       await expect(board.getByTestId('clue-card')).toBeHidden()
+      await expect(board.getByTestId(`tile-${OPEN}`).locator('img')).toBeVisible()
+      await expect(board.getByTestId(`tile-${RESTART}`).locator('img')).toHaveCount(0) // not played yet
     })
 
     await test.step('3. buzz & choose with a wrong pick', async () => {

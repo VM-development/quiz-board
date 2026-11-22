@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as E from './edit'
-import { DEFAULT_SETTINGS, type Clue, type Game } from './types'
+import { imageRefs } from './game'
+import { DEFAULT_SETTINGS, GameSchema, type Clue, type Game } from './types'
 
 const vals = (g: Game, ri: number, ci = 0) => g.rounds[ri]!.categories[ci]!.clues.map((c) => c.value)
 const firstClue = (g: Game) => g.rounds[0]!.categories[0]!.clues[0]!
@@ -232,5 +233,21 @@ describe('edit follow-ups', () => {
     expect(E.moveOption(c6, 'a', -1)).toBe(c6)
     expect(E.moveOption(c6, 'f', 1)).toBe(c6)
     expect(E.moveOption(c6, 'zz', 1)).toBe(c6)
+  })
+})
+
+describe('played tile image', () => {
+  it('is optional: a game without it parses, and sets / clears without leaving the key', () => {
+    const g = E.blankGame('T')
+    expect(GameSchema.parse(JSON.parse(JSON.stringify(g))).settings.playedImage).toBeUndefined()
+    const set = E.updateSettings(g, { playedImage: 'images/logo.png' })
+    expect(set.settings.playedImage).toBe('images/logo.png')
+    const cleared = E.updateSettings(set, { playedImage: undefined })
+    expect('playedImage' in cleared.settings).toBe(false)
+  })
+  it('counts as an image ref', () => {
+    const g = E.updateSettings(E.blankGame('T'), { playedImage: 'images/logo.png' })
+    expect(imageRefs(g)).toContain('images/logo.png')
+    expect(imageRefs(E.blankGame('T'))).toEqual([])
   })
 })

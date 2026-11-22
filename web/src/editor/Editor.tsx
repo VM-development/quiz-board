@@ -107,7 +107,7 @@ export function Editor({ view }: { view: HostView }) {
         {clueOpen && sel && <ClueEditor game={draft} clueId={sel} readOnly={readOnly} onChange={edit} onNavigate={navigate} />}
         {finalOpen && <FinalEditor game={draft} readOnly={readOnly} onChange={edit} onClose={() => setSel(null)} />}
       </div>
-      <GameSettingsForm settings={draft.settings} readOnly={readOnly} onChange={(p) => update((g) => updateSettings(g, p))} />
+      <GameSettingsForm gameId={draft.id} settings={draft.settings} readOnly={readOnly} onChange={(p) => update((g) => updateSettings(g, p))} />
     </div>
   )
 }

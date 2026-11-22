@@ -110,6 +110,15 @@ describe('viewFor', () => {
     l.host({ type: 'reveal' })
     expect(board(l).scores.p1).toBe(-50)
   })
+
+  it('puts the played tile image on the public grid only when set', () => {
+    const plain = new Log(testGame())
+    expect('playedImage' in (viewFor(plain.game, plain.state, 'board') as PublicView).board).toBe(false)
+    const g = testGame()
+    const l = new Log({ ...g, settings: { ...g.settings, playedImage: 'images/logo.png' } }).join('Anna')
+    expect((viewFor(l.game, l.state, 'board') as PublicView).board.playedImage).toBe('images/logo.png')
+    expect((viewFor(l.game, l.state, 'player', 'p1') as PublicView).board.playedImage).toBe('images/logo.png')
+  })
 })
 
 // Seeded random test: random legal games never leak secrets to the board or phones.
