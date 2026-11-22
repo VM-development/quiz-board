@@ -133,7 +133,7 @@ describe('API', () => {
 
     r = await call('POST', '/api/games', { from: 'sample' })
     const dup = ((await r.json()) as { id: string }).id
-    expect(((await (await call('GET', `/api/games/${dup}`)).json()) as Game).title).toBe('Sample Quiz (copy)')
+    expect(((await (await call('GET', `/api/games/${dup}`)).json()) as Game).title).toBe('Пробна вікторина (copy)')
     expect((await call('GET', `/games/${dup}/images/planet.svg`)).status).toBe(200)
 
     expect((await call('PUT', `/api/games/${id}`, { ...blank, title: 'Edited' })).status).toBe(200)
@@ -183,7 +183,7 @@ describe('API', () => {
     const { call } = await client()
     let r = await call('GET', '/api/games/sample/export')
     expect(r.headers.get('content-type')).toBe('application/zip')
-    expect(r.headers.get('content-disposition')).toBe('attachment; filename="Sample Quiz.quizboard.zip"; filename*=UTF-8\'\'Sample%20Quiz.quizboard.zip')
+    expect(r.headers.get('content-disposition')).toBe(`attachment; filename="quiz.quizboard.zip"; filename*=UTF-8''${encodeURIComponent('Пробна вікторина')}.quizboard.zip`) // ASCII fallback, real name in filename*
     const zip = new Uint8Array(await r.arrayBuffer())
 
     r = await call('POST', '/api/import', zip)
