@@ -12,6 +12,18 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-actions, .h-row-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .h-actions { margin-top: 12px; }
 .h-timer { display: inline-flex; align-items: center; gap: 8px; }
+/* Step checklist (host-step-checklist spec §2–3): steps on the left, "Other" beside them; wraps below in narrow panels (the 520px board dock) */
+.h-flow { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; align-items: flex-start; }
+.h-steps { flex: 1 1 340px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.h-step { display: grid; grid-template-columns: 1.9em auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.h-step-n { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; border: 1.5px solid var(--glass-muted); color: var(--glass-muted); }
+.h-step[data-status='current'] .h-step-n { background: #0a84ff; border-color: #0a84ff; color: #ffffff; }
+.h-step[data-status='done'] .h-step-n { background: #34c759; border-color: #34c759; color: #0b0d12; }
+.h-step[data-status='current'] .h-act { font-weight: 800; }
+.h-step-text { font-weight: 700; padding: 8px 0; }
+.h-step-hint { color: var(--glass-muted); font-size: 0.85rem; }
+.h-other { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.h-other-head { color: var(--glass-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .h-health { font-size: 0.9rem; }
 
 /* Grid */

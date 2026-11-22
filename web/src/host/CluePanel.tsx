@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   choiceModeOf,
+  clueSteps,
   ddMaxWager,
   distribution,
   findClue,
@@ -16,6 +17,7 @@ import {
   type PublicView,
   type Runtime,
   type Side,
+  type StepId,
 } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { useT } from '../i18n'
@@ -23,11 +25,12 @@ import { errorText } from '../ui/errors'
 import type { ServerClock } from '../net/useServer'
 import { Countdown } from '../ui/Countdown'
 import { OptionGrid, type OptionMark } from '../ui/OptionGrid'
+import { StepList, type StepDef } from './StepList'
 
 export type Send = (m: ClientMsg) => void
 
 /** A host control: sends `cmd`, disabled whenever `guard` would refuse it. */
-export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: string; off?: boolean; label?: string; children: ReactNode }) {
+export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: string; off?: boolean; label?: string; tint?: string | undefined; children: ReactNode }) {
   const { lang } = useT()
   const code = guard(p.view.game, p.view.state, p.cmd, 'host')
   const err = code && (hasKey(`error.${code}`) ? errorText(code, lang) : code) // internal guard codes (no-clue, dd-player…) stay as they are
@@ -36,6 +39,7 @@ export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: 
       variant="button"
       as="button"
       pressable
+      {...(p.tint ? { tint: p.tint } : {})}
       className="h-act"
       data-testid={p.testId}
       disabled={!!err || p.off}
@@ -109,6 +113,26 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
       {run.ddConfirmed ? ` · ${t('host.confirmed')}` : ''}
     </p>
   )
+  const defs: Partial<Record<StepId, StepDef>> = {
+    ddConfirm: { label: t('host.confirmWager', { wager: run.ddWager ?? '' }), hint: t('host.hint.ddConfirm'), cmd: { type: 'ddConfirm' }, testId: 'host-action-dd-confirm' },
+    options: { label: <>{t('host.showOptions')} <kbd>O</kbd></>, hint: t('host.hint.options'), cmd: { type: 'optionsShow' }, testId: 'host-action-options' },
+    buzz: { label: <>{t('host.openBuzzers')} <kbd>B</kbd></>, hint: t('host.hint.buzz'), cmd: { type: 'buzzOpen', leadMs: 0 }, testId: 'host-action-buzz' },
+    closeAnswers: { label: <>{t('host.closeAnswers')} <kbd>A</kbd></>, hint: t('host.hint.closeAnswers'), cmd: { type: 'answersClose', reason: 'host' }, testId: 'host-action-close-answers' },
+    judge: { label: t('host.step.judge'), hint: t(dd ? 'host.hint.judgeDd' : 'host.hint.judge') },
+    reveal: { label: <>{t('host.reveal')} <kbd>Space</kbd></>, hint: t('host.hint.reveal'), cmd: { type: 'reveal' }, testId: 'host-action-reveal', off: run.revealed },
+    close: { label: <>{t('host.close')} <kbd>Esc</kbd></>, hint: t('host.hint.close'), cmd: { type: 'close' }, testId: 'host-action-close' },
+  }
+  const other = (
+    <>
+      <TimerControl view={view} send={send} runtime={runtime} clock={clock} />
+      <Act {...a} cmd={{ type: 'putBack' }} testId="host-action-put-back" label={t('host.putBackHint')}>
+        {t('host.putBack')}
+      </Act>
+      <Act {...a} cmd={{ type: 'undo', targetSeq: 1 }} testId="host-action-undo">
+        {t('host.undo')} <kbd>Z</kbd>
+      </Act>
+    </>
+  )
   return (
     <Glass variant="panel" as="section" className="h-clue" aria-label={t('host.clue')}>
       <header className="h-clue-head">
@@ -144,41 +168,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
           )}
         </details>
       )}
-      <div className="h-actions">
-        {dd && (
-          <Act {...a} cmd={{ type: 'ddConfirm' }} testId="host-action-dd-confirm">
-            {t('host.confirmWager', { wager: run.ddWager ?? '' })}
-          </Act>
-        )}
-        {clue.kind === 'choice' && (
-          <Act {...a} cmd={{ type: 'optionsShow' }} testId="host-action-options">
-            {t('host.showOptions')} <kbd>O</kbd>
-          </Act>
-        )}
-        {mode !== 'all' && !dd && (
-          <Act {...a} cmd={{ type: 'buzzOpen', leadMs: 0 }} testId="host-action-buzz">
-            {t('host.openBuzzers')} <kbd>B</kbd>
-          </Act>
-        )}
-        {mode === 'all' && !dd && (
-          <Act {...a} cmd={{ type: 'answersClose', reason: 'host' }} testId="host-action-close-answers">
-            {t('host.closeAnswers')} <kbd>A</kbd>
-          </Act>
-        )}
-        <TimerControl view={view} send={send} runtime={runtime} clock={clock} />
-        <Act {...a} cmd={{ type: 'reveal' }} off={run.revealed} testId="host-action-reveal">
-          {t('host.reveal')} <kbd>Space</kbd>
-        </Act>
-        <Act {...a} cmd={{ type: 'close' }} testId="host-action-close">
-          {t('host.close')} <kbd>Esc</kbd>
-        </Act>
-        <Act {...a} cmd={{ type: 'putBack' }} testId="host-action-put-back" label={t('host.putBackHint')}>
-          {t('host.putBack')}
-        </Act>
-        <Act {...a} cmd={{ type: 'undo', targetSeq: 1 }} testId="host-action-undo">
-          {t('host.undo')} <kbd>Z</kbd>
-        </Act>
-      </div>
+      <StepList view={view} send={send} steps={clueSteps(game, state)} defs={defs} other={other} />
     </Glass>
   )
 }
