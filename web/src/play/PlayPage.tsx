@@ -7,6 +7,7 @@ import { useServer, type ServerClock } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
 import { Countdown } from '../ui/Countdown'
 import { errorText } from '../ui/errors'
+import { LangProvider, pickLang, useT } from '../i18n'
 import { BuzzButton } from './BuzzButton'
 import { FinalAnswerForm } from './FinalAnswerForm'
 import { OptionsPanel } from './OptionsPanel'
@@ -26,6 +27,7 @@ function Center({ text }: { text: string }) {
 
 function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, color: string) => void }) {
   const [name, setName] = useState('')
+  const { lang } = useT()
   const [color, setColor] = useState<string>(PLAYER_COLORS[0])
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -56,7 +58,7 @@ function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, co
             />
           ))}
         </fieldset>
-        {error && <p className="warn">{errorText(error)}</p>}
+        {error && <p className="warn">{errorText(error, lang)}</p>}
         <Glass variant="button" as="button" type="submit" hero pressable className="big" disabled={!name.trim()}>
           Join
         </Glass>
@@ -143,12 +145,12 @@ export function PlayPage() {
 
   const shell = (node: ReactNode) => (
     <GlassShell settings={s.runtime?.glass} maxTier={2}>
-      {node}
+      <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
     </GlassShell>
   )
   if (!room) return shell(<Center text="Scan the QR code on the TV to join." />)
   if (s.status === 'kicked') return shell(<Center text="You were removed from this game." />)
-  if (s.status === 'refused') return shell(<Center text={errorText(s.error?.code)} />)
+  if (s.status === 'refused') return shell(<Center text={errorText(s.error?.code, pickLang(s.runtime?.lang))} />)
   if (s.view?.role !== 'player') return shell(<Center text="Connecting…" />)
 
   const offer = s.resumeOffer
@@ -183,6 +185,7 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
   const optionsVisible = useAt(rt?.buzz.optionsShownAt ?? null, clock)
   const score = view.scores[me.scorerId] ?? 0
   const cur = view.current
+  const { t, lang } = useT()
   const screen = phoneScreen(view, optionsVisible)
   const testing = !!rt?.buzzTest
   const err = shownError?.code ?? null
@@ -215,8 +218,8 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
   let body: ReactNode = null
   if (testing || screen.kind === 'buzz') {
     body = rt ? BuzzPanel({ view, rt, meId: me.id, color: me.color, clock, error: s.error, onPress: buzz }) : null
-  } else if (screen.kind === 'answering') body = <StatusCard text={`${screen.name} is answering`} />
-  else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={screen.text} />
+  } else if (screen.kind === 'answering') body = <StatusCard text={t('phone.answering', { name: screen.name })} />
+  else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={t(screen.key)} />
   else if (screen.kind === 'options') {
     const options = cur?.options ?? null
     body = options && cur && (
@@ -253,7 +256,7 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
         </Glass>
       ) : shownError && !(inForm && formErr) ? (
         <Glass variant="pill" as="p" className="warn">
-          {errorText(shownError.code)}
+          {errorText(shownError.code, lang)}
         </Glass>
       ) : (
         <span />

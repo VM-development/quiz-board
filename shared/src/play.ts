@@ -1,19 +1,20 @@
 import { buzzLines } from './buzz'
 import { guard } from './guard'
+import type { MsgKey } from './i18n'
 import type { State } from './state'
 import type { EventPayload, Game, Id } from './types'
 import type { CurrentView, PublicPlayer, PublicView } from './view'
 
 export type PhoneScreen =
   | { kind: 'lobby' }
-  | { kind: 'wait'; text: string }
+  | { kind: 'wait'; key: MsgKey }
   | { kind: 'buzz'; armed: boolean; lockedOut: boolean }
   | { kind: 'answering'; name: string }
   | { kind: 'options'; canPick: boolean }
   | { kind: 'ddWager'; max: number; current: number | null }
   | { kind: 'finalWager'; max: number }
   | { kind: 'finalAnswer'; choice: boolean }
-  | { kind: 'lockedIn'; text: string }
+  | { kind: 'lockedIn'; key: MsgKey }
   | { kind: 'podium'; place: number | null }
 
 /** Standings for the podium: scorers sorted by score desc, ties share a place (1, 1, 3). */
@@ -27,7 +28,7 @@ export function standings(scores: Record<string, number>): { scorerId: string; s
 }
 
 const nameOf = (v: PublicView, id: Id | undefined): string => v.players.find((p) => p.id === id)?.name ?? ''
-const WATCH: PhoneScreen = { kind: 'wait', text: 'Look at the screen' }
+const WATCH: PhoneScreen = { kind: 'wait', key: 'phone.watch' }
 
 /** What a phone shows (spec §5, §6.1, §7). `optionsVisible` = the client reached runtime.buzz.optionsShownAt. */
 export function phoneScreen(v: PublicView, optionsVisible: boolean): PhoneScreen {
@@ -43,8 +44,8 @@ export function phoneScreen(v: PublicView, optionsVisible: boolean): PhoneScreen
   const done = cur.revealed || (cur.ddPlayerId !== null ? Object.keys(j).length > 0 : Object.values(j).some(Boolean))
   if (done) {
     const mine = j[me.scorerId]
-    if (mine !== undefined) return { kind: 'wait', text: mine ? 'Correct' : 'Wrong' }
-    return cur.choiceMode === 'all' ? { kind: 'wait', text: 'No answer' } : WATCH
+    if (mine !== undefined) return { kind: 'wait', key: mine ? 'phone.correct' : 'phone.wrong' }
+    return cur.choiceMode === 'all' ? { kind: 'wait', key: 'phone.noAnswer' } : WATCH
   }
 
   const opts = optionsVisible && cur.options !== null
@@ -54,19 +55,19 @@ export function phoneScreen(v: PublicView, optionsVisible: boolean): PhoneScreen
     const ddScorer = v.players.find((p) => p.id === cur.ddPlayerId)?.scorerId
     if (ddScorer !== me.scorerId) return { kind: 'answering', name: nameOf(v, cur.ddPlayerId) }
     if (!cur.ddConfirmed) return { kind: 'ddWager', max: cur.ddMax!, current: cur.ddWager }
-    if (cur.kind === 'choice') return opts ? { kind: 'options', canPick } : { kind: 'wait', text: 'Get ready' }
-    return { kind: 'wait', text: 'Answer out loud' }
+    if (cur.kind === 'choice') return opts ? { kind: 'options', canPick } : { kind: 'wait', key: 'phone.getReady' }
+    return { kind: 'wait', key: 'phone.outLoud' }
   }
 
   if (cur.choiceMode === 'all') {
-    if (!opts) return { kind: 'wait', text: 'Get ready' }
-    if (cur.myPick !== null) return { kind: 'lockedIn', text: 'Locked in' }
+    if (!opts) return { kind: 'wait', key: 'phone.getReady' }
+    if (cur.myPick !== null) return { kind: 'lockedIn', key: 'phone.lockedIn' }
     return { kind: 'options', canPick }
   }
 
   // open clue, or Buzz & choose
   const answerer = cur.buzzLocked ? cur.queue.find((q) => !(q.scorerId in j)) : undefined
-  if (answerer?.scorerId === me.scorerId) return cur.choiceMode === 'buzz' && opts ? { kind: 'options', canPick: true } : { kind: 'wait', text: "You're answering" }
+  if (answerer?.scorerId === me.scorerId) return cur.choiceMode === 'buzz' && opts ? { kind: 'options', canPick: true } : { kind: 'wait', key: 'phone.youAnswer' }
   if (answerer) return { kind: 'answering', name: nameOf(v, answerer.playerId) }
   return { kind: 'buzz', armed: cur.buzzOpen && j[me.scorerId] === undefined && !cur.queue.some((q) => q.scorerId === me.scorerId), lockedOut: j[me.scorerId] === false }
 }
@@ -74,11 +75,11 @@ export function phoneScreen(v: PublicView, optionsVisible: boolean): PhoneScreen
 function finalScreen(v: PublicView, me: Id): PhoneScreen {
   const f = v.final
   if (!f) return WATCH
-  if (f.stage === 'reveal') return { kind: 'wait', text: 'Reveal' }
-  if (!f.eligible.includes(me)) return { kind: 'wait', text: 'Watching the final' }
-  if (f.stage === 'category') return f.myWager === null ? { kind: 'finalWager', max: v.scores[me] ?? 0 } : { kind: 'lockedIn', text: 'Wager locked in' }
-  if (f.myAnswer !== null) return { kind: 'lockedIn', text: 'Answer locked in' }
-  return f.closed ? { kind: 'wait', text: "Time's up" } : { kind: 'finalAnswer', choice: f.options !== null }
+  if (f.stage === 'reveal') return { kind: 'wait', key: 'phone.reveal' }
+  if (!f.eligible.includes(me)) return { kind: 'wait', key: 'phone.watchingFinal' }
+  if (f.stage === 'category') return f.myWager === null ? { kind: 'finalWager', max: v.scores[me] ?? 0 } : { kind: 'lockedIn', key: 'phone.wagerLocked' }
+  if (f.myAnswer !== null) return { kind: 'lockedIn', key: 'phone.answerLocked' }
+  return f.closed ? { kind: 'wait', key: 'phone.timeUp' } : { kind: 'finalAnswer', choice: f.options !== null }
 }
 
 export type OptionMarks = Record<string, 'idle' | 'mine' | 'greyed' | 'correct' | 'wrong'>
@@ -142,14 +143,20 @@ export function hostKeyAction(game: Game, s: State, key: string, mods: { shift: 
   return null
 }
 
-/** Board line under the clue: "5/7 answered" (all mode) or "3/4 locked in" (final wagers/answers). */
-export function progressLine(v: PublicView, connected: string[]): string | null {
+export type ProgressLine = { key: 'board.answered' | 'board.lockedIn'; done: number; total: number }
+
+/** Board line under the clue: "5/7 answered" (all mode) or "3/4 locked in" (final wagers/answers). Render with tp(key, total, { done, total }). */
+export function progressLine(v: PublicView, connected: string[]): ProgressLine | null {
   const on = new Set(v.players.filter((p) => connected.includes(p.id)).map((p) => p.scorerId))
-  const line = (ids: Id[], done: Id[], word: string) => `${done.length}/${Math.max(done.length, ids.filter((i) => on.has(i)).length)} ${word}`
+  const line = (ids: Id[], done: Id[], key: ProgressLine['key']): ProgressLine => ({
+    key,
+    done: done.length,
+    total: Math.max(done.length, ids.filter((i) => on.has(i)).length),
+  })
   if (v.phase === 'final' && v.final && v.final.stage !== 'reveal') {
-    return line(v.final.eligible, v.final.stage === 'category' ? v.final.wagered : v.final.answered, 'locked in')
+    return line(v.final.eligible, v.final.stage === 'category' ? v.final.wagered : v.final.answered, 'board.lockedIn')
   }
   const cur = v.current
-  if (v.phase === 'clue' && cur && cur.choiceMode === 'all' && cur.ddPlayerId === null && cur.options) return line([...on], cur.answered, 'answered')
+  if (v.phase === 'clue' && cur && cur.choiceMode === 'all' && cur.ddPlayerId === null && cur.options) return line([...on], cur.answered, 'board.answered')
   return null
 }

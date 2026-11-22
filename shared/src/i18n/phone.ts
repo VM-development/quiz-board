@@ -1,0 +1,36 @@
+import { messages } from './define'
+
+export const phone = messages({
+  uk: {
+    'phone.watch': 'Дивіться на табло',
+    'phone.correct': 'Правильно',
+    'phone.wrong': 'Неправильно',
+    'phone.noAnswer': 'Немає відповіді',
+    'phone.getReady': 'Приготуйтеся',
+    'phone.outLoud': 'Відповідайте вголос',
+    'phone.lockedIn': 'Відповідь прийнято',
+    'phone.youAnswer': 'Ви відповідаєте',
+    'phone.reveal': 'Показуємо відповіді',
+    'phone.watchingFinal': 'Ви дивитеся фінал',
+    'phone.wagerLocked': 'Ставку прийнято',
+    'phone.answerLocked': 'Відповідь прийнято',
+    'phone.timeUp': 'Час вийшов',
+    'phone.answering': '{name} відповідає',
+  },
+  en: {
+    'phone.watch': 'Look at the screen',
+    'phone.correct': 'Correct',
+    'phone.wrong': 'Wrong',
+    'phone.noAnswer': 'No answer',
+    'phone.getReady': 'Get ready',
+    'phone.outLoud': 'Answer out loud',
+    'phone.lockedIn': 'Locked in',
+    'phone.youAnswer': "You're answering",
+    'phone.reveal': 'Reveal',
+    'phone.watchingFinal': 'Watching the final',
+    'phone.wagerLocked': 'Wager locked in',
+    'phone.answerLocked': 'Answer locked in',
+    'phone.timeUp': "Time's up",
+    'phone.answering': '{name} is answering',
+  },
+})

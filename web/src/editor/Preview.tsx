@@ -8,7 +8,8 @@ const runtime: Runtime = {
   bootId: '',
   roomCode: '',
   joinUrl: '',
-  wifiQr: null,
+  lang: 'uk', // unused: ClueCard reads the language from the host page's LangProvider
+  wifi: null,
   connected: [],
   buzz: { openAt: null, optionsShownAt: 0 },
   lockedUntil: null,

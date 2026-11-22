@@ -14,7 +14,7 @@ describe('phoneScreen', () => {
     const l = new Log(testGame()).join('Anna', 'Ben')
     expect(screen(l, 'p1')).toEqual({ kind: 'lobby' })
     l.host({ type: 'gameStart' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Look at the screen' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.watch' })
     l.host({ type: 'open', clueId: 'open100' }).host({ type: 'correct', playerId: 'p2' }).host({ type: 'close' }).host({ type: 'showPodium' })
     expect(screen(l, 'p2')).toEqual({ kind: 'podium', place: 1 })
     expect(screen(l, 'p1')).toEqual({ kind: 'podium', place: 2 })
@@ -27,7 +27,7 @@ describe('phoneScreen', () => {
     l.add('p1', { type: 'ddWager', playerId: 'p1', amount: 100 })
     expect(screen(l, 'p1')).toMatchObject({ kind: 'ddWager', current: 100 })
     l.host({ type: 'ddConfirm' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Answer out loud' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.outLoud' })
   })
 
   it('Daily Double with options', () => {
@@ -49,10 +49,10 @@ describe('phoneScreen', () => {
     l.buzz('p1', 300).buzz('p2', 400)
     expect(screen(l, 'p2')).toEqual({ kind: 'buzz', armed: false, lockedOut: false })
     l.server({ type: 'buzzLock' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: "You're answering" })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.youAnswer' })
     expect(screen(l, 'p3')).toEqual({ kind: 'answering', name: 'Anna' })
     l.host({ type: 'wrong', playerId: 'p1' })
-    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: "You're answering" })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', key: 'phone.youAnswer' })
     expect(screen(l, 'p3')).toEqual({ kind: 'answering', name: 'Ben' })
     l.host({ type: 'wrong', playerId: 'p2' })
     expect(screen(l, 'p1')).toEqual({ kind: 'buzz', armed: false, lockedOut: true })
@@ -60,7 +60,7 @@ describe('phoneScreen', () => {
 
   it('Buzz & choose: answerer picks, others watch', () => {
     const l = started().host({ type: 'open', clueId: 'buzz100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).buzz('p2', 400).server({ type: 'buzzLock' })
-    expect(screen(l, 'p1', false)).toEqual({ kind: 'wait', text: "You're answering" })
+    expect(screen(l, 'p1', false)).toEqual({ kind: 'wait', key: 'phone.youAnswer' })
     l.host({ type: 'optionsShow' })
     expect(screen(l, 'p1')).toEqual({ kind: 'options', canPick: true })
     expect(screen(l, 'p2')).toEqual({ kind: 'answering', name: 'Anna' })
@@ -73,22 +73,22 @@ describe('phoneScreen', () => {
 
   it('Everyone answers: get ready, pick, locked in, result after reveal', () => {
     const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' })
-    expect(screen(l, 'p1', false)).toEqual({ kind: 'wait', text: 'Get ready' })
+    expect(screen(l, 'p1', false)).toEqual({ kind: 'wait', key: 'phone.getReady' })
     expect(screen(l, 'p1')).toEqual({ kind: 'options', canPick: true })
     l.pick('p1', 'b').pick('p2', 'a')
-    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', text: 'Locked in' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', key: 'phone.lockedIn' })
     l.host({ type: 'answersClose', reason: 'host' })
     expect(screen(l, 'p3')).toEqual({ kind: 'options', canPick: false })
     l.host({ type: 'reveal' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Correct' })
-    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: 'Wrong' })
-    expect(screen(l, 'p3')).toEqual({ kind: 'wait', text: 'No answer' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.correct' })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', key: 'phone.wrong' })
+    expect(screen(l, 'p3')).toEqual({ kind: 'wait', key: 'phone.noAnswer' })
   })
 
   it('done clue: result for me if I played', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).server({ type: 'buzzLock' }).host({ type: 'correct', playerId: 'p1' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Correct' })
-    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: 'Look at the screen' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.correct' })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', key: 'phone.watch' })
   })
 
   it('team mode: shared wager, answering, lockout, progress counts teams', () => {
@@ -100,30 +100,30 @@ describe('phoneScreen', () => {
     expect(screen(l, 'p3')).toEqual({ kind: 'answering', name: 'Anna' })
     l.host({ type: 'close' })
     l.host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300).server({ type: 'buzzLock' })
-    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: "You're answering" })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', key: 'phone.youAnswer' })
     l.host({ type: 'wrong', playerId: 'p1' })
     expect(screen(l, 'p2')).toEqual({ kind: 'buzz', armed: false, lockedOut: true })
     l.host({ type: 'close' }).host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }).pick('p1', 'a')
-    expect(progressLine(pv(l, 'p1'), ['p1', 'p2', 'p3'])).toBe('1/2 answered')
+    expect(progressLine(pv(l, 'p1'), ['p1', 'p2', 'p3'])).toEqual({ key: 'board.answered', done: 1, total: 2 })
   })
 
   it('final: wager, locked in, not eligible, answer, closed, reveal', () => {
     const l = withFinal()
     expect(screen(l, 'p1')).toEqual({ kind: 'finalWager', max: 100 })
-    expect(screen(l, 'p2')).toEqual({ kind: 'wait', text: 'Watching the final' })
+    expect(screen(l, 'p2')).toEqual({ kind: 'wait', key: 'phone.watchingFinal' })
     l.add('p1', { type: 'finalWager', playerId: 'p1', amount: 50 })
-    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', text: 'Wager locked in' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', key: 'phone.wagerLocked' })
     l.host({ type: 'finalShowQuestion' })
     expect(screen(l, 'p1')).toEqual({ kind: 'finalAnswer', choice: false })
     l.add('p1', { type: 'finalAnswer', playerId: 'p1', text: 'x' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', text: 'Answer locked in' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'lockedIn', key: 'phone.answerLocked' })
     l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', what: 'answer' } as never)
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: 'Reveal' })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.reveal' })
   })
 
   it('final: time is up, and choice final', () => {
     const l = withFinal().add('p1', { type: 'finalWager', playerId: 'p1', amount: 50 }).host({ type: 'finalShowQuestion' }).host({ type: 'answersClose', reason: 'host' })
-    expect(screen(l, 'p1')).toEqual({ kind: 'wait', text: "Time's up" })
+    expect(screen(l, 'p1')).toEqual({ kind: 'wait', key: 'phone.timeUp' })
     const g = testGame()
     Object.assign(g.final!, { kind: 'choice', options: [{ id: 'x', text: 'X' }, { id: 'y', text: 'Y' }], correctOptionId: 'x' })
     const c = new Log(g).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' }).host({ type: 'open', clueId: 'open100' }).host({ type: 'correct', playerId: 'p1' }).host({ type: 'close' }).host({ type: 'finalStart' })
@@ -176,15 +176,15 @@ describe('standings', () => {
 describe('progressLine', () => {
   it('all mode: answered over connected scorers', () => {
     const l = started().host({ type: 'open', clueId: 'all200' }).host({ type: 'optionsShow' }).pick('p1', 'a')
-    expect(progressLine(pv(l, 'p1'), ['p1', 'p2', 'p3'])).toBe('1/3 answered')
-    expect(progressLine(pv(l, 'p1'), ['p1', 'p2'])).toBe('1/2 answered')
+    expect(progressLine(pv(l, 'p1'), ['p1', 'p2', 'p3'])).toEqual({ key: 'board.answered', done: 1, total: 3 })
+    expect(progressLine(pv(l, 'p1'), ['p1', 'p2'])).toEqual({ key: 'board.answered', done: 1, total: 2 })
     expect(progressLine(pv(started().host({ type: 'open', clueId: 'open100' }), 'p1'), ['p1'])).toBeNull()
   })
   it('final: locked in', () => {
     const l = withFinal()
-    expect(progressLine(pv(l, 'p1'), ['p1', 'p2'])).toBe('0/1 locked in')
+    expect(progressLine(pv(l, 'p1'), ['p1', 'p2'])).toEqual({ key: 'board.lockedIn', done: 0, total: 1 })
     l.add('p1', { type: 'finalWager', playerId: 'p1', amount: 0 })
-    expect(progressLine(pv(l, 'p1'), ['p1'])).toBe('1/1 locked in')
+    expect(progressLine(pv(l, 'p1'), ['p1'])).toEqual({ key: 'board.lockedIn', done: 1, total: 1 })
   })
 })
 

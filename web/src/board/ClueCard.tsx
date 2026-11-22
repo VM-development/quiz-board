@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { distribution, optionMarks, progressLine, speedRanking, type CurrentView, type PublicView, type Runtime, type Side } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { useAt } from '../net/useAt'
 import type { ServerClock } from '../net/useServer'
 import { BuzzPills } from '../ui/BuzzPills'
@@ -37,8 +38,10 @@ export function boardMarks(options: { id: string }[] | null, marks: Record<strin
 /** "5/7 answered" with one dot per scorer, filled once they answered (never which option). */
 export function Progress(p: { view: PublicView; runtime: Runtime; answered: string[]; among?: string[]; testId?: string }) {
   const { view, runtime, answered } = p
-  const text = progressLine(view, runtime.connected)
-  if (!text) return null
+  const { tp } = useT()
+  const line = progressLine(view, runtime.connected)
+  if (!line) return null
+  const text = tp(line.key, line.total, { done: line.done, total: line.total })
   const on = view.players.filter((p) => runtime.connected.includes(p.id)).map((p) => p.scorerId)
   const ids = [...new Set([...on, ...answered])].filter((id) => !p.among || p.among.includes(id))
   return (

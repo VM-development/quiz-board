@@ -3,14 +3,11 @@ import { Glass } from '../glass/Glass'
 import type { ClientMsg, Runtime } from '@quiz/shared'
 
 type HostRuntime = NonNullable<Runtime['host']>
-type Security = 'WPA' | 'WEP' | 'nopass'
 
 export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: ClientMsg) => void }) {
   const st = host.settings
   const [ssid, setSsid] = useState(st.wifi?.ssid ?? '')
   const [password, setPassword] = useState(st.wifi?.password ?? '')
-  const [security, setSecurity] = useState<Security>(st.wifi?.security ?? 'WPA')
-  const [hidden, setHidden] = useState(st.wifi?.hidden ?? false)
   const [lanIp, setLanIp] = useState(host.lanIp)
   const [pin, setPin] = useState(st.hostPin ?? '')
   const [captive, setCaptive] = useState(st.captivePortal.enabled)
@@ -26,7 +23,7 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
       type: 'settings',
       patch: {
         lanIp,
-        wifi: ssid.trim() ? { ssid: ssid.trim(), password: security === 'nopass' ? '' : password, security, hidden } : null,
+        wifi: ssid.trim() ? { ssid: ssid.trim(), password } : null,
         hostPin: pin.trim() || null,
         captivePortal: { enabled: captive, markOnlineAfterJoin: online },
         glass: { tier: glassTier, highContrast, theme },
@@ -48,17 +45,6 @@ export function SettingsForm({ host, send }: { host: HostRuntime; send: (m: Clie
         <label>
           Password
           <input value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label>
-          Security
-          <select value={security} onChange={(e) => setSecurity(e.target.value as Security)}>
-            <option value="WPA">WPA/WPA2/WPA3</option>
-            <option value="WEP">WEP</option>
-            <option value="nopass">None</option>
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Hidden network
         </label>
       </fieldset>
       <fieldset>

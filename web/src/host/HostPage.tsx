@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { PALETTES, gameProblems, type EventPayload } from '@quiz/shared'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
+import { LangProvider, pickLang, useT } from '../i18n'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
 import { readPin, savePin } from './pin'
@@ -16,6 +17,7 @@ import './host.css'
 import './library/library.css'
 
 function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => void }) {
+  const { lang } = useT()
   const [pin, setPin] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -26,7 +28,7 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
       <Glass variant="panel" as="form" onSubmit={submit} className="pin">
         <h1>Host PIN</h1>
         <input value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value)} autoFocus />
-        {wrong && <p className="warn">{errorText('bad-pin')}</p>}
+        {wrong && <p className="warn">{errorText('bad-pin', lang)}</p>}
         <Glass variant="button" as="button" type="submit" pressable>
           Open host screen
         </Glass>
@@ -60,6 +62,7 @@ export function HostPage() {
   const anyway = useRef<HTMLElement>(null)
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
+  const lang = pickLang(s.runtime?.lang)
   const phase = s.view?.role === 'host' ? s.view.state.phase : undefined
   useEffect(() => {
     if (phase !== 'lobby') setConfirmStart(false)
@@ -77,7 +80,7 @@ export function HostPage() {
 
   const shell = (node: ReactNode) => (
     <GlassShell settings={s.runtime?.glass} palette={PALETTES[0]}>
-      {node}
+      <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
     </GlassShell>
   )
 
@@ -96,7 +99,7 @@ export function HostPage() {
     return shell(
       <main className="center">
         <Glass variant="card">
-          <h1>{errorText(code)}</h1>
+          <h1>{errorText(code, lang)}</h1>
         </Glass>
       </main>,
     )
@@ -171,7 +174,7 @@ export function HostPage() {
       )}
       {err && err !== hidden && (
         <Glass variant="pill" className="warn">
-          {errorText(err.code)}
+          {errorText(err.code, lang)}
         </Glass>
       )}
       {tab === 'edit' ? (
