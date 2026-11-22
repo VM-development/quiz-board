@@ -50,20 +50,22 @@ describe('t', () => {
     expect(t('en', 'phone.timeUp')).toBe("Time's up")
   })
   it('a plural entry gives its "other" form', () => {
-    expect(t('uk', 'board.answered', { done: 1, total: 3 })).toBe('Відповіли 1 з 3 гравця')
+    expect(t('uk', 'common.players', { count: 1.5 })).toBe('1.5 гравця')
     expect(t('en', 'board.answered', { done: 1, total: 3 })).toBe('1/3 answered')
   })
 })
 
 describe('tp', () => {
-  const uk = (total: number) => tp('uk', 'board.answered', total, { done: 1, total })
+  const uk = (n: number) => tp('uk', 'common.players', n)
   it('Ukrainian one / few / many', () => {
-    expect(uk(1)).toBe('Відповіли 1 з 1 гравця')
-    expect(uk(21)).toBe('Відповіли 1 з 21 гравця')
-    expect(uk(2)).toBe('Відповіли 1 з 2 гравців')
-    expect(uk(22)).toBe('Відповіли 1 з 22 гравців')
-    expect(uk(5)).toBe('Відповіли 1 з 5 гравців')
-    expect(uk(11)).toBe('Відповіли 1 з 11 гравців')
+    expect(uk(1)).toBe('1 гравець')
+    expect(uk(21)).toBe('21 гравець')
+    expect(uk(2)).toBe('2 гравці')
+    expect(uk(22)).toBe('22 гравці')
+    expect(uk(5)).toBe('5 гравців')
+    expect(uk(11)).toBe('11 гравців')
+    expect(tp('en', 'common.players', 1)).toBe('1 player')
+    expect(tp('en', 'common.players', 2)).toBe('2 players')
   })
   it('English, and a plain string entry', () => {
     expect(tp('en', 'board.answered', 1, { done: 0, total: 1 })).toBe('0/1 answered')
