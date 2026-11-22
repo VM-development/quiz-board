@@ -20,7 +20,8 @@
   aspect-ratio: 16 / 7; display: grid; place-items: center;
   font-size: 6vh; font-weight: 800; font-variant-numeric: tabular-nums;
 }
-.b-tile.played { --a: 8%; }
+.b-tile.played { --a: 8%; container-type: size; }
+.b-tile.played img { height: 60cqh; max-width: 80cqw; object-fit: contain; }
 
 .b-scores { margin-top: auto; width: 100%; font-size: 3vh; }
 .b-scores .g-scores { justify-content: center; gap: 1vh 1vw; }

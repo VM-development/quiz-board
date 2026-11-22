@@ -1,4 +1,5 @@
 import { useEffect, useState, type InputHTMLAttributes } from 'react'
+import { ImageField } from './ImageField'
 import type { Settings } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { useT } from '../i18n'
@@ -39,7 +40,7 @@ export function Num({ value, min, max = Number.MAX_SAFE_INTEGER, int = true, onC
 }
 
 /** Every field of the game's `Settings` (spec §7). */
-export function GameSettingsForm({ settings: s, readOnly, onChange }: { settings: Settings; readOnly: boolean; onChange: (patch: Partial<Settings>) => void }) {
+export function GameSettingsForm({ gameId, settings: s, readOnly, onChange }: { gameId: string; settings: Settings; readOnly: boolean; onChange: (patch: Partial<Settings>) => void }) {
   const { t } = useT()
   return (
     <Glass variant="panel" as="section" className="ed-settings" aria-label={t('editor.settings')}>
@@ -62,6 +63,7 @@ export function GameSettingsForm({ settings: s, readOnly, onChange }: { settings
         <label className="check">
           <input type="checkbox" checked={s.teamMode} onChange={(e) => onChange({ teamMode: e.target.checked })} /> {t('editor.set.teamMode')}
         </label>
+        <ImageField gameId={gameId} value={s.playedImage} readOnly={readOnly} label={t('editor.set.playedImage')} onChange={(playedImage) => onChange({ playedImage })} />
       </fieldset>
       <fieldset disabled={readOnly}>
         <legend>{t('editor.set.newClues')}</legend>
