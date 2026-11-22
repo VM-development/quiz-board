@@ -1,9 +1,11 @@
 import { choiceModeOf, findClue, scorerOf, viewFor, type EventPayload, type HostView, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { BuzzPills } from '../ui/BuzzPills'
+import { useT } from '../i18n'
 import { Act, type Send } from './CluePanel'
 
 function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId: string }) {
+  const { t } = useT()
   const a = { view, send }
   const scorerId = scorerOf(view.game, view.state, playerId)
   const verdict = view.state.current?.judgments[scorerId]
@@ -11,10 +13,10 @@ function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId:
   const cmd = (correct: boolean): EventPayload => (verdict === undefined ? { type: correct ? 'correct' : 'wrong', playerId } : { type: 'judgeOverride', scorerId, correct })
   return (
     <span className="h-judge">
-      <Act {...a} cmd={cmd(true)} off={verdict === true} testId={`judge-correct-${playerId}`} label="Correct">
+      <Act {...a} cmd={cmd(true)} off={verdict === true} testId={`judge-correct-${playerId}`} label={t('host.correct')}>
         ✓
       </Act>
-      <Act {...a} cmd={cmd(false)} off={verdict === false} testId={`judge-wrong-${playerId}`} label="Wrong">
+      <Act {...a} cmd={cmd(false)} off={verdict === false} testId={`judge-wrong-${playerId}`} label={t('host.wrong')}>
         ✗
       </Act>
     </span>
@@ -23,6 +25,7 @@ function Judge({ view, send, playerId }: { view: HostView; send: Send; playerId:
 
 /** Buzz order with judging (spec §5.4, §5.5); a Daily Double has no queue, so its player is judged here directly. */
 export function QueuePanel({ view, send, testIds = true }: { view: HostView; send: Send; testIds?: boolean }) {
+  const { t } = useT()
   const { game, state } = view
   const run = state.current
   const clue = run ? findClue(game, run.clueId)?.clue : undefined
@@ -33,8 +36,8 @@ export function QueuePanel({ view, send, testIds = true }: { view: HostView; sen
     const p = players.find((x) => x.id === run.ddPlayerId)
     const verdict = run.judgments[scorerOf(game, state, run.ddPlayerId)]
     return (
-      <Glass variant="panel" as="section" className="h-queue" aria-label="Daily Double">
-        <h2>Daily Double</h2>
+      <Glass variant="panel" as="section" className="h-queue" aria-label={t('host.dd')}>
+        <h2>{t('host.dd')}</h2>
         <Glass variant="pill" tint={p?.color} className="g-pill" data-testid={testIds ? `buzz-pill-${run.ddPlayerId}` : undefined}>
           <span>{p?.name ?? '?'}</span>
           {verdict !== undefined && <span className="g-icon">{verdict ? '✓' : '✗'}</span>}
@@ -45,10 +48,12 @@ export function QueuePanel({ view, send, testIds = true }: { view: HostView; sen
   }
   const q = run.queue
   return (
-    <Glass variant="panel" as="section" className="h-queue" aria-label="Buzz order">
-      <h2>Buzz order {run.buzzOpen ? <small className="muted">· open</small> : null}</h2>
+    <Glass variant="panel" as="section" className="h-queue" aria-label={t('host.buzzOrder')}>
+      <h2>
+        {t('host.buzzOrder')} {run.buzzOpen ? <small className="muted">· {t('host.buzzOpen')}</small> : null}
+      </h2>
       {q.length === 0 ? (
-        <p className="muted">{run.buzzOpen ? 'Waiting for buzzes…' : 'Buzzers closed'}</p>
+        <p className="muted">{t(run.buzzOpen ? 'host.waitingBuzzes' : 'host.buzzersClosed')}</p>
       ) : (
         <BuzzPills queue={q} players={players} judgments={run.judgments} showTies testIds={testIds}>
           {(e) => {
@@ -57,8 +62,8 @@ export function QueuePanel({ view, send, testIds = true }: { view: HostView; sen
             const canSwap = prev && !(prev.scorerId in run.judgments) && !(e.scorerId in run.judgments)
             return (
               <>
-                <small className="h-unc">±{Math.round(e.uncertaintyMs)} ms</small>
-                {e.late && <small className="h-badge">late</small>}
+                <small className="h-unc">±{t('host.ms', { n: Math.round(e.uncertaintyMs) })}</small>
+                {e.late && <small className="h-badge">{t('host.late')}</small>}
                 <Judge view={view} send={send} playerId={e.playerId} />
                 {canSwap && (
                   <Act
@@ -66,7 +71,7 @@ export function QueuePanel({ view, send, testIds = true }: { view: HostView; sen
                     send={send}
                     cmd={{ type: 'buzzSwap', a: prev.playerId, b: e.playerId }}
                     testId={`swap-${e.playerId}`}
-                    label={`Swap with ${players.find((x) => x.id === prev.playerId)?.name ?? 'the one above'}`}
+                    label={t('host.swapWith', { name: players.find((x) => x.id === prev.playerId)?.name ?? t('host.swapAbove') })}
                   >
                     ⇅
                   </Act>

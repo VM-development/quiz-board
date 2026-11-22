@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import { blankFinal, clueProblems, removeCategory, renameCategory, setFinal, type Game } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
+import { problemText } from './text'
 import { hasContent } from './StructureBar'
-
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 /** The board as an editor (spec §8): round tabs, renamable categories, value tiles with badges, the final round tile. */
 export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelect }: {
@@ -15,28 +15,29 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
   onRound: (ri: number) => void
   onSelect: (id: string | null) => void
 }) {
+  const { t, tp } = useT()
   const round = game.rounds[ri]!
   const rows = Math.max(0, ...round.categories.map((c) => c.clues.length))
   const finalProblems = game.final ? clueProblems(game.final) : []
 
   const delCategory = (ci: number) => {
     const c = round.categories[ci]!
-    if (hasContent(c.clues) && !confirm(`Remove the category "${c.name}" and its clues?`)) return
+    if (hasContent(c.clues) && !confirm(t('editor.confirmCategory', { name: c.name }))) return
     onChange(removeCategory(game, ri, ci))
   }
   const delFinal = () => {
     const f = game.final!
-    if ((f.category.trim() || f.question.text.trim() || f.answer.text.trim()) && !confirm('Remove the final round?')) return
+    if ((f.category.trim() || f.question.text.trim() || f.answer.text.trim()) && !confirm(t('editor.confirmFinal'))) return
     if (sel === 'final') onSelect(null)
     onChange(setFinal(game, undefined))
   }
 
   return (
-    <Glass variant="panel" as="section" className="ed-board" aria-label="Board">
-      <div className="ed-rounds" role="group" aria-label="Rounds">
+    <Glass variant="panel" as="section" className="ed-board" aria-label={t('editor.board')}>
+      <div className="ed-rounds" role="group" aria-label={t('editor.rounds')}>
         {game.rounds.map((r, i) => (
           <Glass key={r.id} variant="button" as="button" pressable aria-pressed={i === ri} className="ed-round" onClick={() => onRound(i)}>
-            {r.name || `Round ${i + 1}`}
+            {r.name || t('editor.roundN', { n: i + 1 })}
           </Glass>
         ))}
       </div>
@@ -44,14 +45,14 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
         {round.categories.map((c, ci) => (
           <Glass key={c.id} variant="tile" className="ed-cat">
             <input
-              aria-label={`Category ${ci + 1} name`}
+              aria-label={t('editor.categoryName', { n: ci + 1 })}
               data-testid={`editor-category-${ci}`}
               value={c.name}
               disabled={readOnly}
               onChange={(e) => onChange(renameCategory(game, ri, ci, e.target.value))}
             />
             {!readOnly && round.categories.length > 1 && (
-              <Glass variant="button" as="button" pressable className="ed-x" aria-label={`Remove category ${c.name || ci + 1}`} onClick={() => delCategory(ci)}>
+              <Glass variant="button" as="button" pressable className="ed-x" aria-label={t('editor.removeCategoryN', { name: c.name || ci + 1 })} onClick={() => delCategory(ci)}>
                 ×
               </Glass>
             )}
@@ -71,15 +72,15 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
                 className="ed-tile"
                 aria-pressed={sel === x.id}
                 data-testid={`editor-tile-${x.id}`}
-                aria-label={`${c.name} ${x.value}${x.kind === 'choice' ? ', multiple choice' : ''}${x.dailyDouble ? ', Daily Double' : ''}${problems.length ? `, ${plural(problems.length, 'problem')}: ${problems.join('; ')}` : ''}`}
+                aria-label={`${c.name} ${x.value}${x.kind === 'choice' ? `, ${t('editor.tile.mc')}` : ''}${x.dailyDouble ? `, ${t('editor.tile.dd')}` : ''}${problems.length ? `, ${tp('editor.tile.problems', problems.length, { list: problems.map((p) => problemText(t, p)).join('; ') })}` : ''}`}
                 onClick={() => onSelect(x.id)}
               >
                 {x.value}
                 <span className="ed-badges">
-                  {x.dailyDouble && <small className="ed-badge">DD</small>}
-                  {x.kind === 'choice' && <small className="ed-badge">MC</small>}
+                  {x.dailyDouble && <small className="ed-badge" title={t('editor.tile.dd')}>{t('editor.badge.dd')}</small>}
+                  {x.kind === 'choice' && <small className="ed-badge" title={t('editor.tile.mc')}>{t('editor.badge.mc')}</small>}
                   {problems.length > 0 && (
-                    <small className="ed-badge ed-warn" title={problems.join('\n')} data-testid={`editor-warn-${x.id}`}>
+                    <small className="ed-badge ed-warn" title={problems.map((p) => problemText(t, p)).join('\n')} data-testid={`editor-warn-${x.id}`}>
                       ! {problems.length}
                     </small>
                   )}
@@ -99,21 +100,21 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
               className="ed-final"
               aria-pressed={sel === 'final'}
               data-testid="editor-final"
-              aria-label={`Final round${game.final.category ? `: ${game.final.category}` : ''}${finalProblems.length ? `, ${plural(finalProblems.length, 'problem')}: ${finalProblems.join('; ')}` : ''}`}
+              aria-label={`${game.final.category ? t('editor.finalCat', { category: game.final.category }) : t('editor.final')}${finalProblems.length ? `, ${tp('editor.tile.problems', finalProblems.length, { list: finalProblems.map((p) => problemText(t, p)).join('; ') })}` : ''}`}
               onClick={() => onSelect('final')}
             >
-              Final round{game.final.category && `: ${game.final.category}`}
+              {game.final.category ? t('editor.finalCat', { category: game.final.category }) : t('editor.final')}
               <span className="ed-badges">
-                {game.final.kind === 'choice' && <small className="ed-badge">MC</small>}
+                {game.final.kind === 'choice' && <small className="ed-badge" title={t('editor.tile.mc')}>{t('editor.badge.mc')}</small>}
                 {finalProblems.length > 0 && (
-                  <small className="ed-badge ed-warn" title={finalProblems.join('\n')} data-testid="editor-warn-final">
+                  <small className="ed-badge ed-warn" title={finalProblems.map((p) => problemText(t, p)).join('\n')} data-testid="editor-warn-final">
                     ! {finalProblems.length}
                   </small>
                 )}
               </span>
             </Glass>
             <Glass variant="button" as="button" pressable disabled={readOnly} onClick={delFinal}>
-              Remove final round
+              {t('editor.removeFinal')}
             </Glass>
           </>
         ) : (
@@ -128,7 +129,7 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
               onSelect('final')
             }}
           >
-            Add final round
+            {t('editor.addFinal')}
           </Glass>
         )}
       </div>

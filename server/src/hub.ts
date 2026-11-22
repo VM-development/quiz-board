@@ -14,7 +14,6 @@ import {
   reduce,
   undoTarget,
   viewFor,
-  wifiQrString,
   type AppSettings,
   type CaptiveStatus,
   type ClientMsg,
@@ -71,8 +70,8 @@ export function pinCheck(
 interface SharedRuntime {
   ips: string[]
   lanIp: string
-  wifiQr: string | null
-  base: Omit<Runtime, 'wifiQr' | 'lockedUntil' | 'host'>
+  wifi: Runtime['wifi']
+  base: Omit<Runtime, 'wifi' | 'lockedUntil' | 'host'>
 }
 
 /** A dropped phone (Wi-Fi blip, screen lock) is not waited for forever, but not written off at once either. */
@@ -319,10 +318,11 @@ export class Hub {
     return {
       ips,
       lanIp,
-      wifiQr: this.settings.wifi ? wifiQrString(this.settings.wifi) : null,
+      wifi: this.settings.wifi ? { ssid: this.settings.wifi.ssid, password: this.settings.wifi.password } : null,
       base: {
         bootId: this.bootId,
         roomCode: this.session.roomCode,
+        lang: this.settings.language,
         joinUrl: `http://${lanIp}:${this.port()}/play?room=${this.session.roomCode}`,
         connected: this.connectedIds(),
         buzz: { openAt: this.buzzer.openAt, optionsShownAt: this.buzzer.optionsShownAt },
@@ -335,7 +335,7 @@ export class Hub {
   private runtime(c: Client, sh: SharedRuntime): Runtime {
     const rt: Runtime = {
       ...sh.base,
-      wifiQr: c.role !== 'player' ? sh.wifiQr : null,
+      wifi: c.role !== 'player' ? sh.wifi : null,
       lockedUntil: c.playerId ? this.buzzer.lockedUntilFor(c.playerId) : null,
     }
     if (c.role === 'host')
@@ -434,7 +434,7 @@ export class Hub {
       case 'cmd':
         return c.role === 'host' ? this.command(ws, m.cmd) : this.error(ws, 'host-only')
       case 'settings':
-        return c.role === 'host' ? this.updateSettings(m.patch) : this.error(ws, 'host-only')
+        return c.role === 'host' ? this.updateSettings(ws, m.patch) : this.error(ws, 'host-only')
       default: {
         const _exhaustive: never = m
         return _exhaustive
@@ -548,8 +548,11 @@ export class Hub {
     this.settings = next
   }
 
-  private updateSettings(patch: SettingsPatch): void {
+  /** A language change outside the lobby refuses the whole patch: every screen switches at once, so not mid-game. */
+  private updateSettings(ws: WebSocket, patch: SettingsPatch): void {
+    if (patch.language && patch.language !== this.settings.language && this.state.phase !== 'lobby') return this.error(ws, 'locked-language')
     const next: AppSettings = { ...this.settings }
+    if (patch.language) next.language = patch.language
     if (patch.lanIp !== undefined) next.lanIp = patch.lanIp
     if (patch.wifi === null) delete next.wifi
     else if (patch.wifi) next.wifi = patch.wifi

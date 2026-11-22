@@ -10,18 +10,26 @@ import { StylePage } from './style/StylePage'
 import './app.css'
 import { BoardPage } from './board/BoardPage'
 import { HostPage } from './host/HostPage'
+import { LangProvider, useT } from './i18n'
 import { PlayPage } from './play/PlayPage'
 
-function Home() {
+function HomeBody() {
+  const { t } = useT()
   return (
     <main className="center">
-      <h1>Quiz Board</h1>
+      <h1>{t('common.appName')}</h1>
       <p>
-        <a href="/host">Host screen</a> · <a href="/board">Board (TV)</a>
+        <a href="/host">{t('common.hostScreen')}</a> · <a href="/board">{t('common.boardTv')}</a>
       </p>
     </main>
   )
 }
+
+const Home = () => (
+  <LangProvider lang={undefined}>
+    <HomeBody />
+  </LangProvider>
+)
 
 const path = location.pathname
 const page =

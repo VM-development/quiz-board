@@ -65,19 +65,19 @@ describe('csvToRound', () => {
       'Cat,100,open,,A,,',
     ].join('\n')
     expect(csvToRound(bad).errors).toEqual([
-      'line 2: category is empty',
-      'line 3: value "abc" is not a whole number',
-      'line 4: correct letter D but only 3 options',
-      'line 5: type must be open or choice',
-      'line 6: choice needs 2–6 non-empty options',
-      'line 7: question is empty',
+      { code: 'no-category', line: 2 },
+      { code: 'bad-value', line: 3, value: 'abc' },
+      { code: 'bad-correct', line: 4, value: 'D', count: 3 },
+      { code: 'bad-type', line: 5 },
+      { code: 'bad-options', line: 6 },
+      { code: 'no-question', line: 7 },
     ])
     expect(csvToRound(bad).round).toBeNull()
   })
 
   it('rejects a wrong header and empty files', () => {
-    expect(csvToRound('a,b,c\n1,2,3').errors[0]).toMatch(/^line 1: header must be category,value,type/)
-    expect(csvToRound('').errors).toEqual(['empty file'])
+    expect(csvToRound('a,b,c\n1,2,3').errors).toEqual([{ code: 'header', line: 1 }])
+    expect(csvToRound('').errors).toEqual([{ code: 'empty-file' }])
   })
 })
 
@@ -111,7 +111,7 @@ describe('csv M6 fixes', () => {
   })
   it('csvToRound reports the physical line after a multi-line quoted field', () => {
     const csv = [head, 'A,100,open,"two\nlines",x,,', 'B,abc,open,q,a,,'].join('\n')
-    expect(csvToRound(csv).errors).toEqual(['line 4: value "abc" is not a whole number'])
+    expect(csvToRound(csv).errors).toEqual([{ code: 'bad-value', line: 4, value: 'abc' }])
   })
   it('round-trips option text containing | and \\', () => {
     const round: Round = {
@@ -172,6 +172,6 @@ describe('csv M6 fixes', () => {
     expect(parseCsvRows('"x\r\ny",1\r\nnext,2').map((r) => r.line)).toEqual([1, 3])
   })
   it('header only is an error', () => {
-    expect(csvToRound(head + '\n')).toEqual({ round: null, errors: ['no clues: add rows under the header'] })
+    expect(csvToRound(head + '\n')).toEqual({ round: null, errors: [{ code: 'no-rows' }] })
   })
 })

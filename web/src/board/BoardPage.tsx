@@ -1,12 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { paletteForRound, viewFor, type PublicView } from '@quiz/shared'
+import { paletteForRound, t, viewFor, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
 import { HostDock } from '../host/HostDock'
 import { readPin } from '../host/pin'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
+import { LangProvider, pickLang } from '../i18n'
 import { ScoreStrip } from '../ui/ScoreStrip'
 import './board.css'
 import { ClueCard } from './ClueCard'
@@ -88,14 +89,14 @@ export function BoardPage({ host }: { host: boolean }) {
   const view = useMorph(pub)
   const shell = (node: ReactNode) => (
     <GlassShell settings={s.runtime?.glass} palette={paletteForRound(view?.roundIndex ?? 0)} onStepDown={host ? undefined : onStepDown}>
-      {node}
+      <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
     </GlassShell>
   )
   if (s.status === 'refused')
     return shell(
       <main className="center">
         <Glass variant="card">
-          <h1>{errorText(s.error?.code)}</h1>
+          <h1>{errorText(s.error?.code, pickLang(s.runtime?.lang))}</h1>
         </Glass>
       </main>,
     )
@@ -103,7 +104,7 @@ export function BoardPage({ host }: { host: boolean }) {
     return shell(
       <main className="center">
         <Glass variant="pill" as="p">
-          Connecting…
+          {t(pickLang(s.runtime?.lang), 'board.connecting')}
         </Glass>
       </main>,
     )

@@ -77,10 +77,10 @@ No second display? Open `http://localhost:4000/board?host=1` on the Mac. It is t
 
 ## Players joining
 
-The board's lobby shows two QR codes.
+The board's lobby shows two steps.
 
-1. Wi-Fi code (large): joins the quiz network. You enter the network name and password in Settings first.
-2. Play code (small): opens the join page. The address is printed under it too.
+1. Wi-Fi: the network name and password, as text. Players type them in their phone's Wi-Fi settings. You enter them in Settings first (Play tab, "Wi-Fi for players"). There is no Wi-Fi QR code.
+2. Play code: a QR code that opens the join page. The address and room code are printed under it too.
 
 Tell players: Airplane mode on, then Wi-Fi on, then scan. This stops the phone from jumping to mobile data. On Android, answer "Stay connected?" with Yes.
 
@@ -88,17 +88,21 @@ Then each player types a name and picks a colour. Tip for players: turn off auto
 
 Captive portal (experimental, off by default):
 
-- What it does: after the Wi-Fi scan, the phone shows its Wi-Fi sign-in sheet with the join page in it, so players skip the second code.
+- What it does: after joining the Wi-Fi, the phone shows its Wi-Fi sign-in sheet with the join page in it, so players skip the Play code.
 - It needs the router's DNS set to the Mac, and ports 53 and 80.
-- To turn it on: Play tab, Settings, tick "Open the join page after the Wi-Fi scan", save, then restart Quiz Board (Ctrl+C in the Terminal window, then double-click `Start Quiz.command` again). The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
+- To turn it on: Play tab, Settings, tick "Open the join page after joining the Wi-Fi", save, then restart Quiz Board (Ctrl+C in the Terminal window, then double-click `Start Quiz.command` again). The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
 - "Report 'online' to phones that joined" tries to keep phones on Wi-Fi instead of mobile data.
 - Do not rely on it until you have run the phone test in `docs/captive-portal-test.md`. Joining with the Play code always works.
+
+## Language
+
+The app is in Ukrainian by default. To switch to English, open the host screen, Play tab, Settings, and pick English under "Мова / Language" before the game starts. It applies at once to every screen: host, board and phones. Once the game has started the choice is locked; to change it later, use "Reset board and scores" in the Library tab. Your questions, answers and player names are shown as you typed them.
 
 ## Running the game
 
 The host screen has three tabs: Play, Edit and Library.
 
-- Play: before the game it shows players, the Buzzer Test, and Settings (Wi-Fi, address, host PIN, captive portal, look). During the game it shows the grid, the current clue, the buzz queue and the scores.
+- Play: before the game it shows players, the Buzzer Test, and Settings (language, Wi-Fi, address, host PIN, captive portal, look). During the game it shows the grid, the current clue, the buzz queue and the scores.
 - Edit: the game editor (see Making a game).
 - Library: your games.
 

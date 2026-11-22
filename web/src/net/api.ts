@@ -1,4 +1,4 @@
-import type { Game, GameSummary } from '@quiz/shared'
+import { hasKey, t, type Game, type GameSummary, type Lang, type MsgKey } from '@quiz/shared'
 import { readPin } from '../host/pin'
 
 /** A refused API call: the HTTP status plus the server's `{ error, issues? }`. */
@@ -12,26 +12,20 @@ export class ApiError extends Error {
   }
 }
 
-const API_TEXT: Record<string, string> = {
-  locked: 'The game has started. Reset board and scores to edit it.',
-  phase: 'Only possible in the lobby or on the podium.',
-  active: 'The active game cannot be deleted.',
-  invalid: 'That file or game is not valid.',
-  'not-found': 'That game no longer exists.',
-  'too-large': 'That file is too large.',
-  type: 'That file type is not supported.',
-  origin: 'Request refused: open the host page from the quiz Mac or its own address.',
-  'bad-pin': 'Wrong host PIN.',
-  'pin-required': 'Enter the host PIN.',
+/** 'error.api.<code>' where the API means something else than the same WebSocket code, else 'error.<code>'. */
+const apiKey = (code: string): MsgKey => {
+  const api = `error.api.${code}`
+  const plain = `error.${code}`
+  return hasKey(api) ? api : hasKey(plain) ? plain : 'error.unknown'
 }
 
 /** A readable sentence for a failed API call (or anything else thrown). */
-export const apiErrorText = (e: unknown): string =>
+export const apiErrorText = (e: unknown, lang: Lang): string =>
   e instanceof ApiError
-    ? (API_TEXT[e.error] ?? 'Something went wrong. Please try again.') + (e.issues.length ? ' ' + e.issues.join('; ') : '')
+    ? t(lang, apiKey(e.error)) + (e.issues.length ? ' ' + e.issues.join('; ') : '')
     : e instanceof Error && e.message // our own messages (e.g. "Unsupported image format") are readable
       ? e.message
-      : 'Something went wrong. Please try again.'
+      : t(lang, 'error.unknown')
 
 async function call(method: string, path: string, body?: Blob | object): Promise<Response> {
   const headers: Record<string, string> = {}

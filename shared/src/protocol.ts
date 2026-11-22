@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AppSettingsSchema, EventPayloadSchema, IdSchema, type AppSettings, type Id } from './types'
+import type { Lang } from './i18n'
 import type { Role, View } from './view'
 
 export const PROTOCOL_VERSION = 1
@@ -8,7 +9,8 @@ const num = () => z.number().finite()
 
 export const SettingsPatchSchema = z.object({
   lanIp: z.string().max(64).optional(),
-  wifi: AppSettingsSchema.shape.wifi.unwrap().nullable().optional(),
+  language: AppSettingsSchema.shape.language.removeDefault().optional(),
+  wifi: z.object({ ssid: z.string(), password: z.string() }).nullable().optional(),
   hostPin: z.string().min(4).max(32).nullable().optional(),
   captivePortal: z.object({ enabled: z.boolean(), markOnlineAfterJoin: z.boolean() }).optional(),
   glass: z
@@ -66,13 +68,14 @@ export interface TestPress {
 
 /**
  * Live, non-event facts sent next to every view. All times are server milliseconds (the server's performance clock).
- * `wifiQr` goes to board and host only; `lockedUntil` is the receiving player's own early-buzz lockout; `host` to the host only.
+ * `wifi` goes to board and host only; `lockedUntil` is the receiving player's own early-buzz lockout; `host` to the host only.
  */
 export interface Runtime {
   bootId: string
   roomCode: string
   joinUrl: string
-  wifiQr: string | null
+  lang: Lang
+  wifi: { ssid: string; password: string } | null
   connected: Id[]
   buzz: { openAt: number | null; optionsShownAt: number | null }
   lockedUntil: number | null

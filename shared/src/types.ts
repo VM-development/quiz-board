@@ -78,14 +78,8 @@ export type Game = z.infer<typeof GameSchema>
 export const AppSettingsSchema = z.object({
   port: z.number().int().min(1).max(65535).default(4000),
   lanIp: z.string().optional(),
-  wifi: z
-    .object({
-      ssid: z.string(),
-      password: z.string(),
-      security: z.enum(['WPA', 'WEP', 'nopass']),
-      hidden: z.boolean().optional(),
-    })
-    .optional(),
+  language: z.enum(['uk', 'en']).default('uk'),
+  wifi: z.object({ ssid: z.string(), password: z.string() }).optional(), // old security/hidden fields are stripped on load
   hostPin: z.string().optional(),
   glass: z
     .object({

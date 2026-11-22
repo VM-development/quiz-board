@@ -1,28 +1,30 @@
 import { Glass } from '../glass/Glass'
+import { secText, useT } from '../i18n'
 import { buzzLines, type ClientMsg, type Runtime, type State } from '@quiz/shared'
 
 /** Lobby tool: everyone presses; the host sees each phone's timing quality and the press order (spec §5.6). Nothing is scored. */
 export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; send: (m: ClientMsg) => void }) {
+  const { t, lang } = useT()
   const test = rt.buzzTest
   const health = rt.host?.health ?? {}
-  const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? 'Unknown'
+  const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? t('host.unknown')
   const action = (a: 'on' | 'off' | 'arm') => send({ type: 'buzzTest', action: a })
   return (
     <Glass variant="panel" as="section" className="buzzer-test">
-      <h2>Buzzer test</h2>
-      <p className="muted">Everyone presses their buzzer. Check each phone's timing before the game.</p>
+      <h2>{t('host.buzzerTest')}</h2>
+      <p className="muted">{t('host.buzzerTestHint')}</p>
       <div className="row">
         {!test ? (
           <Glass variant="button" as="button" pressable onClick={() => action('on')}>
-            Start buzzer test
+            {t('host.buzzerTestStart')}
           </Glass>
         ) : (
           <>
             <Glass variant="button" as="button" pressable onClick={() => action('arm')}>
-              {test.openAt === null ? 'Open buzzers' : 'New round'}
+              {t(test.openAt === null ? 'host.openBuzzers' : 'host.buzzerTestAgain')}
             </Glass>
             <Glass variant="button" as="button" pressable onClick={() => action('off')}>
-              End test
+              {t('host.buzzerTestEnd')}
             </Glass>
           </>
         )}
@@ -30,11 +32,11 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
       <table className="health-table">
         <thead>
           <tr>
-            <th>Player</th>
-            <th>Round trip</th>
-            <th>Jitter</th>
-            <th>Uncertainty</th>
-            <th>Clock drift (30 s)</th>
+            <th>{t('host.player')}</th>
+            <th>{t('host.rtt')}</th>
+            <th>{t('host.jitter')}</th>
+            <th>{t('host.uncertainty')}</th>
+            <th>{t('host.drift')}</th>
           </tr>
         </thead>
         <tbody>
@@ -45,14 +47,14 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
                 <td>{p.name}</td>
                 {h ? (
                   <>
-                    <td>{h.rttMs} ms</td>
-                    <td>{h.jitterMs} ms</td>
-                    <td>±{h.uncertaintyMs} ms</td>
-                    <td>{h.offsetSpreadMs} ms</td>
+                    <td>{t('host.ms', { n: h.rttMs })}</td>
+                    <td>{t('host.ms', { n: h.jitterMs })}</td>
+                    <td>±{t('host.ms', { n: h.uncertaintyMs })}</td>
+                    <td>{t('host.ms', { n: h.offsetSpreadMs })}</td>
                   </>
                 ) : (
                   <td colSpan={4} className="muted">
-                    no data yet
+                    {t('host.noData')}
                   </td>
                 )}
               </tr>
@@ -64,7 +66,7 @@ export function BuzzerTest({ state, rt, send }: { state: State; rt: Runtime; sen
         <ol className="order">
           {buzzLines(test.presses).map((l) => (
             <li key={l.playerId}>
-              <b>{name(l.playerId)}</b> {l.text}
+              <b>{name(l.playerId)}</b> {secText(t, lang, l.text)}
               {l.tie ? ' ≈' : ''}
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { optionMarks, phoneScreen, type PublicPlayer, type PublicView, type Runtime } from '@quiz/shared'
+import { optionMarks, phoneScreen, type MsgKey, type PublicPlayer, type PublicView, type Runtime } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
 import { GlassShell } from '../glass/GlassProvider'
 import { useAt } from '../net/useAt'
@@ -7,6 +7,7 @@ import { useServer, type ServerClock } from '../net/useServer'
 import { PLAYER_COLORS } from '../ui/colors'
 import { Countdown } from '../ui/Countdown'
 import { errorText } from '../ui/errors'
+import { LangProvider, pickLang, useT } from '../i18n'
 import { BuzzButton } from './BuzzButton'
 import { FinalAnswerForm } from './FinalAnswerForm'
 import { OptionsPanel } from './OptionsPanel'
@@ -14,11 +15,29 @@ import { StatusCard } from './StatusCard'
 import { WagerForm } from './WagerForm'
 import './play.css'
 
-function Center({ text }: { text: string }) {
+function Center({ k, text }: { k?: MsgKey; text?: string }) {
+  const { t } = useT()
   return (
     <main className="phone center">
       <Glass variant="card">
-        <p>{text}</p>
+        <p>{text ?? (k ? t(k) : '')}</p>
+      </Glass>
+    </main>
+  )
+}
+
+function ResumeOffer({ name, onYes, onNo }: { name: string; onYes: () => void; onNo: () => void }) {
+  const { t } = useT()
+  return (
+    <main className="phone center">
+      <Glass variant="card" hero>
+        <h1>{t('phone.resume.title', { name })}</h1>
+        <Glass variant="button" as="button" hero pressable className="big" onClick={onYes}>
+          {t('phone.resume.yes')}
+        </Glass>
+        <button className="link" onClick={onNo}>
+          {t('phone.resume.no')}
+        </button>
       </Glass>
     </main>
   )
@@ -26,6 +45,7 @@ function Center({ text }: { text: string }) {
 
 function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, color: string) => void }) {
   const [name, setName] = useState('')
+  const { lang, t } = useT()
   const [color, setColor] = useState<string>(PLAYER_COLORS[0])
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -34,13 +54,13 @@ function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, co
   return (
     <main className="phone">
       <Glass variant="panel" as="form" className="join" onSubmit={submit}>
-        <h1>Join the quiz</h1>
+        <h1>{t('phone.join.title')}</h1>
         <label>
-          Your name
+          {t('phone.join.name')}
           <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="go" />
         </label>
         <fieldset className="swatches">
-          <legend>Pick a colour</legend>
+          <legend>{t('phone.join.colour')}</legend>
           {PLAYER_COLORS.map((c) => (
             <Glass
               variant="button"
@@ -49,16 +69,16 @@ function JoinForm({ error, onJoin }: { error?: string; onJoin: (name: string, co
               key={c}
               tint={c}
               pressable
-              aria-label={`Colour ${c}`}
+              aria-label={t('phone.join.colourAria', { colour: c })}
               aria-pressed={c === color}
               className="swatch"
               onClick={() => setColor(c)}
             />
           ))}
         </fieldset>
-        {error && <p className="warn">{errorText(error)}</p>}
+        {error && <p className="warn">{errorText(error, lang)}</p>}
         <Glass variant="button" as="button" type="submit" hero pressable className="big" disabled={!name.trim()}>
-          Join
+          {t('phone.join.submit')}
         </Glass>
       </Glass>
     </main>
@@ -74,13 +94,14 @@ function BuzzPanel(props: {
   clock: ServerClock
   error: object | null
   onPress: (pressAt: number) => void
+  t: (key: MsgKey) => string
 }): ReactNode {
-  const { view, rt, meId, color, clock, error, onPress } = props
+  const { view, rt, meId, color, clock, error, onPress, t } = props
   const me = view.players.find((p) => p.id === meId)
   if (!me) return null
   if (rt.buzzTest) {
     const pos = rt.buzzTest.presses.findIndex((p) => p.playerId === meId)
-    const label = pos >= 0 ? `#${pos + 1}` : rt.buzzTest.openAt === null ? 'Buzzer test' : undefined
+    const label = pos >= 0 ? `#${pos + 1}` : rt.buzzTest.openAt === null ? t('phone.buzz.test') : undefined
     return (
       <BuzzButton
         color={color}
@@ -96,20 +117,20 @@ function BuzzPanel(props: {
   }
   const cur = view.current
   if (view.phase !== 'clue' || !cur) return null
-  if (cur.ddPlayerId) return <Glass variant="card" as="p" className="buzz-msg">Daily Double</Glass>
-  if (cur.kind === 'choice' && cur.choiceMode === 'all') return <Glass variant="card" as="p" className="buzz-msg">Look at the TV</Glass>
+  if (cur.ddPlayerId) return <Glass variant="card" as="p" className="buzz-msg">{t('phone.buzz.dd')}</Glass>
+  if (cur.kind === 'choice' && cur.choiceMode === 'all') return <Glass variant="card" as="p" className="buzz-msg">{t('phone.buzz.lookTv')}</Glass>
   const verdict = cur.judgments[me.scorerId]
-  if (verdict === true) return <Glass variant="card" as="p" className="buzz-msg">Correct!</Glass>
+  if (verdict === true) return <Glass variant="card" as="p" className="buzz-msg">{t('phone.buzz.correct')}</Glass>
   if (verdict === false)
     return (
       <Glass variant="card" as="p" className="buzz-msg">
-        Not this time
+        {t('phone.buzz.notThisTime')}
       </Glass>
     )
   const pos = cur.queue.findIndex((q) => q.scorerId === me.scorerId)
   const answering = cur.queue.find((q) => !(q.scorerId in cur.judgments))
   // #1 is only fixed at the lock; until then the order is provisional
-  const label = pos < 0 ? undefined : cur.buzzLocked && answering?.scorerId === me.scorerId ? "You're answering" : `#${pos + 1}`
+  const label = pos < 0 ? undefined : cur.buzzLocked && answering?.scorerId === me.scorerId ? t('phone.youAnswer') : `#${pos + 1}`
   return (
     <BuzzButton
       color={color}
@@ -143,33 +164,23 @@ export function PlayPage() {
 
   const shell = (node: ReactNode) => (
     <GlassShell settings={s.runtime?.glass} maxTier={2}>
-      {node}
+      <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
     </GlassShell>
   )
-  if (!room) return shell(<Center text="Scan the QR code on the TV to join." />)
-  if (s.status === 'kicked') return shell(<Center text="You were removed from this game." />)
-  if (s.status === 'refused') return shell(<Center text={errorText(s.error?.code)} />)
-  if (s.view?.role !== 'player') return shell(<Center text="Connecting…" />)
+  if (!room) return shell(<Center k="phone.scan" />)
+  if (s.status === 'kicked') return shell(<Center k="phone.kicked" />)
+  if (s.status === 'refused') return shell(<Center text={errorText(s.error?.code, pickLang(s.runtime?.lang))} />)
+  if (s.view?.role !== 'player') return shell(<Center k="phone.connecting" />)
 
   const offer = s.resumeOffer
   if (!s.playerId && offer && !declined)
     return shell(
-      <main className="phone center">
-        <Glass variant="card" hero>
-          <h1>Continue as {offer.name}?</h1>
-          <Glass variant="button" as="button" hero pressable className="big" onClick={() => s.send({ type: 'resume', playerId: offer.playerId })}>
-            Yes, that's me
-          </Glass>
-          <button className="link" onClick={() => setDeclined(true)}>
-            No, join as someone new
-          </button>
-        </Glass>
-      </main>,
+      <ResumeOffer name={offer.name} onYes={() => s.send({ type: 'resume', playerId: offer.playerId })} onNo={() => setDeclined(true)} />,
     )
   if (!s.playerId) return shell(<JoinForm error={s.error?.code} onJoin={(name, color) => s.send({ type: 'join', name, color })} />)
 
   const me = s.view.players.find((p) => p.id === s.playerId)
-  if (!me) return shell(<Center text="Connecting…" />)
+  if (!me) return shell(<Center k="phone.connecting" />)
   const shownError = s.error && s.error !== hiddenError ? s.error : null
   return shell(<Joined s={s} view={s.view} me={me} shownError={shownError} />)
 }
@@ -183,6 +194,7 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
   const optionsVisible = useAt(rt?.buzz.optionsShownAt ?? null, clock)
   const score = view.scores[me.scorerId] ?? 0
   const cur = view.current
+  const { t, lang } = useT()
   const screen = phoneScreen(view, optionsVisible)
   const testing = !!rt?.buzzTest
   const err = shownError?.code ?? null
@@ -193,11 +205,11 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
     return (
       <main className="phone joined" style={style}>
         <Glass variant="card" hero tint={me.color} className="me-card">
-          <p className="muted">You're in</p>
+          <p className="muted">{t('phone.lobby.in')}</p>
           <h1>{me.name}</h1>
           <p className="score">{score}</p>
-          <p className="muted">Keep this page open, and turn off auto-lock so your screen stays on.</p>
-          {s.status !== 'open' && <p className="warn">Reconnecting…</p>}
+          <p className="muted">{t('phone.lobby.tip')}</p>
+          {s.status !== 'open' && <p className="warn">{t('phone.reconnecting')}</p>}
         </Glass>
       </main>
     )
@@ -214,9 +226,9 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
 
   let body: ReactNode = null
   if (testing || screen.kind === 'buzz') {
-    body = rt ? BuzzPanel({ view, rt, meId: me.id, color: me.color, clock, error: s.error, onPress: buzz }) : null
-  } else if (screen.kind === 'answering') body = <StatusCard text={`${screen.name} is answering`} />
-  else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={screen.text} />
+    body = rt ? BuzzPanel({ view, rt, meId: me.id, color: me.color, clock, error: s.error, onPress: buzz, t }) : null
+  } else if (screen.kind === 'answering') body = <StatusCard text={t('phone.answering', { name: screen.name })} />
+  else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={t(screen.key)} />
   else if (screen.kind === 'options') {
     const options = cur?.options ?? null
     body = options && cur && (
@@ -231,7 +243,7 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
   else if (screen.kind === 'podium')
     body = (
       <Glass variant="card" hero tint={me.color} className="me-card" data-testid="phone-status">
-        <p className="muted">{screen.place ? `Place ${screen.place}` : 'Thanks for playing'}</p>
+        <p className="muted">{screen.place ? t('phone.podium.place', { place: screen.place }) : t('phone.podium.thanks')}</p>
         <p className="score">{score}</p>
       </Glass>
     )
@@ -249,11 +261,11 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
       <div className="play-body">{body}</div>
       {s.status !== 'open' ? (
         <Glass variant="pill" as="p" className="warn">
-          Reconnecting…
+          {t('phone.reconnecting')}
         </Glass>
       ) : shownError && !(inForm && formErr) ? (
         <Glass variant="pill" as="p" className="warn">
-          {errorText(shownError.code)}
+          {errorText(shownError.code, lang)}
         </Glass>
       ) : (
         <span />

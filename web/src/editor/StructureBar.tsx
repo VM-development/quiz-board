@@ -1,27 +1,30 @@
 import { useRef, useState } from 'react'
-import { addCategory, addCsvRound, addRound, addRow, applyLadder, csvToRound, removeRound, removeRow, renameRound, roundToCsv, type Clue, type Game } from '@quiz/shared'
+import { addCategory, addCsvRound, addRound, addRow, applyLadder, csvToRound, type CsvError, removeRound, removeRow, renameRound, roundToCsv, type Clue, type Game } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { Num } from './GameSettingsForm'
+import { csvErrorText } from './text'
 
 /** True when any of these clues has something typed in: removing them then asks first. */
 export const hasContent = (clues: Clue[]) => clues.some((c) => c.question.text.trim() || c.answer.text.trim() || c.question.image || c.answer.image)
 
 /** Round name, add/remove round and row, add category, value ladder, CSV round import/export (spec §8, §11.4). */
 export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: Game; ri: number; readOnly: boolean; onChange: (f: (g: Game) => Game) => void; onRound: (ri: number) => void }) {
+  const { t } = useT()
   const round = game.rounds[ri]!
   const first = round.categories[0]?.clues ?? []
   const [start, setStart] = useState(first[0]?.value ?? 100)
   const [step, setStep] = useState(first.length > 1 ? first[1]!.value - first[0]!.value : 100)
-  const [csvErrors, setCsvErrors] = useState<string[]>([])
+  const [csvErrors, setCsvErrors] = useState<CsvError[]>([])
   const file = useRef<HTMLInputElement>(null)
 
   const delRound = () => {
-    if (hasContent(round.categories.flatMap((c) => c.clues)) && !confirm(`Remove "${round.name}" and all its clues?`)) return
+    if (hasContent(round.categories.flatMap((c) => c.clues)) && !confirm(t('editor.confirmRound', { name: round.name }))) return
     onChange((g) => removeRound(g, ri))
     onRound(Math.max(0, ri - 1))
   }
   const delRow = () => {
-    if (hasContent(round.categories.map((c) => c.clues.at(-1)!).filter(Boolean)) && !confirm('Remove the last row and its clues?')) return
+    if (hasContent(round.categories.map((c) => c.clues.at(-1)!).filter(Boolean)) && !confirm(t('editor.confirmRow'))) return
     onChange((g) => removeRow(g, ri))
   }
   const importCsv = async (f: File) => {
@@ -41,10 +44,10 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
   }
 
   return (
-    <Glass variant="panel" as="section" className="ed-structure" aria-label="Structure">
+    <Glass variant="panel" as="section" className="ed-structure" aria-label={t('editor.structure')}>
       <fieldset disabled={readOnly} className="ed-row">
         <label className="ed-field ed-grow">
-          Round name
+          {t('editor.roundName')}
           <input value={round.name} onChange={(e) => {
               const name = e.target.value
               onChange((g) => renameRound(g, ri, name))
@@ -54,24 +57,24 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
           onChange(addRound)
           onRound(game.rounds.length)
         }}>
-          Add round
+          {t('editor.addRound')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly || game.rounds.length < 2} onClick={delRound}>
-          Remove round
+          {t('editor.removeRound')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-category" onClick={() => onChange((g) => addCategory(g, ri))}>
-          Add category
+          {t('editor.addCategory')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-row" onClick={() => onChange((g) => addRow(g, ri))}>
-          Add row
+          {t('editor.addRow')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly || first.length < 2} onClick={delRow}>
-          Remove last row
+          {t('editor.removeRow')}
         </Glass>
       </fieldset>
       <div className="ed-row">
         <form
-          aria-label="Value ladder"
+          aria-label={t('editor.ladder')}
           onSubmit={(e) => {
             e.preventDefault()
             onChange((g) => applyLadder(g, ri, start, step))
@@ -79,15 +82,15 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
         >
           <fieldset disabled={readOnly} className="ed-row">
             <label className="ed-field ed-num">
-              First row value
+              {t('editor.ladderStart')}
               <Num value={start} min={0} onChange={setStart} data-testid="editor-ladder-start" />
             </label>
             <label className="ed-field ed-num">
-              Step per row
+              {t('editor.ladderStep')}
               <Num value={step} min={0} onChange={setStep} data-testid="editor-ladder-step" />
             </label>
             <Glass variant="button" as="button" type="submit" pressable data-testid="editor-ladder-apply">
-              Apply values
+              {t('editor.ladderApply')}
             </Glass>
           </fieldset>
         </form>
@@ -105,18 +108,18 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
           }}
         />
         <Glass variant="button" as="button" pressable disabled={readOnly} onClick={() => file.current?.click()}>
-          Import CSV round
+          {t('editor.importCsv')}
         </Glass>
         <Glass variant="button" as="button" pressable onClick={exportCsv}>
-          Export round CSV
+          {t('editor.exportCsv')}
         </Glass>
       </div>
       {csvErrors.length > 0 && (
         <div className="ed-csv-errors" role="alert" data-testid="editor-csv-errors">
-          <p>The CSV was not imported:</p>
+          <p>{t('editor.csv.failed')}</p>
           <ul>
-            {csvErrors.map((e) => (
-              <li key={e}>{e}</li>
+            {csvErrors.map((e, i) => (
+              <li key={i}>{csvErrorText(t, e)}</li>
             ))}
           </ul>
         </div>

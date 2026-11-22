@@ -3,6 +3,7 @@ import type { TimerState } from '@quiz/shared'
 import { useServerNow } from '../net/useAt'
 import type { ServerClock } from '../net/useServer'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { beep } from './beep'
 
 const R = 45
@@ -10,6 +11,7 @@ const C = 2 * Math.PI * R
 
 export function Countdown(p: { timer: TimerState; endsAt: number | null; clock: ServerClock; beep?: boolean; size?: 'board' | 'phone' | 'host' }) {
   const { timer, endsAt, clock } = p
+  const { t } = useT()
   const running = timer.status === 'running'
   const now = useServerNow(clock, running)
   const remainingMs = timer.remainingMs
@@ -30,7 +32,7 @@ export function Countdown(p: { timer: TimerState; endsAt: number | null; clock: 
   if (timer.status === 'idle') return null
   const frac = timer.durationMs > 0 ? Math.min(1, msLeft / timer.durationMs) : 0
   return (
-    <Glass variant="pill" className={`g-countdown g-countdown--${p.size ?? 'board'}`} data-status={timer.status} role="timer" aria-label={`${secs} seconds left`}>
+    <Glass variant="pill" className={`g-countdown g-countdown--${p.size ?? 'board'}`} data-status={timer.status} role="timer" aria-label={t('common.secondsLeft', { n: String(secs) })}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle className="g-ring-track" cx="50" cy="50" r={R} />
         <circle className="g-ring" cx="50" cy="50" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameSummary, HostView } from '@quiz/shared'
 import { api, apiErrorText } from '../../net/api'
 import { Glass } from '../../glass/Glass'
+import { useT } from '../../i18n'
 import './library.css'
 
 export function Library({ view }: { view: HostView }) {
+  const { lang, t, tp } = useT()
   const [games, setGames] = useState<GameSummary[]>([])
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
@@ -13,7 +15,7 @@ export function Library({ view }: { view: HostView }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const canOpen = view.state.phase === 'lobby' || view.state.phase === 'podium'
 
-  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(apiErrorText(e))), [])
+  const refresh = useCallback(() => api.games().then((r) => setGames(r.games), (e) => setError(apiErrorText(e, lang))), [lang])
   useEffect(() => void refresh(), [refresh, view.game.id])
 
   // Runs an action, shows its error inline, refreshes the list afterwards.
@@ -24,7 +26,7 @@ export function Library({ view }: { view: HostView }) {
     try {
       await fn()
     } catch (e) {
-      setError(apiErrorText(e))
+      setError(apiErrorText(e, lang))
     }
     await refresh()
     setBusy(false)
@@ -41,10 +43,10 @@ export function Library({ view }: { view: HostView }) {
 
   const create = () =>
     run(async () => {
-      const title = window.prompt('Title for the new game?', 'New game')
+      const title = window.prompt(t('library.newPrompt'), t('library.newDefault'))
       if (title === null) return
       const { id } = await api.create({ title: title.trim() || undefined })
-      if (canOpen && window.confirm('Open the new game now?')) await api.open(id)
+      if (canOpen && window.confirm(t('library.openNewConfirm'))) await api.open(id)
     })
 
   const stopRename = (id: string) => {
@@ -60,13 +62,13 @@ export function Library({ view }: { view: HostView }) {
 
   return (
     <Glass variant="panel" as="section" className="lib">
-      <h2>Library</h2>
+      <h2>{t('library.title')}</h2>
       <div className="lib-actions">
         <Glass variant="button" as="button" pressable disabled={busy} data-testid="lib-new" onClick={create}>
-          New game
+          {t('library.new')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={busy} onClick={() => fileRef.current?.click()}>
-          Import .quizboard.zip
+          {t('library.import')}
         </Glass>
         <input
           ref={fileRef}
@@ -87,11 +89,11 @@ export function Library({ view }: { view: HostView }) {
           disabled={busy}
           data-testid="lib-reset"
           onClick={() =>
-            window.confirm('Scores go back to 0, players stay joined, the old log is archived. Reset board and scores?') &&
+            window.confirm(t('library.resetConfirm')) &&
             void run(api.reset)
           }
         >
-          Reset board and scores
+          {t('library.reset')}
         </Glass>
       </div>
       {error && (
@@ -101,7 +103,7 @@ export function Library({ view }: { view: HostView }) {
       )}
       <ul className="lib-list">
         {games.map((g) => {
-          const why = g.active ? 'Already the active game' : !canOpen ? 'Only possible in the lobby or on the podium' : ''
+          const why = g.active ? t('library.whyActive') : !canOpen ? t('library.whyPhase') : ''
           return (
             <li key={g.id} data-testid={`lib-row-${g.id}`}>
               <Glass variant="card" className="lib-row">
@@ -114,21 +116,21 @@ export function Library({ view }: { view: HostView }) {
                     }}
                     onKeyDown={(e) => e.key === 'Escape' && stopRename(g.id)}
                   >
-                    <input autoFocus value={renaming.title} onChange={(e) => setRenaming({ id: g.id, title: e.target.value })} aria-label="Game title" />
+                    <input autoFocus value={renaming.title} onChange={(e) => setRenaming({ id: g.id, title: e.target.value })} aria-label={t('library.gameTitle')} />
                     <Glass variant="button" as="button" type="submit" pressable className="lib-btn" disabled={busy}>
-                      Save
+                      {t('library.save')}
                     </Glass>
                     <Glass variant="button" as="button" pressable className="lib-btn" onClick={() => stopRename(g.id)}>
-                      Cancel
+                      {t('library.cancel')}
                     </Glass>
                   </form>
                 ) : (
                   <strong>{g.title}</strong>
                 )}
                 <span className="lib-meta">
-                  {g.rounds} {g.rounds === 1 ? 'round' : 'rounds'} · {g.clues} {g.clues === 1 ? 'clue' : 'clues'}
-                  {g.problems > 0 && <b className="lib-badge"> {g.problems} {g.problems === 1 ? 'clue' : 'clues'} with problems</b>}
-                  {g.active && <b className="lib-badge"> Active</b>}
+                  {tp('library.rounds', g.rounds)} · {tp('library.clues', g.clues)}
+                  {g.problems > 0 && <b className="lib-badge"> {tp('library.problems', g.problems)}</b>}
+                  {g.active && <b className="lib-badge"> {t('library.active')}</b>}
                 </span>
                 <span className="lib-btns">
                   <Glass
@@ -139,12 +141,12 @@ export function Library({ view }: { view: HostView }) {
                     data-testid={`lib-open-${g.id}`}
                     disabled={busy || !!why}
                     aria-describedby={why ? `why-open-${g.id}` : undefined}
-                    onClick={() => window.confirm(`Open "${g.title}"? Players stay joined.`) && void run(() => api.open(g.id))}
+                    onClick={() => window.confirm(t('library.openConfirm', { title: g.title })) && void run(() => api.open(g.id))}
                   >
-                    Open
+                    {t('library.open')}
                   </Glass>
-                  <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-duplicate-${g.id}`} onClick={() => void run(() => api.create({ from: g.id }))}>
-                    Duplicate
+                  <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-duplicate-${g.id}`} onClick={() => void run(() => api.create({ from: g.id, title: t('library.copyTitle', { title: g.title }) }))}>
+                    {t('library.duplicate')}
                   </Glass>
                   <Glass
                     variant="button"
@@ -155,7 +157,7 @@ export function Library({ view }: { view: HostView }) {
                     ref={(el) => void (renameBtn.current[g.id] = el)}
                     onClick={() => setRenaming({ id: g.id, title: g.title })}
                   >
-                    Rename
+                    {t('library.rename')}
                   </Glass>
                   <Glass
                     variant="button"
@@ -171,7 +173,7 @@ export function Library({ view }: { view: HostView }) {
                       })
                     }
                   >
-                    Export
+                    {t('library.export')}
                   </Glass>
                   <Glass
                     variant="button"
@@ -181,15 +183,15 @@ export function Library({ view }: { view: HostView }) {
                     data-testid={`lib-delete-${g.id}`}
                     disabled={busy || g.active}
                     aria-describedby={g.active ? `why-delete-${g.id}` : undefined}
-                    onClick={() => window.confirm(`Move "${g.title}" to trash?`) && void run(() => api.remove(g.id))}
+                    onClick={() => window.confirm(t('library.deleteConfirm', { title: g.title })) && void run(() => api.remove(g.id))}
                   >
-                    Delete
+                    {t('library.delete')}
                   </Glass>
                 </span>
                 {(why || g.active) && (
                   <small className="lib-why">
-                    {why && <span id={`why-open-${g.id}`}>Open: {why}. </span>}
-                    {g.active && <span id={`why-delete-${g.id}`}>Delete: the active game cannot be deleted.</span>}
+                    {why && <span id={`why-open-${g.id}`}>{t('library.whyOpen', { why })} </span>}
+                    {g.active && <span id={`why-delete-${g.id}`}>{t('library.whyDelete')}</span>}
                   </small>
                 )}
               </Glass>

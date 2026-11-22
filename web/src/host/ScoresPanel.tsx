@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
-import { scorerIds, type EventPayload, type HostView, type Runtime, type State } from '@quiz/shared'
+import { scorerIds, type EventPayload, type MsgKey, type HostView, type Runtime, type State } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { PLAYER_COLORS } from '../ui/colors'
 import type { Send } from './CluePanel'
 
@@ -8,15 +9,16 @@ export function scorerInfo(s: State, id: string): { name: string; color: string 
   return s.teams.find((t) => t.id === id) ?? s.players.find((p) => p.id === id) ?? { name: '?', color: '#888888' }
 }
 
-function health(rt: Runtime, id: string): { cls: string; label: string } {
-  if (!rt.connected.includes(id)) return { cls: 'off', label: 'offline' }
+function health(rt: Runtime, id: string): { cls: string; label: MsgKey; ms?: number } {
+  if (!rt.connected.includes(id)) return { cls: 'off', label: 'host.offline' }
   const ms = rt.host?.health[id]?.rttMs
-  if (ms === undefined) return { cls: 'on', label: 'online' }
-  return { cls: ms < 50 ? 'good' : ms < 150 ? 'ok' : 'bad', label: `${ms} ms` }
+  if (ms === undefined) return { cls: 'on', label: 'host.online' }
+  return { cls: ms < 50 ? 'good' : ms < 150 ? 'ok' : 'bad', label: 'host.ms', ms }
 }
 
 /** Players: colour, connection, rename, reorder, merge a duplicate join, kick. Used in the lobby and during the game. */
 export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; send: Send }) {
+  const { t } = useT()
   const cmd = (c: EventPayload) => send({ type: 'cmd', cmd: c })
   const ids = state.players.map((p) => p.id)
   const move = (i: number, d: number) => {
@@ -39,7 +41,7 @@ export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; s
               <tr key={p.id}>
                 <td>
                   <select
-                    aria-label={`Colour for ${p.name}`}
+                    aria-label={t('host.colourFor', { name: p.name })}
                     className="swatch-select"
                     style={{ '--c': p.color } as CSSProperties}
                     value={p.color}
@@ -56,27 +58,27 @@ export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; s
                   {i + 1}. {p.name}
                 </td>
                 <td>
-                  <span className={`dot ${h.cls}`} /> {h.label}
+                  <span className={`dot ${h.cls}`} /> {t(h.label, { n: h.ms ?? '' })}
                 </td>
                 <td>
-                  {btn('↑', () => move(i, -1), { disabled: i === 0, title: 'Move up' })}
-                  {btn('↓', () => move(i, 1), { disabled: i === ids.length - 1, title: 'Move down' })}
-                  {btn('Rename', () => {
-                    const name = window.prompt(`Rename ${p.name}`, p.name)
+                  {btn('↑', () => move(i, -1), { disabled: i === 0, title: t('host.moveUp') })}
+                  {btn('↓', () => move(i, 1), { disabled: i === ids.length - 1, title: t('host.moveDown') })}
+                  {btn(t('host.rename'), () => {
+                    const name = window.prompt(t('host.renamePrompt', { name: p.name }), p.name)
                     if (name && name.trim() !== p.name) cmd({ type: 'playerRename', playerId: p.id, name: name.trim() })
                   })}
                   <select
                     className="h-merge"
-                    aria-label={`Merge ${p.name} into another player`}
+                    aria-label={t('host.mergeLabel', { name: p.name })}
                     value=""
                     disabled={state.players.length < 2}
                     onChange={(e) => {
                       const into = state.players.find((x) => x.id === e.target.value)
-                      if (into && window.confirm(`Merge ${p.name} into ${into.name}? ${p.name}'s points and phone move to ${into.name}.`))
+                      if (into && window.confirm(t('host.mergeConfirm', { from: p.name, into: into.name })))
                         cmd({ type: 'playerMerge', from: p.id, into: into.id })
                     }}
                   >
-                    <option value="">Merge into…</option>
+                    <option value="">{t('host.mergeInto')}</option>
                     {state.players
                       .filter((x) => x.id !== p.id)
                       .map((x) => (
@@ -86,9 +88,9 @@ export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; s
                       ))}
                   </select>
                   {btn(
-                    'Kick',
+                    t('host.kick'),
                     () => {
-                      if (window.confirm(`Remove ${p.name} from the game?`)) cmd({ type: 'playerKick', playerId: p.id })
+                      if (window.confirm(t('host.kickConfirm', { name: p.name }))) cmd({ type: 'playerKick', playerId: p.id })
                     },
                     { className: 'danger' },
                   )}
@@ -98,12 +100,13 @@ export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; s
           })}
         </tbody>
       </table>
-      {state.players.length === 0 && <p className="muted">Nobody has joined yet. Phones join at {rt.joinUrl}</p>}
+      {state.players.length === 0 && <p className="muted">{t('host.nobodyJoined', { url: rt.joinUrl })}</p>}
     </>
   )
 }
 
 function Adjust({ scorerId, send, done }: { scorerId: string; send: Send; done: () => void }) {
+  const { t } = useT()
   const [delta, setDelta] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -113,12 +116,12 @@ function Adjust({ scorerId, send, done }: { scorerId: string; send: Send; done: 
   }
   return (
     <form className="h-adjust" onSubmit={submit}>
-      <input type="number" step={1} value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="+100 or -100" aria-label="Points to add" autoFocus />
+      <input type="number" step={1} value={delta} onChange={(e) => setDelta(e.target.value)} placeholder={t('host.adjustPlaceholder')} aria-label={t('host.adjustLabel')} autoFocus />
       <Glass variant="button" as="button" type="submit" pressable>
-        Apply
+        {t('host.apply')}
       </Glass>
       <Glass variant="button" as="button" pressable onClick={done}>
-        Cancel
+        {t('host.cancel')}
       </Glass>
     </form>
   )
@@ -126,17 +129,18 @@ function Adjust({ scorerId, send, done }: { scorerId: string; send: Send; done: 
 
 /** Scores per scorer; click one to adjust it. The player controls sit below. */
 export function ScoresPanel({ view, runtime, send }: { view: HostView; runtime: Runtime; send: Send }) {
+  const { t } = useT()
   const { game, state, scores } = view
   const [editing, setEditing] = useState<string | null>(null)
   return (
-    <Glass variant="panel" as="section" className="h-scores" aria-label="Scores">
-      <h2>Scores</h2>
+    <Glass variant="panel" as="section" className="h-scores" aria-label={t('host.scores')}>
+      <h2>{t('host.scores')}</h2>
       <ul className="h-score-list">
         {scorerIds(game, state).map((id) => {
           const s = scorerInfo(state, id)
           return (
             <li key={id}>
-              <Glass variant="pill" as="button" pressable tint={s.color} className="h-score" onClick={() => setEditing(editing === id ? null : id)} title="Adjust score">
+              <Glass variant="pill" as="button" pressable tint={s.color} className="h-score" onClick={() => setEditing(editing === id ? null : id)} title={t('host.adjustScore')}>
                 <span>{s.name}</span>
                 <b data-testid={`score-${id}`}>{scores[id] ?? 0}</b>
               </Glass>
@@ -146,7 +150,7 @@ export function ScoresPanel({ view, runtime, send }: { view: HostView; runtime: 
         })}
       </ul>
       <details className="h-players">
-        <summary>Players ({state.players.length})</summary>
+        <summary>{t('host.playersCount', { count: state.players.length })}</summary>
         <PlayersTable state={state} rt={runtime} send={send} />
       </details>
     </Glass>

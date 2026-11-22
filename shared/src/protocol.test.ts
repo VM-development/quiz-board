@@ -32,7 +32,9 @@ describe('parseClientMsg', () => {
       JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Quiz', password: 'pw', security: 'WPA' }, hostPin: null, lanIp: '192.168.1.10' } }),
     )
     expect(r.ok).toBe(true)
-    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Q', password: 'p', security: 'WPA3' } } })).ok).toBe(false)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { wifi: { ssid: 'Q' } } })).ok).toBe(false)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { language: 'en' } })).ok).toBe(true)
+    expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { language: 'de' } })).ok).toBe(false)
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '' } })).ok).toBe(false)
     expect(parseClientMsg(JSON.stringify({ type: 'settings', patch: { hostPin: '123' } })).ok).toBe(false)
   })

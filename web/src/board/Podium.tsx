@@ -1,5 +1,6 @@
 import { standings, type PublicView } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 
 /** Name and colour of a scorer: a team in team mode, else the player. */
 export function scorerOf(view: PublicView, scorerId: string): { name: string; color: string } {
@@ -15,6 +16,7 @@ const HEIGHT: Record<number, number> = { 1: 60, 2: 45, 3: 35 } // by place, so t
 /** Final standings: the top three on raised glass steps, the rest listed below (spec §7 Final round). */
 export function Podium({ view }: { view: PublicView }) {
   const rows = standings(view.scores)
+  const { t } = useT()
   const score = (id: string, n: number) => (
     <b className="b-podium-score" data-testid={`score-${id}`}>
       {n}
@@ -23,7 +25,7 @@ export function Podium({ view }: { view: PublicView }) {
   return (
     <section className="b-podium" data-testid="podium">
       <Glass variant="pill" hero as="header" className="b-round">
-        Final standings
+        {t('board.standings')}
       </Glass>
       <ol className="b-steps">
         {STEPS.map((idx) => {

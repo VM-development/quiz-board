@@ -3,12 +3,14 @@ import { initialState, newRun, viewFor, type Game, type PublicView, type Runtime
 import { ClueCard } from '../board/ClueCard'
 import type { ServerClock } from '../net/useServer'
 import '../board/board.css'
+import { useT } from '../i18n'
 
 const runtime: Runtime = {
   bootId: '',
   roomCode: '',
   joinUrl: '',
-  wifiQr: null,
+  lang: 'uk', // unused: ClueCard reads the language from the host page's LangProvider
+  wifi: null,
   connected: [],
   buzz: { openAt: null, optionsShownAt: 0 },
   lockedUntil: null,
@@ -23,6 +25,7 @@ const clock: ServerClock = { now: () => performance.now(), uncertainty: () => 0 
  * ponytail: ddConfirmed is set so a Daily Double previews its clue instead of the full-screen splash.
  */
 export function Preview({ game, clueId, revealed }: { game: Game; clueId: string; revealed: boolean }) {
+  const { t } = useT()
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.25)
   useEffect(() => {
@@ -34,7 +37,7 @@ export function Preview({ game, clueId, revealed }: { game: Game; clueId: string
   const state = { ...initialState(), phase: 'clue' as const, current: { ...newRun(clueId, null), optionsShown: true, revealed, ddConfirmed: true } }
   const view = viewFor(game, state, 'board') as PublicView
   return (
-    <div ref={box} className="ce-preview" style={{ aspectRatio: `${window.innerWidth} / ${window.innerHeight}` }} aria-label="Board preview" role="img">
+    <div ref={box} className="ce-preview" style={{ aspectRatio: `${window.innerWidth} / ${window.innerHeight}` }} aria-label={t('editor.boardPreview')} role="img">
       <div className="ce-preview-stage" style={{ transform: `scale(${scale})` }} ref={(el) => el?.setAttribute('inert', '')}>
         <div className="board">{view.current && <ClueCard view={view} runtime={runtime} clock={clock} gameId={game.id} />}</div>
       </div>
