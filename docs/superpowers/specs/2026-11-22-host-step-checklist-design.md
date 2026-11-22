@@ -16,7 +16,7 @@ A pure function in `shared/` derives the steps from the game and state; the pane
 type StepStatus = 'done' | 'current' | 'todo'
 interface Step { id: StepId; status: StepStatus }
 function clueSteps(game: Game, state: State): Step[]   // [] when no clue is open
-function finalSteps(game: Game, state: State): Step[]  // [] when no final is running
+function finalSteps(state: State): Step[]              // [] when no final is running
 ```
 
 Step lists (ids in brackets) and when each step counts as done:
@@ -26,7 +26,8 @@ Step lists (ids in brackets) and when each step counts as done:
 | Open answer, buzz | `buzz` → `judge` → `reveal` → `close` |
 | Options, buzz modes (anything but "everyone answers") | `options` → `buzz` → `judge` → `reveal` → `close` |
 | Options, "everyone answers" | `options` → `closeAnswers` → `reveal` → `close` |
-| Daily Double (any kind) | `ddConfirm` → `judge` → `reveal` → `close` |
+| Daily Double, open answer | `ddConfirm` → `judge` → `reveal` → `close` |
+| Daily Double with options | `ddConfirm` → `options` → `judge` → `reveal` → `close` (the guard needs the wager confirmed before options show) |
 | Final round | `finalQuestion` → `closeAnswers` → `finalJudge` → `podium` |
 
 Done when:
@@ -41,7 +42,7 @@ Done when:
 - `closeAnswers` (final): `final.closed`
 - `finalJudge`: every id in `final.eligible` has an entry in `final.marks` (true when `eligible` is empty)
 
-Status: `done` as above; `current` is the first not-done step after the last done step; every other not-done step is `todo`. The host may skip ahead (e.g. reveal before anyone buzzed): then `buzz` and `judge` are `todo`, `reveal` is `done`, and `close` is `current`.
+Status: `done` as above; `current` is the first not-done step after the last done step; every other not-done step is `todo`. The host may skip ahead (e.g. reveal before anyone buzzed): then `buzz` is `todo`, `judge` and `reveal` are `done` (the reveal ends judging), and `close` is `current`.
 
 ## 2. Checklist layout
 
