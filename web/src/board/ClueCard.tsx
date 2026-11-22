@@ -14,12 +14,13 @@ import { scorerOf } from './Podium'
 /** Question or answer text with its image; clicking the image zooms it to full screen. */
 export function SideView({ side, gameId, className }: { side: Side; gameId?: string; className: string }) {
   const [zoom, setZoom] = useState(false)
+  const { t } = useT()
   const src = imageUrl(gameId, side.image)
   return (
     <>
       {side.text && <p className={className}>{side.text}</p>}
       {src && (
-        <button type="button" className="b-img" aria-label="Zoom image" onClick={() => setZoom(true)}>
+        <button type="button" className="b-img" aria-label={t('board.zoomImage')} onClick={() => setZoom(true)}>
           <img src={src} alt="" />
         </button>
       )}
@@ -84,6 +85,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
   const optionsAt = useAt(runtime.buzz.optionsShownAt, clock)
   const buzzAt = useAt(runtime.buzz.openAt, clock)
   const ddHold = useDdHold(cur)
+  const { t } = useT()
   const category = view.board.rounds.flatMap((r) => r.categories).find((c) => c.clues.some((x) => x.id === cur.clueId))?.name
   const ddPlayer = view.players.find((p) => p.id === cur.ddPlayerId)
   const buzzing = cur.ddPlayerId === null && (cur.kind === 'open' || cur.choiceMode === 'buzz')
@@ -96,7 +98,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
         <Glass variant="card" hero className="b-card" data-testid="clue-card">
           <p className="b-card-head">
             {category} · {cur.value}
-            {cur.dailyDouble && ` · Daily Double${ddPlayer ? ` · ${ddPlayer.name}` : ''}${cur.ddWager !== null ? ` · wager ${cur.ddWager}` : ''}`}
+            {cur.dailyDouble && ` · ${t('board.dailyDouble')}${ddPlayer ? ` · ${ddPlayer.name}` : ''}${cur.ddWager !== null ? ` · ${t('board.wager', { wager: cur.ddWager })}` : ''}`}
           </p>
           {cur.question && <SideView side={cur.question} gameId={gameId} className="b-q" />}
           {cur.revealed && cur.answer && (cur.kind === 'open' || !cur.options) && (
@@ -105,6 +107,11 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
             </Glass>
           )}
         </Glass>
+        {buzzing && cur.queue.length > 0 && (
+          <div className="b-pills">
+            <BuzzPills queue={cur.queue} players={view.players} judgments={cur.judgments} showTies />
+          </div>
+        )}
         {cur.options && optionsAt ? (
           <OptionGrid options={cur.options} marks={boardMarks(cur.options, optionMarks(cur), cur.revealed)} distribution={dist ?? undefined} size="board" gameId={gameId} />
         ) : (
@@ -112,7 +119,7 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
           cur.question &&
           !cur.revealed && (
             <Glass variant="pill" hero className="b-ready">
-              Get ready
+              {t('board.getReady')}
             </Glass>
           )
         )}
@@ -131,15 +138,10 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
         <Countdown timer={view.timer} endsAt={runtime.timer.endsAt} clock={clock} size="board" beep />
         {buzzing && cur.buzzOpen && buzzAt && (
           <Glass variant="pill" hero className="b-light" role="status">
-            Buzzers open
+            {t('board.buzzersOpen')}
           </Glass>
         )}
         <Progress view={view} runtime={runtime} answered={cur.answered} testId="answered-count" />
-        {buzzing && cur.queue.length > 0 && (
-          <div className="b-pills">
-            <BuzzPills queue={cur.queue} players={view.players} judgments={cur.judgments} showTies />
-          </div>
-        )}
       </aside>
       {cur.dailyDouble && (!cur.ddConfirmed || ddHold) && <DailyDouble player={ddPlayer} wager={cur.ddWager} />}
     </section>

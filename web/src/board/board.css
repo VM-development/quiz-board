@@ -27,19 +27,23 @@
 .b-scores .g-score { padding: 1vh 2.6vh; }
 .b-scores .g-score-sub { font-size: 2.2vh; font-weight: 600; }
 
-/* Clue */
-.b-clue { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2vw; align-items: start; }
-.b-clue-main { display: flex; flex-direction: column; gap: 2vh; min-width: 0; }
-.b-card { font-size: 2.6vh; }
+/* Clue (spec part 4): one centred column. The spacers keep it centred and, when it is tall, push it below the
+   corner strip (countdown, buzzers open, answered) instead of under it. */
+.b-clue { flex: 1; min-height: 0; width: 100%; position: relative; display: flex; flex-direction: column; align-items: center; }
+.b-clue::before, .b-clue::after { content: ''; flex: 1 1 0; }
+.b-clue::before { min-height: 11vh; }
+.b-clue-main { width: 80vw; display: flex; flex-direction: column; align-items: center; gap: 2vh; text-align: center; }
+.b-clue-main > .g-options { align-self: stretch; }
+.b-card { font-size: 2.6vh; max-width: 80vw; display: flex; flex-direction: column; align-items: center; }
 .b-card-head { margin: 0; font-size: 2.8vh; font-weight: 700; }
 .b-q { margin: 1.5vh 0 0; font-size: 5vh; font-weight: 800; line-height: 1.2; }
 .b-final-cat { font-size: 7vh; }
-.b-img { display: block; max-width: 60%; margin-top: 2vh; padding: 0; border: none; background: none; cursor: zoom-in; }
-.b-img img { display: block; max-width: 100%; max-height: 50vh; width: auto; height: auto; border-radius: 18px; }
+.b-img { display: block; max-width: 60vw; margin-top: 2vh; padding: 0; border: none; background: none; cursor: zoom-in; }
+/* a definite height: an SVG with only a viewBox has no intrinsic width and would collapse in the centred column */
+.b-img img { display: block; height: 40vh; max-width: 60vw; width: auto; object-fit: contain; border-radius: 18px; }
 .b-answer { margin-top: 2vh; }
 .b-a { margin: 0; font-size: 4vh; font-weight: 800; }
 .b-ready, .b-light, .b-progress { font-size: 3vh; font-weight: 700; padding: 1vh 3vh; }
-.b-ready { align-self: flex-start; }
 .b-light {
   box-shadow:
     inset 1.5px 1.5px 0 var(--rim-hi),
@@ -50,11 +54,12 @@
 .b-progress { display: flex; align-items: center; gap: 1.5vh; }
 .b-dots { display: inline-flex; flex-wrap: wrap; gap: 0.6vh; }
 .b-dots i { width: 1.8vh; height: 1.8vh; border-radius: 50%; border: 0.3vh solid; box-sizing: border-box; }
-.b-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2vh; min-width: 22vw; }
+.b-side { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 1.5vh; }
+.b-side .b-light, .b-side .b-progress { font-size: 2.4vh; padding: 0.8vh 2.4vh; }
 .b-pills { font-size: 3vh; }
-.b-pills .g-pills { gap: 1vh; }
+.b-pills .g-pills { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 1vh; }
 .b-pills .g-pill { padding: 1vh 2.6vh; }
-.b-speed { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1vh; font-size: 3vh; font-weight: 700; }
+.b-speed { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh; font-size: 3vh; font-weight: 700; }
 .b-speed .glass { padding: 1vh 2.6vh; font-variant-numeric: tabular-nums; }
 
 /* Options at TV size */
@@ -72,10 +77,9 @@
 
 /* Final */
 .b-final-cards {
-  list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5vh;
-  grid-template-columns: repeat(auto-fit, minmax(22vw, 1fr)); font-size: 3vh;
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5vh; font-size: 3vh;
 }
-.b-final-card { display: flex; flex-direction: column; gap: 0.8vh; padding: 1.8vh 2.4vh; }
+.b-final-card { width: 24vw; display: flex; flex-direction: column; align-items: center; gap: 0.8vh; padding: 1.8vh 2.4vh; overflow-wrap: anywhere; }
 
 /* Daily Double splash */
 .b-dd { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--page) 55%, transparent); }
@@ -113,3 +117,12 @@
   from { transform: scale(0.6); }
   to { transform: none; }
 }
+
+/* Lobby (TV): Wi-Fi name and password as large text next to the "open the game" QR. The QR is sized in vh so it
+   stays scannable on a 4K screen (Qr sets a pixel size inline). */
+.lobby .qrs { align-items: stretch; }
+.lobby .lobby-step { margin: 0; font-size: 3.2vh; font-weight: 700; }
+.lobby-wifi { justify-content: center; gap: 2vh; padding: 4vh 5vh; }
+.lobby-wifi-line { margin: 0; font-size: 5.5vh; font-weight: 700; overflow-wrap: anywhere; max-width: 44vw; }
+.lobby-wifi-line b { font-weight: 800; }
+.lobby .qr { width: 32vh !important; height: 32vh !important; }
