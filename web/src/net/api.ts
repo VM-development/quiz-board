@@ -29,7 +29,9 @@ const API_TEXT: Record<string, string> = {
 export const apiErrorText = (e: unknown): string =>
   e instanceof ApiError
     ? (API_TEXT[e.error] ?? 'Something went wrong. Please try again.') + (e.issues.length ? ' ' + e.issues.join('; ') : '')
-    : 'Something went wrong. Please try again.'
+    : e instanceof Error && e.message // our own messages (e.g. "Unsupported image format") are readable
+      ? e.message
+      : 'Something went wrong. Please try again.'
 
 async function call(method: string, path: string, body?: Blob | object): Promise<Response> {
   const headers: Record<string, string> = {}
