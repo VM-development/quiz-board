@@ -8,13 +8,13 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
   const [text, setText] = useState(p.current === null ? '' : String(p.current))
   const [sent, setSent] = useState<{ error: object | null } | null>(null) // the error seen when sent
   const [local, setLocal] = useState<string | null>(null)
-  const { lang } = useT()
+  const { lang, t } = useT()
   const [stale] = useState(p.error) // an error from before this form opened is not about it
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const n = Number(text)
     if (text.trim() === '' || !Number.isInteger(n) || n < 0 || n > p.max) {
-      setLocal(`Enter a whole number from 0 to ${p.max}`)
+      setLocal(t('phone.wager.range', { max: p.max }))
       return
     }
     setLocal(null)
@@ -30,7 +30,7 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
   return (
     <Glass variant="panel" as="form" className="join play-form" onSubmit={submit}>
       <label>
-        Your wager (max {p.max})
+        {t('phone.wager.label', { max: p.max })}
         <input
           data-testid="wager-input"
           type="number"
@@ -42,7 +42,7 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
           disabled={locked}
           onInvalid={(e) => {
             e.preventDefault() // our own inline message instead of the browser bubble
-            setLocal(`Enter a whole number from 0 to ${p.max}`)
+            setLocal(t('phone.wager.range', { max: p.max }))
           }}
           onChange={(e) => {
             setText(e.target.value)
@@ -51,9 +51,9 @@ export function WagerForm(p: { max: number; current: number | null; lockOnSend: 
         />
       </label>
       {err && <p className="warn">{err}</p>}
-      {isSent && !err && <p className="muted">{p.lockOnSend ? 'Wager sent' : 'Wager sent. You can change it until the host confirms.'}</p>}
+      {isSent && !err && <p className="muted">{p.lockOnSend ? t('phone.wager.sentFinal') : t('phone.wager.sentDd')}</p>}
       <Glass variant="button" as="button" type="submit" hero pressable className="big" data-testid="wager-submit" disabled={locked || p.offline}>
-        {p.lockOnSend ? 'Lock in wager' : 'Send wager'}
+        {p.lockOnSend ? t('phone.wager.lock') : t('phone.wager.send')}
       </Glass>
     </Glass>
   )

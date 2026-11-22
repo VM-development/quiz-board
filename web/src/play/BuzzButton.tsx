@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 import { PRESS_MAX_AGE_MS, type ServerClock } from '../net/useServer'
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 /** The phone's buzzer: arms exactly at `openAt` on the synced clock, records the press on pointerdown (spec §5.3). */
 export function BuzzButton(p: Props) {
   const [, rerender] = useState(0)
+  const { t } = useT()
   // the window this phone sent a press for: shows "Buzzed!" before the server confirms, and ignores double taps.
   // A new window, a new lockout (the server said early) or a new error (refused) makes it stale on its own,
   // and so does age: after PRESS_MAX_AGE_MS the phone no longer resends the press, so only the server's p.pressed counts.
@@ -42,7 +44,7 @@ export function BuzzButton(p: Props) {
   const locked = now !== null && p.lockedUntil !== null && now < p.lockedUntil
   const error = p.error ?? null
   const pressed = p.pressed || (sent !== null && sent.openAt === p.openAt && sent.lockedUntil === p.lockedUntil && sent.error === error && performance.now() - sent.at < PRESS_MAX_AGE_MS)
-  const text = p.label ?? (pressed ? 'Buzzed!' : locked ? 'Too early, wait' : armed ? 'BUZZ' : 'Get ready')
+  const text = p.label ?? (pressed ? t('phone.buzz.pressed') : locked ? t('phone.buzz.early') : armed ? t('phone.buzz.go') : t('phone.getReady'))
 
   const down = () => {
     const t = p.clock.now() // first thing: the press time
