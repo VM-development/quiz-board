@@ -14,7 +14,8 @@ Out of scope: the host page's own grid (`web/src/host/HostGrid.tsx`), phones, pe
 - `shared/src/game.ts`: `imageRefs(game)` also returns `game.settings.playedImage`. Through it:
   - zip export includes the file;
   - zip import copies and checks it;
-  - the PUT game API rejects unsafe or non-`images/` refs and reports a missing file with `409 missing-image`.
+  - the PUT game API rejects unsafe or non-`images/` refs with `400 invalid`;
+  - export reports a missing file with `409 missing-image`.
 - `shared/src/view.ts`:
   - The public `Grid` interface gets `playedImage?: string`.
   - `grid(game)` copies it from `game.settings.playedImage`, and only when it is set, so the key is absent otherwise.
@@ -42,7 +43,7 @@ Out of scope: the host page's own grid (`web/src/host/HostGrid.tsx`), phones, pe
   - `viewFor` puts `playedImage` on `board` for the board and player roles, and leaves it out when it is unset.
   - `GameSchema` parses a game without the field.
   - `updateSettings` with `playedImage: undefined` removes the key.
-- Server: an existing api test (or one new case) checks that a PUT with `settings.playedImage` pointing to a missing file gets `409 missing-image`.
+- Server: a PUT with an unsafe `settings.playedImage` gets `400 invalid`, and an export whose `settings.playedImage` file is missing gets `409 missing-image`.
 - E2E (`e2e/game.spec.ts`): set `settings.playedImage` on the test game (upload through the API first), play a clue, and assert that the played tile `tile-<id>` contains a visible `img`.
 - Visual: retake `docs/screens/i18n/board-grid-1080p.png` at 1920×1080 with an image set and a few tiles played.
 
