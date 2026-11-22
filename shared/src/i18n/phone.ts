@@ -37,7 +37,7 @@ export const phone = messages({
     'phone.buzz.notThisTime': 'Цього разу ні',
     'phone.buzz.pressed': 'Натиснуто!',
     'phone.buzz.early': 'Зарано, зачекайте',
-    'phone.buzz.go': 'ЖМИ',
+    'phone.buzz.go': 'ТИСНИ',
     'phone.wager.label': 'Ваша ставка (макс. {max})',
     'phone.wager.range': 'Введіть ціле число від 0 до {max}',
     'phone.wager.sentFinal': 'Ставку надіслано',
