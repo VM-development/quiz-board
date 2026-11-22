@@ -1,6 +1,7 @@
 import { useEffect, useState, type InputHTMLAttributes } from 'react'
 import type { Settings } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
+import { useT } from '../i18n'
 
 type NumProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'min' | 'max'> & {
   value: number
@@ -39,68 +40,66 @@ export function Num({ value, min, max = Number.MAX_SAFE_INTEGER, int = true, onC
 
 /** Every field of the game's `Settings` (spec §7). */
 export function GameSettingsForm({ settings: s, readOnly, onChange }: { settings: Settings; readOnly: boolean; onChange: (patch: Partial<Settings>) => void }) {
+  const { t } = useT()
   return (
-    <Glass variant="panel" as="section" className="ed-settings" aria-label="Game settings">
-      <h2>Game settings</h2>
+    <Glass variant="panel" as="section" className="ed-settings" aria-label={t('editor.settings')}>
+      <h2>{t('editor.settings')}</h2>
       <fieldset disabled={readOnly}>
-        <legend>Scoring and timer</legend>
+        <legend>{t('editor.set.scoring')}</legend>
         <label>
-          Timer (seconds)
+          {t('editor.set.timer')}
           <Num value={s.timerSec} min={1} max={600} onChange={(timerSec) => onChange({ timerSec })} />
         </label>
         <label className="check">
-          <input type="checkbox" checked={s.wrongSubtracts} onChange={(e) => onChange({ wrongSubtracts: e.target.checked })} /> A wrong answer
-          subtracts the value
+          <input type="checkbox" checked={s.wrongSubtracts} onChange={(e) => onChange({ wrongSubtracts: e.target.checked })} /> {t('editor.set.wrongSubtracts')}
         </label>
         <label className="check">
-          <input type="checkbox" checked={s.mcWrongSubtracts} onChange={(e) => onChange({ mcWrongSubtracts: e.target.checked })} /> A wrong
-          multiple-choice pick subtracts the value
+          <input type="checkbox" checked={s.mcWrongSubtracts} onChange={(e) => onChange({ mcWrongSubtracts: e.target.checked })} /> {t('editor.set.mcWrongSubtracts')}
         </label>
         <label className="check">
-          <input type="checkbox" checked={s.mcSpeedScoring} onChange={(e) => onChange({ mcSpeedScoring: e.target.checked })} /> Speed scoring
-          for "Everyone answers" (faster correct picks earn more)
+          <input type="checkbox" checked={s.mcSpeedScoring} onChange={(e) => onChange({ mcSpeedScoring: e.target.checked })} /> {t('editor.set.speed')}
         </label>
         <label className="check">
-          <input type="checkbox" checked={s.teamMode} onChange={(e) => onChange({ teamMode: e.target.checked })} /> Team mode
+          <input type="checkbox" checked={s.teamMode} onChange={(e) => onChange({ teamMode: e.target.checked })} /> {t('editor.set.teamMode')}
         </label>
       </fieldset>
       <fieldset disabled={readOnly}>
-        <legend>New clues and multiple choice</legend>
+        <legend>{t('editor.set.newClues')}</legend>
         <label>
-          Default clue type
+          {t('editor.set.defaultKind')}
           <select value={s.defaultKind} onChange={(e) => onChange({ defaultKind: e.target.value as Settings['defaultKind'] })}>
-            <option value="open">Open</option>
-            <option value="choice">Multiple choice</option>
+            <option value="open">{t('editor.kind.open')}</option>
+            <option value="choice">{t('editor.kind.choice')}</option>
           </select>
         </label>
         <label>
-          Default multiple-choice mode
+          {t('editor.set.defaultMode')}
           <select value={s.defaultChoiceMode} onChange={(e) => onChange({ defaultChoiceMode: e.target.value as Settings['defaultChoiceMode'] })}>
-            <option value="buzz">Buzz &amp; choose</option>
-            <option value="all">Everyone answers</option>
+            <option value="buzz">{t('editor.mode.buzz')}</option>
+            <option value="all">{t('editor.mode.all')}</option>
           </select>
         </label>
         <label>
-          Show the options
+          {t('editor.set.showOptions')}
           <select
             value={s.optionsAutoShowSec === null ? 'manual' : 'auto'}
             onChange={(e) => onChange({ optionsAutoShowSec: e.target.value === 'manual' ? null : 3 })}
           >
-            <option value="manual">When the host presses O</option>
-            <option value="auto">Automatically after some seconds</option>
+            <option value="manual">{t('editor.set.showManual')}</option>
+            <option value="auto">{t('editor.set.showAuto')}</option>
           </select>
         </label>
         {s.optionsAutoShowSec !== null && (
           <label>
-            Show the options after (seconds)
+            {t('editor.set.showAfter')}
             <Num value={s.optionsAutoShowSec} min={0} int={false} onChange={(optionsAutoShowSec) => onChange({ optionsAutoShowSec })} />
           </label>
         )}
       </fieldset>
       <fieldset disabled={readOnly}>
-        <legend>Buzzers</legend>
+        <legend>{t('editor.set.buzzers')}</legend>
         <label>
-          Open the buzzers
+          {t('editor.set.openBuzzers')}
           <select
             value={s.buzzOpenMode.kind}
             onChange={(e) => {
@@ -108,43 +107,43 @@ export function GameSettingsForm({ settings: s, readOnly, onChange }: { settings
               onChange({ buzzOpenMode: kind === 'afterSec' ? { kind, sec: s.buzzOpenMode.sec ?? 3 } : { kind } })
             }}
           >
-            <option value="manual">When the host presses B</option>
-            <option value="onClue">As soon as the clue opens</option>
-            <option value="afterSec">Some seconds after the clue opens</option>
+            <option value="manual">{t('editor.set.openManual')}</option>
+            <option value="onClue">{t('editor.set.openOnClue')}</option>
+            <option value="afterSec">{t('editor.set.openAfter')}</option>
           </select>
         </label>
         {s.buzzOpenMode.kind === 'afterSec' && (
           <label>
-            Open the buzzers after (seconds)
+            {t('editor.set.openAfterSec')}
             <Num value={s.buzzOpenMode.sec ?? 3} min={0} int={false} onChange={(sec) => onChange({ buzzOpenMode: { kind: 'afterSec', sec } })} />
           </label>
         )}
         <label>
-          Buzzer lead time
+          {t('editor.set.lead')}
           <select value={s.buzzLeadMs === 'auto' ? 'auto' : 'fixed'} onChange={(e) => onChange({ buzzLeadMs: e.target.value === 'auto' ? 'auto' : 300 })}>
-            <option value="auto">Automatic (from the slowest phone)</option>
-            <option value="fixed">Fixed</option>
+            <option value="auto">{t('editor.set.leadAuto')}</option>
+            <option value="fixed">{t('editor.set.leadFixed')}</option>
           </select>
         </label>
         {s.buzzLeadMs !== 'auto' && (
           <label>
-            Lead time (ms)
+            {t('editor.set.leadMs')}
             <Num value={s.buzzLeadMs} min={0} max={2000} onChange={(buzzLeadMs) => onChange({ buzzLeadMs })} />
           </label>
         )}
         <label>
-          Grace window (ms)
+          {t('editor.set.grace')}
           <Num value={s.graceMs} min={0} max={5000} onChange={(graceMs) => onChange({ graceMs })} />
         </label>
         <label>
-          Early-buzz lockout (ms)
+          {t('editor.set.early')}
           <Num value={s.earlyBuzzLockoutMs} min={0} max={5000} onChange={(earlyBuzzLockoutMs) => onChange({ earlyBuzzLockoutMs })} />
         </label>
         <label>
-          After a wrong answer
+          {t('editor.set.afterWrong')}
           <select value={s.afterWrong} onChange={(e) => onChange({ afterWrong: e.target.value as Settings['afterWrong'] })}>
-            <option value="queue">Next in the queue answers</option>
-            <option value="reopen">Reopen the buzzers</option>
+            <option value="queue">{t('editor.set.queue')}</option>
+            <option value="reopen">{t('editor.set.reopen')}</option>
           </select>
         </label>
       </fieldset>

@@ -2,6 +2,7 @@ import { blankFinal, clueProblems, OPTION_IDS, setFinal, type Final, type Game, 
 import { Glass } from '../glass/Glass'
 import type { GameChange } from './ClueEditor'
 import { Btn, SideFields, withImage } from './ImageField'
+import { useT } from '../i18n'
 import { KindSwitch, OptionsEditor, Problems } from './OptionsEditor'
 
 /** Open/MC switch for the final, with the same defaults as setKind for clues (4 blank options, A correct). */
@@ -16,6 +17,7 @@ function finalKind(f: Final, kind: Kind): Final {
 
 /** The final round (spec §7): category, Open/MC, question and answer with images, options; remove. */
 export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game; readOnly: boolean; onChange: GameChange; onClose: () => void }) {
+  const { t } = useT()
   const f = game.final
   const set = (patch: Partial<Final>) => f && onChange(setFinal(game, { ...f, ...patch }))
   // async results (image uploads): patch the latest final, if there still is one
@@ -26,26 +28,26 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
       return patch ? setFinal(latest, { ...latest.final!, ...patch }) : latest
     })
   return (
-    <Glass variant="panel" as="section" className="ce-panel" aria-label="Final round" data-paste data-testid="final-editor">
+    <Glass variant="panel" as="section" className="ce-panel" aria-label={t('editor.final')} data-paste data-testid="final-editor">
       <header className="ce-head">
-        <h2>Final round</h2>
-        <Btn onClick={onClose}>Close</Btn>
+        <h2>{t('editor.final')}</h2>
+        <Btn onClick={onClose}>{t('editor.close')}</Btn>
       </header>
       {!f ? (
         <Btn disabled={readOnly} onClick={() => onChange(setFinal(game, blankFinal()))}>
-          Add a final round
+          {t('editor.addFinalLong')}
         </Btn>
       ) : (
         <fieldset className="ce-form" disabled={readOnly}>
           <Problems list={clueProblems(f)} />
           <label>
-            Category
+            {t('editor.noCategory')}
             <input value={f.category} onChange={(e) => set({ category: e.target.value })} />
           </label>
           <KindSwitch kind={f.kind} onChange={(k) => onChange(setFinal(game, finalKind(f, k)))} />
           <SideFields
             gameId={game.id}
-            name="Question"
+            kind="question"
             side={f.question}
             readOnly={readOnly}
             onText={(text) => set({ question: { ...f.question, text } })}
@@ -53,7 +55,7 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
           />
           <SideFields
             gameId={game.id}
-            name="Answer"
+            kind="answer"
             side={f.answer}
             readOnly={readOnly}
             onText={(text) => set({ answer: { ...f.answer, text } })}
@@ -64,13 +66,13 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
           <Btn
             className="danger"
             onClick={() => {
-              if (confirm('Remove the final round?')) {
+              if (confirm(t('editor.confirmFinal'))) {
                 onChange(setFinal(game, undefined))
                 onClose()
               }
             }}
           >
-            Remove final round
+            {t('editor.removeFinal')}
           </Btn>
         </fieldset>
       )}

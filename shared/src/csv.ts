@@ -63,30 +63,34 @@ export function toCsv(rows: string[][]): string {
   return rows.map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n'
 }
 
-export function csvToRound(text: string, name = 'Imported'): { round: Round | null; errors: string[] } {
+export type CsvErrorCode = 'empty-file' | 'header' | 'no-category' | 'bad-value' | 'bad-type' | 'no-question' | 'bad-options' | 'bad-correct' | 'no-rows'
+/** `line` is the physical line (none for the whole file); `value` is the offending cell, `count` the number of options. */
+export type CsvError = { code: CsvErrorCode; line?: number; value?: string; count?: number }
+
+export function csvToRound(text: string, name = 'Imported'): { round: Round | null; errors: CsvError[] } {
   const rows = parseCsvRows(text.replace(/^﻿/, ''))
-  if (!rows.length) return { round: null, errors: ['empty file'] }
+  if (!rows.length) return { round: null, errors: [{ code: 'empty-file' }] }
   const head = rows[0]!.cells.map((h) => h.trim().toLowerCase())
   if (CSV_HEADER.some((h, i) => head[i] !== h))
-    return { round: null, errors: [`line 1: header must be ${CSV_HEADER.join(',')}`] }
+    return { round: null, errors: [{ code: 'header', line: 1 }] }
 
   const cats = new Map<string, Clue[]>()
-  const errors: string[] = []
+  const errors: CsvError[] = []
   rows.slice(1).forEach(({ cells: r, line }) => {
-    const fail = (msg: string) => void errors.push(`line ${line}: ${msg}`)
+    const fail = (code: CsvErrorCode, extra: Partial<CsvError> = {}) => void errors.push({ code, line, ...extra })
     const [category = '', value = '', type = '', question = '', answer = '', options = '', correct = ''] = r.map((f) => f.trim())
     if (!question && !answer) return // a blank template tile
-    if (!category) return fail('category is empty')
+    if (!category) return fail('no-category')
     const v = Number(value)
-    if (value === '' || !Number.isInteger(v) || v < 0) return fail(`value "${value}" is not a whole number`)
-    if (type !== 'open' && type !== 'choice') return fail('type must be open or choice')
-    if (!question) return fail('question is empty')
+    if (value === '' || !Number.isInteger(v) || v < 0) return fail('bad-value', { value })
+    if (type !== 'open' && type !== 'choice') return fail('bad-type')
+    if (!question) return fail('no-question')
     const clue: Clue = { id: newId(), value: v, kind: type, question: { text: question }, answer: { text: answer } }
     if (type === 'choice') {
       const texts = splitOptions(options).map((o) => o.trim().replace(/^[A-F][).:]\s+/, ''))
-      if (texts.length < 2 || texts.length > 6 || texts.some((t) => !t)) return fail('choice needs 2–6 non-empty options')
+      if (texts.length < 2 || texts.length > 6 || texts.some((t) => !t)) return fail('bad-options')
       const ci = correct.length === 1 ? LETTERS.indexOf(correct.toUpperCase()) : -1
-      if (ci < 0 || ci >= texts.length) return fail(`correct letter ${correct || '(empty)'} but only ${texts.length} options`)
+      if (ci < 0 || ci >= texts.length) return fail('bad-correct', { value: correct, count: texts.length })
       clue.options = texts.map((t, k) => ({ id: LETTERS[k]!.toLowerCase(), text: t }))
       clue.correctOptionId = clue.options[ci]!.id
     }
@@ -95,7 +99,7 @@ export function csvToRound(text: string, name = 'Imported'): { round: Round | nu
     cats.set(category, list)
   })
   if (errors.length) return { round: null, errors }
-  if (!cats.size) return { round: null, errors: ['no clues: add rows under the header'] }
+  if (!cats.size) return { round: null, errors: [{ code: 'no-rows' }] }
   return {
     round: {
       id: newId(),
