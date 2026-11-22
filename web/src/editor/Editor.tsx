@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { gameProblems, updateSettings, type Game, type HostView } from '@quiz/shared'
-import { api, ApiError } from '../net/api'
+import { api, ApiError, apiErrorText } from '../net/api'
+import { useT } from '../i18n'
 import { Glass } from '../glass/Glass'
 import { ClueEditor, FinalEditor } from './ClueEditor'
 import { EditorGrid } from './EditorGrid'
@@ -9,12 +10,11 @@ import { StructureBar } from './StructureBar'
 import { useAutosave } from './useAutosave'
 import './editor.css'
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
 const roundOf = (g: Game, clueId: string) => g.rounds.findIndex((r) => r.categories.some((c) => c.clues.some((x) => x.id === clueId)))
 
 /** The board-shaped editor of the active game (spec §8). Edits a local draft that autosaves; read-only once the game has started. */
 export function Editor({ view }: { view: HostView }) {
+  const { lang, t, tp } = useT()
   const [draft, setDraft] = useState(view.game)
   const [ri, setRi] = useState(0)
   const [sel, setSel] = useState<string | null>(null) // a clue id or 'final'
@@ -69,7 +69,7 @@ export function Editor({ view }: { view: HostView }) {
     <div className="editor" onBlur={auto.retryNow}>
       <Glass variant="panel" as="header" className="ed-head">
         <label className="ed-title">
-          <span className="sr-only">Game title</span>
+          <span className="sr-only">{t('editor.gameTitle')}</span>
           <input value={draft.title} disabled={readOnly} data-testid="editor-title" onChange={(e) => {
               const title = e.target.value
               update((g) => ({ ...g, title }))
@@ -78,27 +78,27 @@ export function Editor({ view }: { view: HostView }) {
         <Glass variant="pill" as="span" data-testid="editor-problems">
           {problems ? (
             <>
-              <small className="ed-badge ed-warn">!</small> {problems} {problems === 1 ? 'clue' : 'clues'} with problems
+              <small className="ed-badge ed-warn">!</small> {tp('editor.problems', problems)}
             </>
           ) : (
-            'No problems'
+            t('editor.noProblems')
           )}
         </Glass>
         {auto.status.state === 'error' ? (
           <span role="alert">
-            <Glass variant="pill" as="button" pressable data-testid="editor-save-status" title="Try saving again now" onClick={auto.retryNow}>
-              <small className="ed-badge ed-warn">!</small> Couldn't save: {errorText(auto.status.error)} · Retry
+            <Glass variant="pill" as="button" pressable data-testid="editor-save-status" title={t('editor.saveRetryTitle')} onClick={auto.retryNow}>
+              <small className="ed-badge ed-warn">!</small> {t('editor.saveError', { error: apiErrorText(auto.status.error, lang) })}
             </Glass>
           </span>
         ) : (
           <Glass variant="pill" as="span" data-testid="editor-save-status">
-            {readOnly ? 'Read-only' : auto.status.state === 'saving' ? 'Saving…' : 'Saved'}
+            {readOnly ? t('editor.readOnly') : auto.status.state === 'saving' ? t('editor.saving') : t('editor.saved')}
           </Glass>
         )}
       </Glass>
       {readOnly && (
         <Glass variant="pill" as="p" className="warn ed-banner" role="note" data-testid="editor-readonly">
-          {locked ? "Your last edits weren't saved: the game has started." : 'The game has started.'} Reset the board and scores to edit.
+          {locked ? t('editor.banner.locked') : t('editor.banner.started')}
         </Glass>
       )}
       <StructureBar key={draft.rounds[r]!.id} game={draft} ri={r} readOnly={readOnly} onChange={update} onRound={setRi} />

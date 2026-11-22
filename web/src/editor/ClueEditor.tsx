@@ -4,13 +4,12 @@ import { Glass } from '../glass/Glass'
 import { Btn, SideFields, withImage } from './ImageField'
 import { KindSwitch, OptionsEditor, Problems } from './OptionsEditor'
 import { Preview } from './Preview'
+import { useT } from '../i18n'
 
 export { FinalEditor } from './FinalEditor'
 
 /** The editors' onChange: a new game, or an updater applied to the latest game (late async results such as uploads). */
 export type GameChange = (g: Game | ((latest: Game) => Game)) => void
-
-const MODE_NAMES: Record<ChoiceMode, string> = { buzz: 'Buzz & choose', all: 'Everyone answers' }
 
 function find(g: Game, id: string): { clue: Clue; category: string } | null {
   for (const r of g.rounds) for (const c of r.categories) for (const clue of c.clues) if (clue.id === id) return { clue, category: c.name }
@@ -19,10 +18,11 @@ function find(g: Game, id: string): { clue: Clue; category: string } | null {
 
 /** Value field: a draft while typing, committed whenever it is a whole number ≥ 0. */
 function ValueInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useT()
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <label>
-      Value
+      {t('editor.value')}
       <input
         type="number"
         min={0}
@@ -42,6 +42,7 @@ function ValueInput({ value, onChange }: { value: number; onChange: (v: number) 
 
 /** The clue side panel (spec §8). Alt+ArrowUp/Down move to the previous/next clue. */
 export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { game: Game; clueId: string; readOnly: boolean; onChange: GameChange; onNavigate: (clueId: string | null) => void }) {
+  const { t } = useT()
   const [preview, setPreview] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const prev = neighbour(game, clueId, -1)
@@ -75,26 +76,26 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
       return patch ? updateClue(latest, clueId, patch) : latest
     })
   return (
-    <Glass variant="panel" as="section" className="ce-panel" aria-label="Clue" data-paste data-testid="clue-editor">
+    <Glass variant="panel" as="section" className="ce-panel" aria-label={t('editor.clue')} data-paste data-testid="clue-editor">
       <header className="ce-head">
         <h2>
-          {category || 'Category'} · {clue.value}
+          {category || t('editor.noCategory')} · {clue.value}
         </h2>
-        <Btn onClick={() => onNavigate(null)}>Close</Btn>
+        <Btn onClick={() => onNavigate(null)}>{t('editor.close')}</Btn>
       </header>
-      <nav className="ce-row ce-nav" aria-label="Clue navigation">
+      <nav className="ce-row ce-nav" aria-label={t('editor.clueNav')}>
         <Btn disabled={!prev} title="Alt+Up" onClick={() => prev && onNavigate(prev)} data-testid="clue-prev">
-          Previous
+          {t('editor.prev')}
         </Btn>
         <Btn disabled={!next} title="Alt+Down" onClick={() => next && onNavigate(next)} data-testid="clue-next">
-          Next
+          {t('editor.next')}
         </Btn>
         <label className="check">
-          <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> Preview as board
+          <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> {t('editor.preview')}
         </label>
         {preview && (
           <label className="check">
-            <input type="checkbox" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} /> Revealed
+            <input type="checkbox" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} /> {t('editor.revealed')}
           </label>
         )}
       </nav>
@@ -103,7 +104,7 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
         <Problems list={clueProblems(clue)} />
         <SideFields
           gameId={game.id}
-          name="Question"
+          kind="question"
           side={clue.question}
           readOnly={readOnly}
           onText={(text) => set({ question: { ...clue.question, text } })}
@@ -111,7 +112,7 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
         />
         <SideFields
           gameId={game.id}
-          name="Answer"
+          kind="answer"
           side={clue.answer}
           readOnly={readOnly}
           onText={(text) => set({ answer: { ...clue.answer, text } })}
@@ -119,13 +120,13 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
           paste
         />
         <label>
-          Host note
+          {t('editor.hostNote')}
           <textarea rows={2} value={clue.hostNote ?? ''} onChange={(e) => set({ hostNote: e.target.value || undefined })} />
         </label>
         <div className="ce-row">
           <ValueInput key={clueId} value={clue.value} onChange={(value) => set({ value })} />
           <label className="check">
-            <input type="checkbox" checked={!!clue.dailyDouble} onChange={(e) => set({ dailyDouble: e.target.checked || undefined })} /> Daily Double
+            <input type="checkbox" checked={!!clue.dailyDouble} onChange={(e) => set({ dailyDouble: e.target.checked || undefined })} /> {t('editor.dailyDouble')}
           </label>
         </div>
         <KindSwitch kind={clue.kind} onChange={(k) => onChange(setKind(game, clueId, k))} />
@@ -134,15 +135,15 @@ export function ClueEditor({ game, clueId, readOnly, onChange, onNavigate }: { g
             <OptionsEditor item={clue} gameId={game.id} readOnly={readOnly} onChange={set} onLatest={(f) => setLatest((c) => f(c))} />
             <div className="ce-row">
               <label>
-                Mode
+                {t('editor.mode')}
                 <select value={clue.choiceMode ?? ''} onChange={(e) => set({ choiceMode: (e.target.value || undefined) as ChoiceMode | undefined })}>
-                  <option value="">Inherit ({MODE_NAMES[game.settings.defaultChoiceMode]})</option>
-                  <option value="buzz">{MODE_NAMES.buzz}</option>
-                  <option value="all">{MODE_NAMES.all}</option>
+                  <option value="">{t('editor.mode.inherit', { mode: t(`editor.mode.${game.settings.defaultChoiceMode}`) })}</option>
+                  <option value="buzz">{t('editor.mode.buzz')}</option>
+                  <option value="all">{t('editor.mode.all')}</option>
                 </select>
               </label>
               <label className="check">
-                <input type="checkbox" checked={!!clue.shuffle} onChange={(e) => set({ shuffle: e.target.checked || undefined })} /> Shuffle options
+                <input type="checkbox" checked={!!clue.shuffle} onChange={(e) => set({ shuffle: e.target.checked || undefined })} /> {t('editor.shuffle')}
               </label>
             </div>
           </>

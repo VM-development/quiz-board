@@ -1,6 +1,8 @@
 import { useId } from 'react'
-import { addOption, moveOption, removeOption, type Clue, type Final, type Kind, type Option } from '@quiz/shared'
+import { addOption, moveOption, removeOption, type ProblemCode, type Clue, type Final, type Kind, type Option } from '@quiz/shared'
 import { Btn, ImageField, withImage } from './ImageField'
+import { useT } from '../i18n'
+import { problemText } from './text'
 
 export type OptionsPatch = Pick<Clue, 'options' | 'correctOptionId'>
 
@@ -14,6 +16,7 @@ export function OptionsEditor(p: {
   onLatest: (f: (latest: Clue | Final) => OptionsPatch | null) => void
 }) {
   const { item, gameId, readOnly, onChange } = p
+  const { t } = useT()
   const name = useId()
   const opts = item.options ?? []
   const apply = (next: Clue | Final) => {
@@ -28,13 +31,13 @@ export function OptionsEditor(p: {
     )
   return (
     <fieldset className="ce-options">
-      <legend>Options</legend>
+      <legend>{t('editor.options')}</legend>
       <ol>
         {opts.map((o, i) => {
           const letter = String.fromCharCode(65 + i)
           return (
             <li key={o.id} className="ce-option" data-paste>
-              <label className="ce-correct" title="Correct option">
+              <label className="ce-correct" title={t('editor.correctTitle')}>
                 <input
                   type="radio"
                   name={name}
@@ -42,27 +45,27 @@ export function OptionsEditor(p: {
                   onChange={() => onChange({ options: opts, correctOptionId: o.id })}
                 />
                 <b>{letter}</b>
-                <span className="sr-only">is correct</span>
+                <span className="sr-only">{t('editor.isCorrect')}</span>
               </label>
-              <input aria-label={`Option ${letter}`} value={o.text} placeholder={`Option ${letter}`} onChange={(e) => setOpt(i, { ...o, text: e.target.value })} />
+              <input aria-label={t('editor.option', { letter })} value={o.text} placeholder={t('editor.option', { letter })} onChange={(e) => setOpt(i, { ...o, text: e.target.value })} />
               <span className="ce-row">
-                <Btn aria-label={`Move option ${letter} up`} disabled={i === 0} onClick={() => apply(moveOption(item, o.id, -1))}>
-                  Up
+                <Btn aria-label={t('editor.moveUp', { letter })} disabled={i === 0} onClick={() => apply(moveOption(item, o.id, -1))}>
+                  {t('editor.up')}
                 </Btn>
-                <Btn aria-label={`Move option ${letter} down`} disabled={i === opts.length - 1} onClick={() => apply(moveOption(item, o.id, 1))}>
-                  Down
+                <Btn aria-label={t('editor.moveDown', { letter })} disabled={i === opts.length - 1} onClick={() => apply(moveOption(item, o.id, 1))}>
+                  {t('editor.down')}
                 </Btn>
-                <Btn aria-label={`Remove option ${letter}`} disabled={opts.length <= 2} onClick={() => apply(removeOption(item, o.id))}>
-                  Remove
+                <Btn aria-label={t('editor.removeOption', { letter })} disabled={opts.length <= 2} onClick={() => apply(removeOption(item, o.id))}>
+                  {t('editor.remove')}
                 </Btn>
               </span>
-              <ImageField gameId={gameId} value={o.image} readOnly={readOnly} label={`Option ${letter} image`} onChange={(img) => setImage(o.id, img)} />
+              <ImageField gameId={gameId} value={o.image} readOnly={readOnly} label={t('editor.image.option', { letter })} onChange={(img) => setImage(o.id, img)} />
             </li>
           )
         })}
       </ol>
       <Btn disabled={opts.length >= 6} onClick={() => apply(addOption(item))}>
-        Add option
+        {t('editor.addOption')}
       </Btn>
     </fieldset>
   )
@@ -70,27 +73,29 @@ export function OptionsEditor(p: {
 
 /** Open / Multiple choice switch. */
 export function KindSwitch({ kind, onChange }: { kind: Kind; onChange: (k: Kind) => void }) {
+  const { t } = useT()
   const name = useId()
   return (
     <fieldset className="ce-kind">
-      <legend>Type</legend>
+      <legend>{t('editor.kind')}</legend>
       <label>
-        <input type="radio" name={name} checked={kind === 'open'} onChange={() => onChange('open')} /> Open
+        <input type="radio" name={name} checked={kind === 'open'} onChange={() => onChange('open')} /> {t('editor.kind.open')}
       </label>
       <label>
-        <input type="radio" name={name} checked={kind === 'choice'} onChange={() => onChange('choice')} /> Multiple choice
+        <input type="radio" name={name} checked={kind === 'choice'} onChange={() => onChange('choice')} /> {t('editor.kind.choice')}
       </label>
     </fieldset>
   )
 }
 
 /** clueProblems at the top of a panel. */
-export function Problems({ list }: { list: string[] }) {
+export function Problems({ list }: { list: ProblemCode[] }) {
+  const { t } = useT()
   if (!list.length) return null
   return (
     <ul className="ce-problems" role="status" data-testid="clue-problems">
       {list.map((x) => (
-        <li key={x}>{x}</li>
+        <li key={x}>{problemText(t, x)}</li>
       ))}
     </ul>
   )

@@ -18,8 +18,6 @@ export function withImage<T extends { image?: string }>(o: T, image: string | un
 }
 
 const TYPES = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml'
-const HINT = 'PNG, JPEG, WebP, GIF (first frame only) or SVG. You can also drop or paste an image here.'
-
 const imageIn = (d: DataTransfer | null) => Array.from(d?.files ?? []).find((f) => f.type.startsWith('image/'))
 
 /**
@@ -28,7 +26,8 @@ const imageIn = (d: DataTransfer | null) => Array.from(d?.files ?? []).find((f) 
  */
 export function ImageField(p: { gameId: string; value?: string; readOnly: boolean; onChange: (path: string | undefined) => void; label: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { lang } = useT()
+  const { lang, t } = useT()
+  const HINT = t('editor.image.hint')
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +46,9 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
       const path = await api.uploadImage(gameId, await downscale(file))
       if (!latest.current.readOnly) onChange(path)
     } catch (e) {
-      setError(`Upload failed: ${apiErrorText(e, lang)}`)
+      const m = e instanceof Error ? e.message : ''
+      const reason = m === 'image-unsupported' ? t('editor.image.unsupported') : m === 'image-encode' ? t('editor.image.encode') : apiErrorText(e, lang)
+      setError(t('editor.image.failed', { error: reason }))
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -94,11 +95,11 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
       {src ? <img src={src} alt={p.label} /> : <span className="ce-image-empty">{p.label}</span>}
       <span className="ce-row">
         <Btn disabled={off} title={HINT} onClick={() => input.current?.click()}>
-          {p.value ? 'Replace' : 'Add image'}
+          {p.value ? t('editor.image.replace') : t('editor.image.add')}
         </Btn>
         {p.value && (
           <Btn disabled={off} onClick={() => p.onChange(undefined)}>
-            Remove
+            {t('editor.remove')}
           </Btn>
         )}
       </span>
@@ -113,7 +114,7 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
           if (file) void upload(file)
         }}
       />
-      {busy && <span role="status">Uploading…</span>}
+      {busy && <span role="status">{t('editor.image.uploading')}</span>}
       {error && (
         <span role="alert" className="warn">
           {error}
@@ -129,7 +130,7 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
  */
 export function SideFields(p: {
   gameId: string
-  name: string
+  kind: 'question' | 'answer'
   side: Side
   readOnly: boolean
   onText: (text: string) => void
@@ -137,13 +138,14 @@ export function SideFields(p: {
   onImage: (image: string | undefined) => void
   paste?: boolean
 }) {
+  const { t } = useT()
   return (
     <div className="ce-side" data-paste={p.paste ? '' : undefined}>
       <label>
-        {p.name}
+        {t(`editor.${p.kind}`)}
         <textarea rows={2} value={p.side.text} onChange={(e) => p.onText(e.target.value)} />
       </label>
-      <ImageField gameId={p.gameId} value={p.side.image} readOnly={p.readOnly} label={`${p.name} image`} onChange={p.onImage} />
+      <ImageField gameId={p.gameId} value={p.side.image} readOnly={p.readOnly} label={t(`editor.image.${p.kind}`)} onChange={p.onImage} />
     </div>
   )
 }
