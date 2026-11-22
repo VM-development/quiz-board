@@ -205,7 +205,7 @@ export const host = messages({
     'host.hostPin': 'Host PIN (lets other devices open the host screen)',
     'host.hostPinNone': 'none',
     'host.captive': 'Captive portal (experimental, applies after restarting the server)',
-    'host.captiveOpen': 'Open the join page after the Wi-Fi scan',
+    'host.captiveOpen': 'Open the join page after joining the Wi-Fi',
     'host.captiveOnline': 'Report "online" to phones that joined',
     'host.status.off': 'off',
     'host.status.on': 'on',

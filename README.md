@@ -90,7 +90,7 @@ Captive portal (experimental, off by default):
 
 - What it does: after joining the Wi-Fi, the phone shows its Wi-Fi sign-in sheet with the join page in it, so players skip the Play code.
 - It needs the router's DNS set to the Mac, and ports 53 and 80.
-- To turn it on: Play tab, Settings, tick "Open the join page after the Wi-Fi scan", save, then restart Quiz Board (Ctrl+C in the Terminal window, then double-click `Start Quiz.command` again). The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
+- To turn it on: Play tab, Settings, tick "Open the join page after joining the Wi-Fi", save, then restart Quiz Board (Ctrl+C in the Terminal window, then double-click `Start Quiz.command` again). The same box shows "DNS: ... HTTP: ..." so you can see whether the ports were granted.
 - "Report 'online' to phones that joined" tries to keep phones on Wi-Fi instead of mobile data.
 - Do not rely on it until you have run the phone test in `docs/captive-portal-test.md`. Joining with the Play code always works.
 
