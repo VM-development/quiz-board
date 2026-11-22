@@ -130,7 +130,7 @@ export const editor = messages({
     'editor.set.leadAuto': 'Автоматично',
     'editor.set.leadFixed': 'Фіксоване',
     'editor.set.leadMs': 'Випередження (мс)',
-    'editor.set.grace': 'Вікно рівності (мс)',
+    'editor.set.grace': 'Вікно очікування після першого натискання (мс)',
     'editor.set.early': 'Блокування за ранній тиск (мс)',
     'editor.set.afterWrong': 'Після неправильної відповіді',
     'editor.set.queue': 'Відповідає наступний у черзі',
