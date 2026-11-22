@@ -22,7 +22,7 @@ export function StepList({ view, send, steps, defs, other }: { view: HostView; s
           const live = !!d.cmd && !d.off && guard(view.game, view.state, d.cmd, 'host') === null
           const tint = s.status === 'done' ? DONE_TINT : s.status === 'current' && live ? CURRENT_TINT : undefined
           return (
-            <li key={s.id} className="h-step" data-status={s.status} data-testid={`step-${s.id}`}>
+            <li key={s.id} className="h-step" data-status={s.status} aria-current={s.status === 'current' ? 'step' : undefined} data-testid={`step-${s.id}`}>
               <span className="h-step-n" aria-hidden="true">
                 {s.status === 'done' ? '✓' : i + 1}
               </span>

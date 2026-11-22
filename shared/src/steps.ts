@@ -27,15 +27,16 @@ export function clueSteps(game: Game, s: State): Step[] {
   // a correct answer (or the reveal) ends judging; a wrong one reopens the buzzers, so judging goes on, except on a Daily Double (no buzzers)
   const judged = run.revealed || Object.values(run.judgments).some(Boolean) || (!!run.ddPlayerId && Object.keys(run.judgments).length > 0)
   const choice = clue.kind === 'choice'
+  const opts: [StepId, boolean][] = choice ? [['options', run.optionsShown]] : []
   const tail: [StepId, boolean][] = [
     ['reveal', run.revealed],
     ['close', false],
   ]
-  if (run.ddPlayerId) return withStatus([['ddConfirm', run.ddConfirmed], ...(choice ? [['options', run.optionsShown] as [StepId, boolean]] : []), ['judge', judged], ...tail])
+  if (run.ddPlayerId) return withStatus([['ddConfirm', run.ddConfirmed], ...opts, ['judge', judged], ...tail])
   if (choice && choiceModeOf(game, clue) === 'all') return withStatus([['options', run.optionsShown], ['closeAnswers', run.answersClosed], ...tail])
   // ponytail: buzzers opened and closed again with no buzz read as not done (state keeps no "was opened" flag); reopening is allowed, so the hint stays true
   const buzz: [StepId, boolean][] = [['buzz', run.buzzOpen || run.queue.length > 0], ['judge', judged], ...tail]
-  return withStatus(choice ? [['options', run.optionsShown], ...buzz] : buzz)
+  return withStatus([...opts, ...buzz])
 }
 
 export function finalSteps(s: State): Step[] {
