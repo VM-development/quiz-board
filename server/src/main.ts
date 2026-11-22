@@ -113,7 +113,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = fileURLToPath(new URL('../../', import.meta.url))
-  const dataDir = join(root, 'data')
+  const dataDir = process.env.QUIZ_DATA_DIR || join(root, 'data')
   let s: RunningServer
   let wanted: number
   try {
