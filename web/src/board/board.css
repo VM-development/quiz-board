@@ -44,6 +44,8 @@
 .b-img img { display: block; height: 40vh; max-width: 60vw; width: auto; object-fit: contain; border-radius: 18px; }
 /* an image beside the answer panel or the option grid: smaller, so a two-line question still fits 1080p */
 .b-clue-main:has(.g-options) .b-img img { height: 25vh; }
+/* ponytail: options with their own pictures are taller rows; fixed step down, fits a three-line question at 1080p. Shrink-to-fit layout if longer questions appear */
+.b-clue-main:has(.g-option-img) .b-img img { height: 16vh; }
 .b-card:has(.b-answer) .b-img img { height: 17vh; }
 .b-answer { margin-top: 2vh; }
 .b-a { margin: 0; font-size: 4vh; font-weight: 800; }
