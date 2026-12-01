@@ -10,32 +10,132 @@ An offline quiz-night app. One Mac runs the game. A TV shows the board. Everyone
 
 You pick clues on the board, players buzz in on their phones, and you judge the answers from the host screen. The app supports open questions, multiple choice (two modes), Daily Doubles, a final round with secret wagers, teams, images, and a built-in game editor.
 
-## What you need
+## Install and run on a Mac
 
-- A Mac with macOS (Apple Silicon or Intel).
-- Node 22: install Homebrew from https://brew.sh, then run `brew install node@22`.
+The first install takes about 15 minutes, most of it downloads. It needs internet. After that the quiz runs with no internet at all.
+
+### What you need
+
+- A Mac with macOS, Apple Silicon or Intel, with about 1 GB of free disk space.
+- The Mac's administrator password. Homebrew asks for it once.
 - Google Chrome (recommended; the TV board looks best there).
-- A Wi-Fi router. It does not need internet.
-- A TV as a second display for the Mac.
-- Phones for the players.
+- For the quiz night itself: a Wi-Fi router (it does not need internet), a TV as a second display, and the players' phones. See Router setup and The TV below.
 
-## Quick start
+### Step 1: open Terminal
 
-1. Double-click `Start Quiz.command`.
-   - If macOS says it cannot open the file, open System Settings, Privacy & Security, scroll down and click **Open Anyway**.
-   - The first run, and the first run after an update, need internet.
-2. Two windows open (in Chrome if it is installed, otherwise your default browser): the host screen and the board.
-3. Drag the Board window to the TV and press Control+Command+F.
+Press Command+Space, type `Terminal` and press Return. In the steps below, paste each command into the Terminal window and press Return.
 
-What the launcher does:
+### Step 2: install Homebrew
+
+Homebrew is the tool that installs Node. Check whether you already have it:
+
+```bash
+brew --version
+```
+
+If this prints a version number, go to step 3. If it says `command not found`, install Homebrew (see https://brew.sh):
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+- It asks for your Mac password. Nothing appears on screen while you type it; type it and press Return.
+- It also installs Apple's Command Line Tools, which include `git`. This can take several minutes.
+- When it finishes it prints a "Next steps" block with two or three commands. Copy them, paste them and press Return. They make the `brew` command available.
+- Close the Terminal window, open a new one, and run `brew --version` again. It should now print a version number.
+
+### Step 3: install Node 22
+
+```bash
+brew install node@22
+```
+
+Check it:
+
+```bash
+"$(brew --prefix node@22)/bin/node" --version
+```
+
+This should print `v22` followed by more numbers. Typing just `node --version` may still say `command not found`. That is fine: Homebrew does not put `node@22` on the search path, and the launcher finds it by itself.
+
+### Step 4: install Google Chrome
+
+Download it from https://www.google.com/chrome/ or run:
+
+```bash
+brew install --cask google-chrome
+```
+
+Without Chrome the app opens in your default browser and the board looks flatter.
+
+### Step 5: download Quiz Board
+
+```bash
+cd ~
+git clone https://github.com/VM-development/quiz-board.git
+```
+
+This downloads about 150 MB into a folder named `quiz-board` in your home folder. Keep it there. Do not move it into Desktop, Documents or Downloads: macOS guards those folders and asks for extra permissions.
+
+No `git`? On the GitHub page click **Code**, then **Download ZIP**. Unzip it and move the folder into your home folder.
+
+### Step 6: start it
+
+1. In Finder choose Go, Home (Shift+Command+H) and open the `quiz-board` folder.
+2. Double-click `Start Quiz.command`. A Terminal window opens.
+   - If macOS says it cannot open or verify the file (likely after a ZIP download), open System Settings, Privacy & Security, scroll down and click **Open Anyway**. Then double-click the file again.
+3. The first run prints `Installing (needs internet once)…` and then builds the web app. This takes a minute or two. Later runs start in a few seconds and need no internet.
+4. If macOS asks whether to allow incoming connections for Node, click **Allow**. Phones cannot join without it.
+
+When it is ready the Terminal window shows something like this (your addresses will differ):
+
+```
+Quiz Board is running
+  Host:   http://localhost:4000/host
+  Board:  http://localhost:4000/board
+  Phones: http://192.168.1.10:4000/play?room=ABCD
+```
+
+Two windows open (in Chrome if it is installed, otherwise your default browser): the host screen and the board.
+
+You can also start it from Terminal:
+
+```bash
+cd ~/quiz-board && ./Start\ Quiz.command
+```
+
+### Step 7: check that it works
+
+- The host window shows the lobby with three tabs. The app is in Ukrainian by default; see Language below to switch to English.
+- The board window shows a QR code and the address for phones.
+- A sample quiz with 25 questions is already there, so you can try a round at once.
+- Connect a phone to the same Wi-Fi as the Mac and scan the QR code. The phone shows the join page.
+- For the TV: drag the Board window to the TV and press Control+Command+F.
+
+### Stopping and starting again
+
+Keep the Terminal window open all evening; it is the quiz. To stop, press Ctrl+C in it (or close it). To start again, double-click `Start Quiz.command`.
+
+Games, scores and settings are saved in the `data` folder inside `quiz-board`, so starting again picks up where you were.
+
+### Updating
+
+```bash
+cd ~/quiz-board
+git pull
+```
+
+Then start it as usual. The launcher installs and rebuilds what changed, so this run needs internet. Your `data` folder is not touched.
+
+If you installed from a ZIP: download the new ZIP, unzip it, and copy the `data` folder from the old `quiz-board` folder into the new one.
+
+### What the launcher does
 
 - Checks that Node 22 is installed.
 - Installs packages and builds the web app when needed.
 - Starts the server and restarts it if it crashes.
 - Keeps the Mac awake while the quiz runs.
 - Opens the host screen and the board, and prints the address phones use.
-
-Keep the Terminal window open all evening; it is the quiz. To stop, press Ctrl+C in it (or close it). Games, scores and settings are saved in the `data/` folder next to the app, so starting again picks up where you were.
 
 Optional environment variables, mostly for testing:
 
@@ -45,6 +145,36 @@ Optional environment variables, mostly for testing:
 | `QUIZ_NO_SETUP=1` | Skip the install and build checks. |
 | `QUIZ_DATA_DIR=<folder>` | Keep games and settings in this folder instead of `data/`. |
 | `PORT=<number>` | Use this port (default 4000). |
+
+### Running it by hand
+
+The launcher is the easy way. These are the same steps without it:
+
+```bash
+cd ~/quiz-board
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+npm ci
+npm run build
+npm start
+```
+
+Then open `http://localhost:4000/host` and `http://localhost:4000/board` in Chrome. Run this way, the server does not restart after a crash and the Mac is not kept awake.
+
+### Removing it
+
+Copy the `data` folder somewhere safe if you want to keep your games, then delete the `quiz-board` folder. To remove Node as well, run `brew uninstall node@22`.
+
+### Install problems
+
+| Problem | What to try |
+|---|---|
+| `command not found: brew` right after installing Homebrew | Run the "Next steps" commands the installer printed, then open a new Terminal window. |
+| `command not found: git` | Run `xcode-select --install`, wait for it to finish, and try again. |
+| "Quiz Board needs Node 22" | Run `brew install node@22` and start again. |
+| macOS will not open `Start Quiz.command` | System Settings, Privacy & Security, **Open Anyway**. |
+| "The file could not be executed because you do not have appropriate access privileges" | Run `chmod +x ~/quiz-board/Start\ Quiz.command` and try again. |
+| "Installing failed" | The first run needs internet. Connect and start again. |
+| "The server could not start" | Read the message printed above it. Most often another copy is already running; see Troubleshooting. |
 
 ## Router setup
 
