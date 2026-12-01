@@ -112,6 +112,7 @@ export function newRun(clueId: Id, ddPlayerId: Id | null): ClueRun {
 }
 
 export const playerById = (s: State, id: Id): Player | undefined => s.players.find((p) => p.id === id)
+export const playerByToken = (s: State, token: string): Player | undefined => s.players.find((p) => p.token === token || p.oldTokens?.includes(token))
 
 /** The id that owns points for this player: their team in team mode, otherwise themselves. */
 export function scorerOf(game: Game, s: State, playerId: Id): Id {
@@ -147,11 +148,12 @@ function moveKey<T>(rec: Record<Id, T>, from: Id, into: Id, combine?: (a: T, b: 
   delete rec[from]
 }
 
-/** Merge a duplicate join: `from`'s points and device (token, ip) move into `into`; `from` disappears. */
+/** Merge a duplicate join: `from`'s points and device (token, ip) move into `into`; `from` disappears. `into`'s own device stays signed in. */
 export function mergePlayers(s: State, from: Id, into: Id): void {
   const a = playerById(s, from)
   const b = playerById(s, into)
   if (!a || !b || from === into) return
+  b.oldTokens = [...(b.oldTokens ?? []), b.token, ...(a.oldTokens ?? [])]
   b.token = a.token
   if (a.ip) b.ip = a.ip
   s.players = s.players.filter((p) => p.id !== from)

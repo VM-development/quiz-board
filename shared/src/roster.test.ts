@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { playerByToken } from './state'
 import { Log, testGame } from './testing'
 
 const started = () => new Log(testGame()).join('Anna', 'Ben', 'Chris').host({ type: 'gameStart' })
@@ -49,6 +50,16 @@ describe('roster', () => {
     expect(l.scores).toEqual({ p1: 350, p2: 0 })
     expect(l.state.players.find((p) => p.id === 'p1')!.token).toBe('t-Anna 2')
     expect(() => l.host({ type: 'playerMerge', from: 'p1', into: 'p1' })).toThrow(/no-player/)
+  })
+
+  it('after a merge both devices stay signed in as the surviving player', () => {
+    const l = new Log(testGame()).join('Anna', 'Ben', 'Chris')
+    l.host({ type: 'playerMerge', from: 'p2', into: 'p1' }).host({ type: 'playerMerge', from: 'p1', into: 'p3' })
+    for (const token of ['t-Anna', 't-Ben', 't-Chris']) expect(playerByToken(l.state, token)?.id).toBe('p3')
+    expect(playerByToken(l.state, 'nope')).toBeUndefined()
+    // a new sign-in (resume by IP) replaces only the main token, here Ben's device
+    l.server({ type: 'playerToken', playerId: 'p3', token: 'fresh' })
+    expect(['fresh', 't-Chris', 't-Anna', 't-Ben'].map((t) => playerByToken(l.state, t)?.id)).toEqual(['p3', 'p3', 'p3', undefined])
   })
 
   it('adjust corrects a score', () => {

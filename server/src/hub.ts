@@ -9,6 +9,7 @@ import {
   newToken,
   parseClientMsg,
   playerById,
+  playerByToken,
   PROTOCOL_VERSION,
   scorerOf,
   reduce,
@@ -36,6 +37,7 @@ import type { SessionFile, Store } from './store'
 interface Client {
   role: Role | null
   playerId?: Id
+  token?: string // what this phone signed in with: after a merge (or its undo) it decides which player the phone is
   offered?: Id
   ip: string
   loopback: boolean
@@ -466,9 +468,10 @@ export class Hub {
     }
     if (m.role === 'player') {
       if (m.room?.toUpperCase() !== this.session.roomCode) return refuse('room', 'This game code is not running here')
-      const p = m.token ? this.state.players.find((x) => x.token === m.token) : undefined
+      const p = m.token ? playerByToken(this.state, m.token) : undefined
       if (p) {
         c.playerId = p.id
+        c.token = m.token
         if (p.ip !== c.ip) this.append('server', { type: 'playerToken', playerId: p.id, token: p.token, ip: c.ip })
       } else {
         c.offered = this.state.players.find((x) => x.ip === c.ip && !this.connectedElsewhere(x.id, c.ip))?.id
@@ -494,6 +497,7 @@ export class Hub {
     }
     if (err) return this.error(ws, err)
     c.offered = undefined
+    c.token = token
     this.welcome(ws, c, token)
   }
 
@@ -509,6 +513,7 @@ export class Hub {
     }
     if (err) return this.error(ws, err)
     c.offered = undefined
+    c.token = token
     this.flow.checkAllAnswered()
     for (const [other, oc] of this.clients) if (other !== ws && oc.playerId === playerId && oc.ip === c.ip) other.terminate() // stale socket of the same phone
     this.welcome(ws, c, token)
@@ -531,6 +536,17 @@ export class Hub {
     const err = this.append('host', p)
     if (err) return this.error(ws, err)
     if (p.type === 'playerKick') this.disconnectPlayer(p.playerId)
+    if (p.type === 'playerMerge' || p.type === 'undo') this.rebind()
+  }
+
+  /** A merge (or its undo) changes which player a signed-in phone is: tell each phone that changed, or it shows a player who is gone. */
+  private rebind(): void {
+    for (const [ws, c] of this.clients) {
+      const id = c.token ? playerByToken(this.state, c.token)?.id : undefined
+      if (!c.token || id === c.playerId) continue
+      c.playerId = id
+      this.welcome(ws, c)
+    }
   }
 
   private disconnectPlayer(id: Id): void {

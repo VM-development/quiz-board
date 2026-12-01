@@ -231,8 +231,9 @@ function Joined({ s, view, me, shownError }: { s: Server; view: PublicView; me: 
   else if (screen.kind === 'lockedIn' || screen.kind === 'wait') body = <StatusCard text={t(screen.key)} />
   else if (screen.kind === 'options') {
     const options = cur?.options ?? null
+    // keyed by the link too: a pick sent into a dead socket never arrives, so a reconnect frees the grid (a pick that did arrive shows as locked in)
     body = options && cur && (
-      <OptionsPanel key={cur.clueId} options={options} marks={optionMarks(cur)} canPick={screen.canPick} gameId={view.board.gameId} clock={clock} error={s.error} onPick={pick} />
+      <OptionsPanel key={`${cur.clueId}-${s.status === 'open'}`} options={options} marks={optionMarks(cur)} canPick={screen.canPick} gameId={view.board.gameId} clock={clock} error={s.error} onPick={pick} />
     )
   } else if (screen.kind === 'ddWager')
     body = <WagerForm key={`${cur?.clueId}-${s.status}`} offline={s.status !== 'open'} max={screen.max} current={screen.current} lockOnSend={false} error={formErr} onSubmit={(amount) => s.send({ type: 'wager', amount })} />

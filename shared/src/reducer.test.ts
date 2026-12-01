@@ -174,6 +174,20 @@ describe('MC Everyone answers', () => {
     expect(l.host({ type: 'reveal' }).state.timer.status).toBe('idle')
   })
 
+  it('the host restarting the timer after time ran out reopens answers until it ends again', () => {
+    const l = openAll().server({ type: 'timerStart', durationMs: 20000 }).pick('p1', 'b')
+    l.server({ type: 'timerEnd' }).server({ type: 'answersClose', reason: 'timer' })
+    expect(() => l.pick('p2', 'b')).toThrow(/closed/)
+    l.host({ type: 'timerStart', durationMs: 20000 })
+    expect(l.state.current!.answersClosed).toBe(false)
+    expect(() => l.pick('p1', 'a')).toThrow(/already/) // the first answer stays locked
+    l.pick('p2', 'b').server({ type: 'timerEnd' }).server({ type: 'answersClose', reason: 'timer' })
+    expect(() => l.pick('p3', 'b')).toThrow(/closed/)
+    l.host({ type: 'reveal' }).host({ type: 'timerStart', durationMs: 20000 })
+    expect(l.state.current!.answersClosed).toBe(true) // never after the reveal
+    expect(l.host({ type: 'close' }).scores).toEqual({ p1: 200, p2: 200, p3: 0 })
+  })
+
   it('mcWrongSubtracts', () => {
     const l = openAll({ mcWrongSubtracts: true }).pick('p2', 'a').host({ type: 'answersClose', reason: 'host' })
     expect(l.scores.p2).toBe(-200)
@@ -243,6 +257,18 @@ describe('final round', () => {
     expect(l.scores).toEqual({ p1: 200, p2: 150, p3: 0 })
     l.host({ type: 'showPodium' })
     expect(l.state.phase).toBe('podium')
+  })
+
+  it('the host restarting the timer after time ran out reopens final answers, but not during the reveal', () => {
+    const l = started().host({ type: 'adjust', scorerId: 'p1', delta: 300 }).host({ type: 'adjust', scorerId: 'p2', delta: 300 })
+    l.host({ type: 'finalStart' }).add('p1', { type: 'finalWager', playerId: 'p1', amount: 100 }).add('p2', { type: 'finalWager', playerId: 'p2', amount: 100 })
+    l.host({ type: 'finalShowQuestion' }).server({ type: 'timerStart', durationMs: 20000 }).add('p1', { type: 'finalAnswer', playerId: 'p1', text: 'Bell' })
+    l.server({ type: 'timerEnd' }).server({ type: 'answersClose', reason: 'timer' })
+    expect(() => l.add('p2', { type: 'finalAnswer', playerId: 'p2', text: 'Edison' })).toThrow(/phase/)
+    l.host({ type: 'timerStart', durationMs: 20000 }).add('p2', { type: 'finalAnswer', playerId: 'p2', text: 'Edison' })
+    expect(Object.keys(l.state.final!.answers)).toEqual(['p1', 'p2'])
+    l.host({ type: 'answersClose', reason: 'host' }).host({ type: 'finalReveal', scorerId: 'p1', step: 'answer' }).host({ type: 'timerStart', durationMs: 20000 })
+    expect(l.state.final!.closed).toBe(true)
   })
 
   it('MC final is auto-marked on answer reveal', () => {

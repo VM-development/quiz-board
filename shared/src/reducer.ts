@@ -214,6 +214,9 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       return
     case 'timerStart':
       s.timer = { status: 'running', durationMs: e.durationMs, remainingMs: null }
+      // more time: a timer started after answers closed (time ran out) takes answers again until it ends; never after the reveal
+      if (run && !run.revealed) run.answersClosed = false
+      else if (!run && s.final?.stage === 'question') s.final.closed = false
       return
     case 'timerStop':
       if (s.timer.status === 'running') s.timer = { ...s.timer, status: 'stopped', remainingMs: e.remainingMs ?? null }

@@ -114,6 +114,42 @@ describe('play mode over real sockets', () => {
     await h.next('view', (m) => m.runtime.host?.board === null)
   })
 
+  it('after a merge both phones play on as the surviving player, across a reconnect', async () => {
+    const s = await boot()
+    const h = await host(s)
+    const a = await player(s, 'Anna')
+    const b = await player(s, 'Ben')
+    const annaToken = s.hub.state.players.find((p) => p.id === a.id)!.token
+    h.send({ type: 'cmd', cmd: { type: 'playerMerge', from: b.id, into: a.id } }, 0)
+    // Ben's phone is told who it is now, instead of pointing at a player who no longer exists
+    expect((await b.c.next('welcome')).you.playerId).toBe(a.id)
+    // Anna's own phone reloads: its saved token still signs it in
+    a.c.ws.close()
+    const c = await SimClient.open(s.port)
+    c.send({ type: 'hello', v: 1, role: 'player', room: s.hub.session.roomCode, token: annaToken }, 0)
+    expect((await c.next('welcome')).you.playerId).toBe(a.id)
+    // undoing the merge gives Ben's phone its own player back
+    h.send({ type: 'cmd', cmd: { type: 'undo', targetSeq: 1 } }, 0)
+    expect((await b.c.next('welcome')).you.playerId).toBe(b.id)
+  })
+
+  it('restarting the timer after it ran out lets the remaining players vote', async () => {
+    const s = await boot({ timerSec: 1 })
+    const h = await host(s)
+    const a = await player(s, 'Anna')
+    await a.c.warmUp(10)
+    h.send({ type: 'cmd', cmd: { type: 'gameStart' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'open', clueId: 'space-200' } }, 0)
+    h.send({ type: 'cmd', cmd: { type: 'optionsShow' } }, 0)
+    await h.next('view', (m) => hv(m).state.current?.answersClosed === true, 4000) // the 1 s timer ran out
+    a.c.send({ type: 'pick', optionId: 'b', pressAt: a.c.serverTime(), uncertaintyMs: 1 }, 0)
+    expect((await a.c.next('error')).code).toBe('closed')
+    h.send({ type: 'cmd', cmd: { type: 'timerStart', durationMs: 0 } }, 0)
+    await a.c.next('view', (m) => pv(m).current?.answersClosed === false)
+    a.c.send({ type: 'pick', optionId: 'b', pressAt: a.c.serverTime(), uncertaintyMs: 1 }, 0)
+    await h.next('view', (m) => hv(m).state.current?.picks.length === 1)
+  })
+
   describe('a dropped phone and "everyone answered"', () => {
     const setup = async (graceMs: number) => {
       const s = await boot({}, graceMs)

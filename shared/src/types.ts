@@ -103,6 +103,8 @@ export const PlayerSchema = z.object({
   name: z.string().max(64),
   color: z.string().max(32),
   token: z.string(),
+  /** Tokens of other devices merged into this player; they keep signing in. */
+  oldTokens: z.array(z.string()).optional(),
   teamId: IdSchema.optional(),
   ip: z.string().optional(),
 })

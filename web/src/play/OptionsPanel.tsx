@@ -22,9 +22,9 @@ export function OptionsPanel(p: {
 }) {
   const [picked, setPicked] = useState<{ id: string; error: object | null } | null>(null)
   const sending = useRef(false) // same-tick guard: state alone lags behind a second pointerdown
-  if (picked && p.error && p.error !== picked.error && PICK_ERRORS.has(p.error.code) && p.canPick) {
+  if (picked && p.error && p.error !== picked.error && PICK_ERRORS.has(p.error.code)) {
     sending.current = false
-    setPicked(null) // a refusal of this pick: free the grid
+    setPicked(null) // a refusal of this pick: free the grid, and never show it as chosen (even once answers have closed)
   }
   const lockedId = picked?.id ?? null
   const marks: Record<string, OptionMark> = lockedId ? { ...p.marks, [lockedId]: 'mine' } : p.marks

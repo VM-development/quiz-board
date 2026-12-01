@@ -105,7 +105,7 @@ The room code is 4 letters from an unambiguous alphabet (no I/O/0/1). It is save
   - `hello {token}` resumes the same player.
   - With no token or an unknown token, but an IP that matches a player who isn't currently connected, the phone shows "Continue as <name>?". Confirming sends `resume {playerId}` and issues a fresh token.
 - **Kick:** cancels the token and the IP link.
-- **Host player controls:** rename, kick, reorder, change colour, merge a duplicate (the score and history of `from` are added into `into`), and assign to a team.
+- **Host player controls:** rename, kick, reorder, change colour, merge a duplicate (the score and history of `from` are added into `into`; both phones stay signed in as `into`), and assign to a team.
 - **Connection health:** the host sees each player as connected or not, and their RTT in green (< 50 ms), amber (< 150 ms) or red.
 
 ---
@@ -196,7 +196,7 @@ Each clue has `kind: 'open' | 'choice'`. New clues default to `settings.defaultK
 | Scoring | ✓/✗ per player, which can be toggled. Clicking a score lets the host adjust it (`adjust {delta}`). Unlimited undo (Cmd/Ctrl+Z or Z). |
 | Daily Double | When the tile opens, the host picks the player. The wager is entered on that player's phone, from 0 to max(their score, the top value on the current round's board). The host confirms (`ddConfirm`), then the clue plays with only that player able to answer. The wagering player may change the amount until the host confirms. A wrong answer always subtracts the wager, whatever `wrongSubtracts` says. Team mode: any phone on the team can wager, and the first phone to wager owns it. |
 | Final round | Players (or teams) with a score > 0 take part. The category is shown first, then each phone enters a secret wager (0 to score). The board shows "3/4 locked in". The question appears, then answers come in (text, or MC options) under the timer. The host reveals each player's answer, then their wager, one by one, and marks them. It ends on a standings podium. |
-| Timer | A per-clue countdown (default `timerSec` = 20), started with T or automatically when options are shown in `all` mode. It shows on the board and phones using `endsAt` in server time, with a WebAudio beep at zero. When it runs out, `all` mode answers close and the final round's answers lock. |
+| Timer | A per-clue countdown (default `timerSec` = 20), started with T or automatically when options are shown in `all` mode. It shows on the board and phones using `endsAt` in server time, with a WebAudio beep at zero. When it runs out, `all` mode answers close and the final round's answers lock. Starting the timer again before the reveal gives more time: answers reopen until it ends (picks already made stay locked). |
 | Team mode | Teams have a name and a colour. Players are assigned by the host. The team holds the score, and each clue gets one answer per team (D8). |
 | Persistence | Everything autosaves. Restarting the server restores the full state (§11). |
 | Library | Several games: create, duplicate, rename, delete (moved to trash). "Reset board and scores" keeps the questions and archives the event log. |
