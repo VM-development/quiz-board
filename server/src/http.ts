@@ -2,9 +2,8 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { createApiHandler } from './api'
-import type { Hub } from './hub'
 import { allowedUpgrade } from './origin'
-import type { Store } from './store'
+import type { Tenant } from './tenants'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -37,12 +36,13 @@ function file(res: ServerResponse, path: string, extra: Record<string, string> =
 }
 
 /** Serves the API (the only non-GET routes), the built web app, game images, and the host-screen gate. */
-export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
+export function createHttpHandler(webDir: string, tenant: (req: IncomingMessage) => Tenant) {
   const root = resolve(webDir)
-  const api = createApiHandler(store, hub)
+  const api = createApiHandler(tenant)
   return (req: IncomingMessage, res: ServerResponse): void => {
     if (api(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed')
+    const { store, hub } = tenant(req)
     let path: string
     try {
       path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)

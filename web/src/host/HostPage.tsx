@@ -12,6 +12,7 @@ import { GameControl } from './GameControl'
 import { PlayersTable } from './ScoresPanel'
 import { TeamsPanel } from './TeamsPanel'
 import { Editor } from '../editor/Editor'
+import { EditOther } from '../editor/EditOther'
 import { Library } from './library/Library'
 import './host.css'
 import './library/library.css'
@@ -59,6 +60,7 @@ export function HostPage() {
     }
   }
   const [confirmStart, setConfirmStart] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null) // a library game open in the editor; null = the game on the board
   const anyway = useRef<HTMLElement>(null)
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
@@ -119,6 +121,7 @@ export function HostPage() {
   const board = rt.host?.board // set only after the board stepped its glass down
   const cmd = (c: EventPayload) => s.send({ type: 'cmd', cmd: c })
   const problems = gameProblems(s.view.game).length
+  const boardGameId = s.view.game.id
   const start = () => {
     setConfirmStart(false)
     cmd({ type: 'gameStart' })
@@ -166,6 +169,7 @@ export function HostPage() {
             pressable
             onClick={() => {
               setConfirmStart(false)
+              setEditId(null) // the problems are in the game on the board
               setTab('edit')
             }}
           >
@@ -179,9 +183,20 @@ export function HostPage() {
         </Glass>
       )}
       {tab === 'edit' ? (
-        <Editor view={s.view} rev={s.runtime.host?.gameRev} />
+        editId && editId !== s.view.game.id ? (
+          <EditOther id={editId} onBack={() => setEditId(null)} />
+        ) : (
+          // keyed: on a game switch the old editor unmounts and flushes its last edit with its own revision
+          <Editor key={s.view.game.id} game={s.view.game} rev={s.runtime.host?.gameRev} started={state.phase !== 'lobby'} />
+        )
       ) : tab === 'library' ? (
-        <Library view={s.view} />
+        <Library
+          view={s.view}
+          onEdit={(id) => {
+            setEditId(id === boardGameId ? null : id)
+            setTab('edit')
+          }}
+        />
       ) : state.phase === 'lobby' ? (
         <>
           <Glass variant="panel" as="section">

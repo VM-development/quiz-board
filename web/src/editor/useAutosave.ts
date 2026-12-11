@@ -3,8 +3,8 @@ import { ApiError } from '../net/api'
 
 export type SaveStatus = { state: 'saved' | 'saving' } | { state: 'error'; error: unknown }
 
-/** 400 (invalid) and 409 (locked) fail the same way again; anything else (network, 5xx) is retried. */
-const retryable = (e: unknown) => !(e instanceof ApiError && (e.status === 400 || e.status === 409))
+/** 400 (invalid), 404 (deleted) and 409 (locked) fail the same way again; anything else (network, 5xx) is retried. */
+const retryable = (e: unknown) => !(e instanceof ApiError && (e.status === 400 || e.status === 404 || e.status === 409))
 const FIRST_RETRY_MS = 3000
 const MAX_RETRY_MS = 30000
 

@@ -15,9 +15,9 @@ export function newToken(): string {
   return Array.from(bytes(16), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// ponytail: tiny modulo bias (256 % 24), irrelevant for a 4-letter party room code
-export function roomCode(): string {
+// ponytail: tiny modulo bias (256 % 24), irrelevant for a party room code
+export function roomCode(len = 4): string {
   let out = ''
-  for (const b of bytes(4)) out += ROOM_ALPHABET[b % ROOM_ALPHABET.length]
+  for (const b of bytes(len)) out += ROOM_ALPHABET[b % ROOM_ALPHABET.length]
   return out
 }

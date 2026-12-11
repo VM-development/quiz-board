@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { closeSync, cpSync, existsSync, unlinkSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -19,8 +20,10 @@ import {
 
 export const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
 export const SAFE_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/
+/** A game's revision: changes whenever its content does. The one formula for the hub's runtime and the API. */
+export const gameRev = (game: Game): string => createHash('sha256').update(JSON.stringify(game)).digest('hex').slice(0, 12)
 
-const SessionFileSchema = z.object({ gameId: z.string(), roomCode: z.string().regex(/^[A-Z]{4}$/), createdAt: z.number() })
+const SessionFileSchema = z.object({ gameId: z.string(), roomCode: z.string().regex(/^[A-Z]{4,6}$/), createdAt: z.number() })
 export type SessionFile = z.infer<typeof SessionFileSchema>
 
 /** Write to a temp file, fsync, then rename over the target, so a crash never leaves a half-written file. */
@@ -194,9 +197,9 @@ export class Store {
     return { session, events }
   }
 
-  createSession(gameId: Id): { session: SessionFile; events: Event[] } {
+  createSession(gameId: Id, code: string = roomCode()): { session: SessionFile; events: Event[] } {
     if (existsSync(join(this.sessionDir(gameId), 'session.json'))) throw new Error(`session already exists for ${gameId}`)
-    return this.startSession(gameId, roomCode(), [])
+    return this.startSession(gameId, code, [])
   }
 
   /** Archive any existing session.json/events.jsonl (events-<ts>.jsonl) and start a new session with the given room code and seed events. */

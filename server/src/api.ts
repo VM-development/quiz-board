@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { blankGame, GameSchema, imageRefs, referencedImages } from '@quiz/shared'
 import { pinCheck, type HostAccess, type Hub } from './hub'
 import { allowedUpgrade } from './origin'
-import { SAFE_FILE, type Store } from './store'
+import { gameRev, SAFE_FILE } from './store'
+import type { Tenant } from './tenants'
 import { exportZip, importZip, ZipError } from './zip'
 
 const MB = 1024 * 1024
@@ -70,14 +71,13 @@ function send(res: ServerResponse, status: number, body: unknown, extra: Record<
 
 const CreateSchema = z.object({ title: z.string().max(200).optional(), from: z.string().optional() })
 
-/** Answers `/api/*` (spec §11, API contract) and returns true; returns false for any other path. */
-export function createApiHandler(store: Store, hub: Hub) {
-  const exists = (id: string) => store.listGames().includes(id)
-  const need = (id: string) => {
-    if (!exists(id)) throw new HttpError(404, 'not-found')
-  }
-
+/** Answers `/api/*` (spec §11, API contract) and returns true; returns false for any other path. `tenant` says whose library a request is for. */
+export function createApiHandler(tenant: (req: IncomingMessage) => Tenant) {
   async function route(req: IncomingMessage, res: ServerResponse, parts: string[]): Promise<void> {
+    const { store, hub } = tenant(req)
+    const need = (id: string) => {
+      if (!store.listGames().includes(id)) throw new HttpError(404, 'not-found')
+    }
     const pin = req.headers['x-host-pin']
     const auth = apiAuth(hub.trustsLocal(req.socket.remoteAddress), typeof pin === 'string' ? pin : undefined, hub.settings.hostPin, Date.now(), hub.pinLockUntil, hub.pinDelayMs)
     hub.pinLockUntil = auth.lockUntil
@@ -107,7 +107,9 @@ export function createApiHandler(store: Store, hub: Hub) {
     }
     if (at('GET', 'games', '*')) {
       need(id)
-      return send(res, 200, store.loadGame(id), id === hub.activeId() ? { 'X-Rev': hub.gameRev() } : {})
+      const game = store.loadGame(id)
+      // the active game: the hub's copy is what a save is checked against (the file could have been edited by hand)
+      return send(res, 200, game, { 'X-Rev': id === hub.activeId() ? hub.gameRev() : gameRev(game) })
     }
     if (at('PUT', 'games', '*')) {
       need(id)
@@ -119,7 +121,7 @@ export function createApiHandler(store: Store, hub: Hub) {
       const base = req.headers['x-base']
       const refused = hub.setGame(parsed.data, typeof base === 'string' ? base : undefined)
       if (refused) throw new HttpError(409, refused)
-      return send(res, 200, { ok: true, ...(id === hub.activeId() ? { rev: hub.gameRev() } : {}) })
+      return send(res, 200, { ok: true, rev: gameRev(parsed.data) })
     }
     if (at('DELETE', 'games', '*')) {
       need(id)

@@ -52,7 +52,7 @@ function remote(handler: ReturnType<typeof createApiHandler>, headers: Record<st
 describe('API from another device', () => {
   it('refuses without a PIN set, asks for the PIN, and locks out a wrong one', async () => {
     const s = await boot()
-    const handler = createApiHandler(s.store, s.hub)
+    const handler = createApiHandler(() => ({ store: s.store, hub: s.hub }))
     let r = await remote(handler)
     expect([r.status, r.body]).toEqual([403, { error: 'local-only' }])
     expect(r.headers.Connection).toBe('close')
@@ -163,6 +163,21 @@ describe('API', () => {
     expect(r.status).toBe(409)
     expect(await r.json()).toEqual({ error: 'active' })
     expect((await call('GET', '/api/nope')).status).toBe(404)
+  })
+
+  it('gives every game a revision and refuses a stale save of a library game', async () => {
+    const { call } = await client()
+    const { id } = (await (await call('POST', '/api/games', { from: 'sample', title: 'Copy' })).json()) as { id: string }
+    const first = await call('GET', `/api/games/${id}`)
+    const rev0 = first.headers.get('X-Rev')!
+    expect(rev0).toMatch(/^[0-9a-f]{12}$/)
+    const game = (await first.json()) as Game
+    const saved = await call('PUT', `/api/games/${id}`, { ...game, title: 'Newer' }, { 'X-Base': rev0 })
+    const rev1 = ((await saved.json()) as { rev: string }).rev
+    expect(rev1).not.toBe(rev0)
+    expect((await call('GET', `/api/games/${id}`)).headers.get('X-Rev')).toBe(rev1)
+    const stale = await call('PUT', `/api/games/${id}`, { ...game, title: 'Old page' }, { 'X-Base': rev0 })
+    expect([stale.status, await stale.json()]).toEqual([409, { error: 'stale' }])
   })
 
   it('refuses a save based on an older copy, and hands out the revision to base the next save on', async () => {

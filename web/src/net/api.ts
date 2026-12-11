@@ -55,7 +55,7 @@ export const api = {
   games: () => call('GET', '/api/games').then(json<{ games: GameSummary[]; activeId: string }>),
   create: (body: { title?: string; from?: string }) => call('POST', '/api/games', body).then(json<{ id: string }>),
   game: (id: string) => call('GET', g(id)).then(json<Game>),
-  /** The active game's copy on the server, with the revision to base a save on. */
+  /** A game's copy on the server, with the revision to base a save on. */
   fresh: async (id: string) => {
     const res = await call('GET', g(id))
     return { game: await json<Game>(res), rev: res.headers.get('X-Rev') ?? undefined }

@@ -5,7 +5,7 @@ import { Glass } from '../../glass/Glass'
 import { useT } from '../../i18n'
 import './library.css'
 
-export function Library({ view }: { view: HostView }) {
+export function Library({ view, onEdit }: { view: HostView; onEdit: (id: string) => void }) {
   const { lang, t, tp } = useT()
   const [games, setGames] = useState<GameSummary[]>([])
   const [error, setError] = useState('')
@@ -145,6 +145,9 @@ export function Library({ view }: { view: HostView }) {
                     onClick={() => window.confirm(t('library.openConfirm', { title: g.title })) && void run(() => api.open(g.id))}
                   >
                     {t('library.open')}
+                  </Glass>
+                  <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-edit-${g.id}`} onClick={() => onEdit(g.id)}>
+                    {t('library.edit')}
                   </Glass>
                   <Glass variant="button" as="button" pressable className="lib-btn" disabled={busy} data-testid={`lib-duplicate-${g.id}`} onClick={() => void run(() => api.create({ from: g.id, title: t('library.copyTitle', { title: g.title }) }))}>
                     {t('library.duplicate')}

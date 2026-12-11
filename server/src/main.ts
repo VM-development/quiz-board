@@ -8,6 +8,7 @@ import { createHttpHandler } from './http'
 import { Hub, ONLINE_PIN_MIN } from './hub'
 import { allowedUpgrade } from './origin'
 import { Store } from './store'
+import { Tenants } from './tenants'
 
 export interface ServerOptions {
   dataDir: string
@@ -24,6 +25,7 @@ export interface RunningServer {
   port: number
   hub: Hub
   store: Store
+  tenants: Tenants
   close(): Promise<void>
 }
 
@@ -68,10 +70,11 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     store.close()
     throw e
   }
-  const hub = new Hub(store, () => port, o.pinDelayMs ?? (publicUrl ? 5000 : 1000), o.graceMs, publicUrl)
-  const http = createServer(createHttpHandler(o.webDir, store, hub))
+  const tenants = new Tenants()
+  const hub = new Hub(store, () => port, o.pinDelayMs ?? (publicUrl ? 5000 : 1000), o.graceMs, publicUrl, tenants.newRoom)
+  tenants.add({ store, hub })
+  const http = createServer(createHttpHandler(o.webDir, () => tenants.only()))
   const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 })
-  hub.attach(wss)
   hub.startHeartbeat(o.heartbeatMs ?? 10000)
   http.on('upgrade', (req, socket, head) => {
     let pathname = ''
@@ -81,13 +84,12 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       /* malformed target: fall through and destroy */
     }
     if (pathname !== '/ws' || !allowedUpgrade(req.headers.host, req.headers.origin, publicUrl?.host)) return socket.destroy()
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+    wss.handleUpgrade(req, socket, head, (ws) => tenants.only().hub.accept(ws, req))
   })
   try {
     port = await listen(http, o.port, o.portTries ?? 1)
   } catch (e) {
-    hub.close()
-    store.close()
+    tenants.close()
     throw e
   }
 
@@ -119,10 +121,10 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     port,
     hub,
     store,
+    tenants,
     close: () =>
       new Promise<void>((resolve) => {
-        hub.close()
-        store.close()
+        tenants.close()
         wss.close()
         for (const x of extras) x.close()
         http.closeAllConnections()

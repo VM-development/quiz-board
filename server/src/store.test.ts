@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_APP_SETTINGS, type Event } from '@quiz/shared'
+import { DEFAULT_APP_SETTINGS, roomCode, type Event } from '@quiz/shared'
 import { Store } from './store'
 
 let dir: string
@@ -35,6 +35,14 @@ describe('Store', () => {
     store.saveGame({ ...g, title: 'Edited' })
     store.ensureSample()
     expect(store.loadGame('sample').title).toBe('Edited')
+  })
+
+  it('starts a session under the room code it is given, 4 to 6 letters', () => {
+    store.ensureSample()
+    const code = roomCode(6)
+    expect(code).toMatch(/^[A-Z]{6}$/)
+    expect(store.createSession('sample', code).session.roomCode).toBe(code)
+    expect(store.loadSession('sample')!.session.roomCode).toBe(code)
   })
 
   it('round-trips a session and its events', () => {

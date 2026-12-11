@@ -219,6 +219,7 @@ Each clue has `kind: 'open' | 'choice'`. New clues default to `settings.defaultK
 
 ## 8. Editor
 
+- The Edit tab shows the game on the board. "Edit" on a library row opens that game in the same editor without changing what is on the board; a banner says so and leads back.
 - The editor *is* the board. Clicking a tile opens a glass side panel with:
   - question text and image
   - answer text and image
@@ -435,7 +436,7 @@ data/games/<id>/session/events.jsonl
 data/games/<id>/session/events-<timestamp>.jsonl      (archived by "Reset board and scores")
 data/trash/<id>-<timestamp>/                           (deleted games)
 ```
-- **JSON files:** written atomically (write a temp file, `fsync`, rename). The editor autosaves with a 500 ms debounce. A save of the active game carries the revision it was edited from (`X-Base`, a hash of the game the server handed out); if the server's copy is newer the save is refused with 409 `stale`, and the editor takes the server's copy and says so. This stops an out-of-date page from wiping newer edits.
+- **JSON files:** written atomically (write a temp file, `fsync`, rename). The editor autosaves with a 500 ms debounce. A save of any game carries the revision it was edited from (`X-Base`, a hash of the game the server handed out); if the server's copy is newer the save is refused with 409 `stale`, and the editor takes the server's copy and says so. This stops an out-of-date page from wiping newer edits.
 - **`events.jsonl`:** one JSON line per event, appended and `fsync`ed before the change is broadcast.
 - **On load:** files are checked with zod and migrated by `version`. A half-written last line is cut off and logged.
 - **Startup:** the server loads `lastGameId` and replays its log.

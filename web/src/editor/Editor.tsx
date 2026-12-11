@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { gameProblems, updateSettings, type Game, type HostView } from '@quiz/shared'
+import { gameProblems, updateSettings, type Game } from '@quiz/shared'
 import { api, ApiError, apiErrorText } from '../net/api'
 import { useT } from '../i18n'
 import { Glass } from '../glass/Glass'
@@ -12,17 +12,19 @@ import './editor.css'
 
 const roundOf = (g: Game, clueId: string) => g.rounds.findIndex((r) => r.categories.some((c) => c.clues.some((x) => x.id === clueId)))
 
-/** The board-shaped editor of the active game (spec §8). Edits a local draft that autosaves; read-only once the game has started. */
-export function Editor({ view, rev }: { view: HostView; rev?: string }) {
+/**
+ * The board-shaped editor (spec §8). Edits a local draft of `game` that autosaves; read-only once that game has started.
+ * `game` is the server's copy: for the game on the board it changes with the hub's view, for a library game it never does.
+ */
+export function Editor({ game, rev, started }: { game: Game; rev?: string; started: boolean }) {
   const { lang, t, tp } = useT()
-  const [draft, setDraft] = useState(view.game)
+  const [draft, setDraft] = useState(game)
   const [ri, setRi] = useState(0)
   const [sel, setSel] = useState<string | null>(null) // a clue id or 'final'
   const [locked, setLocked] = useState(false) // the server refused a save: the game has started and those edits are lost
   const [stale, setStale] = useState(false) // the server refused a save made from an older copy: that edit is lost
   const base = useRef(rev) // revision of the server's copy this draft started from
-  const phase = view.state.phase
-  const readOnly = phase !== 'lobby' || locked
+  const readOnly = started || locked
 
   const auto = useAutosave(
     draft,
@@ -47,19 +49,19 @@ export function Editor({ view, rev }: { view: HostView; rev?: string }) {
   )
 
   useEffect(() => {
-    if (phase === 'lobby') setLocked(false) // after "Reset board and scores"
-  }, [phase])
+    if (!started) setLocked(false) // after "Reset board and scores"
+  }, [started])
   // take the server's copy on a game switch, whenever read-only, and otherwise only with no unsaved or in-flight edits
   useEffect(() => {
-    if (view.game === draft) return
-    if (readOnly || view.game.id !== draft.id || !auto.dirty()) {
+    if (game === draft) return
+    if (readOnly || game.id !== draft.id || !auto.dirty()) {
       if (auto.dirty()) auto.retryNow() // adopt drops the pending save: send it first (a switch saves to the old game; a start gets 409 and shows the locked banner)
-      auto.adopt(view.game)
-      setDraft(view.game)
+      auto.adopt(game)
+      setDraft(game)
       base.current = rev
-      if (view.game.id !== draft.id) setSel(null)
+      if (game.id !== draft.id) setSel(null)
     }
-  }, [view.game, readOnly])
+  }, [game, readOnly])
 
   const r = Math.min(ri, draft.rounds.length - 1)
   const ro = useRef(readOnly)

@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicView } from '@quiz/shared'
+import { gameRev } from './store'
 import { host, hv, player, SimClient, useServer } from './testServer'
 
 const { boot } = useServer()
 
 describe('hub game swaps', () => {
+  it('refuses a save of a library game made from an older copy', async () => {
+    const s = await boot()
+    const hub = s.hub
+    const other = { ...hub.game, id: 'other', title: 'Other' }
+    expect(hub.setGame(other)).toBeNull() // new: nothing to compare with
+    const rev0 = gameRev(s.store.loadGame('other'))
+    expect(hub.setGame({ ...other, title: 'First' }, rev0)).toBeNull()
+    expect(hub.setGame({ ...other, title: 'From an old page' }, rev0)).toBe('stale')
+    expect(s.store.loadGame('other').title).toBe('First')
+    expect(hub.setGame({ ...other, title: 'Second' }, gameRev(s.store.loadGame('other')))).toBeNull()
+    expect(hub.activeId()).toBe('sample')
+  })
+
   it('openGame and resetSession keep players, tokens, teams and the room code, with scores at 0', async () => {
     const s = await boot()
     const hub = s.hub

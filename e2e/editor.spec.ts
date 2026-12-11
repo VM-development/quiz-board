@@ -227,3 +227,60 @@ test('an editor holding an older copy does not overwrite a newer save: it takes 
     rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('a library game is edited without putting it on the board', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
+  writeSettings(dataDir, { language: 'en' })
+  const srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
+  try {
+    const other = srv.store.duplicateGame('sample', 'Second quiz')
+    const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+    await host.goto(`http://127.0.0.1:${srv.port}/host`)
+    await host.getByTestId('tab-library').click()
+    await host.getByTestId(`lib-edit-${other}`).click()
+    await expect(host.getByTestId('editor-other')).toBeVisible()
+    const title = host.getByTestId('editor-title')
+    await expect(title).toHaveValue('Second quiz')
+    await shot(host, 'edit-library-game')
+    await title.fill('Second quiz, edited')
+    await expect.poll(() => srv.store.loadGame(other).title).toBe('Second quiz, edited')
+    expect(srv.hub.activeId()).toBe('sample') // the board did not switch
+    // back to the game on the board
+    await host.getByTestId('editor-back').click()
+    await expect(host.getByTestId('editor-other')).toHaveCount(0)
+    await expect(title).toHaveValue(srv.hub.game.title)
+    // "Edit" on the active game is the normal editor
+    await host.getByTestId('tab-library').click()
+    await host.getByTestId('lib-edit-sample').click()
+    await expect(title).toHaveValue(srv.hub.game.title)
+    await expect(host.getByTestId('editor-other')).toHaveCount(0)
+  } finally {
+    await srv.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('an unsaved edit survives another window switching the board to a different game', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
+  writeSettings(dataDir, { language: 'en' })
+  const srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
+  try {
+    const other = srv.store.duplicateGame('sample', 'Second quiz')
+    const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+    await host.goto(`http://127.0.0.1:${srv.port}/host`)
+    await host.getByTestId('tab-edit').click()
+    const title = host.getByTestId('editor-title')
+    await title.fill('Mine') // not saved yet: the autosave waits 500 ms
+    expect(srv.hub.openGame(other)).toBeNull() // another host window opens a different game
+    await expect(title).toHaveValue('Second quiz')
+    await expect.poll(() => srv.store.loadGame('sample').title).toBe('Mine')
+    await expect(host.getByTestId('editor-stale')).toHaveCount(0)
+    // and the first edit of the new game saves
+    await title.fill('Second quiz, edited')
+    await expect.poll(() => srv.hub.game.title).toBe('Second quiz, edited')
+    await expect(host.getByTestId('editor-stale')).toHaveCount(0)
+  } finally {
+    await srv.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})

@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import { performance } from 'node:perf_hooks'
-import { WebSocket, type WebSocketServer } from 'ws'
+import { WebSocket } from 'ws'
 import {
   currentAnswerer,
   findClue,
@@ -15,6 +14,7 @@ import {
   PROTOCOL_VERSION,
   scorerOf,
   reduce,
+  roomCode,
   undoTarget,
   viewFor,
   type AppSettings,
@@ -34,7 +34,7 @@ import {
 import { Buzzer } from './buzzer'
 import { Flow } from './flow'
 import { cleanIp, isLoopback, lanIps } from './lan'
-import type { SessionFile, Store } from './store'
+import { gameRev as revOfGame, type SessionFile, type Store } from './store'
 
 interface Client {
   role: Role | null
@@ -114,12 +114,13 @@ export class Hub {
     readonly pinDelayMs = 1000,
     private graceMs = DISCONNECT_GRACE_MS,
     readonly publicUrl?: URL, // set = online mode: reached through a tunnel or proxy at this address
+    newRoom: () => string = roomCode, // several hubs in one server must not share a code: Tenants passes its own
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
     const gameId = this.settings.lastGameId && games.includes(this.settings.lastGameId) ? this.settings.lastGameId : store.ensureSample()
     this.game = store.loadGame(gameId)
-    const loaded = store.loadSession(gameId) ?? store.createSession(gameId)
+    const loaded = store.loadSession(gameId) ?? store.createSession(gameId, newRoom())
     this.session = loaded.session
     this.events = loaded.events
     this.state = reduce(this.game, this.events)
@@ -163,7 +164,7 @@ export class Hub {
   private revOf?: { game: Game; rev: string }
   /** Changes whenever the active game's content does (also after an edit on disk and a restart). */
   gameRev(): string {
-    if (this.revOf?.game !== this.game) this.revOf = { game: this.game, rev: createHash('sha256').update(JSON.stringify(this.game)).digest('hex').slice(0, 12) }
+    if (this.revOf?.game !== this.game) this.revOf = { game: this.game, rev: revOfGame(this.game) }
     return this.revOf.rev
   }
 
@@ -173,6 +174,8 @@ export class Hub {
    */
   setGame(game: Game, base?: string): 'locked' | 'stale' | null {
     if (game.id !== this.game.id) {
+      // a library game: nothing live to re-sync, but an older page must not wipe newer edits either
+      if (base !== undefined && this.store.listGames().includes(game.id) && base !== revOfGame(this.store.loadGame(game.id))) return 'stale'
       this.store.saveGame(game)
       return null
     }
@@ -262,23 +265,22 @@ export class Hub {
     }, ms)
   }
 
-  attach(wss: WebSocketServer): void {
-    wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-      // online every phone arrives from the proxy's address, so an IP says nothing about who it is
-      const ip = this.publicUrl ? '' : cleanIp(req.socket.remoteAddress)
-      const c: Client = { role: null, ip, loopback: this.trustsLocal(req.socket.remoteAddress), isAlive: true }
-      this.clients.set(ws, c)
-      ws.on('pong', () => (c.isAlive = true))
-      // stamp the receive time before any parsing: it bounds when a press can have happened (spec §5.4)
-      ws.on('message', (data) => this.onMessage(ws, c, data.toString(), performance.now()))
-      ws.on('error', () => {}) // ws emits 'error' for frames over maxPayload before closing; unhandled it would crash the server
-      ws.on('close', () => {
-        this.clients.delete(ws)
-        if (c.playerId && !this.connectedIds().includes(c.playerId)) this.health.delete(c.playerId)
-        if (ws === this.boardSocket) this.boardSocket = this.boardHealth = null // the broadcast below reaches the hosts
-        if (c.playerId) this.afterDisconnect(c.playerId)
-        if (c.role) this.broadcast()
-      })
+  /** Take over one accepted socket: track it, read its messages, clean up when it closes. */
+  accept(ws: WebSocket, req: IncomingMessage): void {
+    // online every phone arrives from the proxy's address, so an IP says nothing about who it is
+    const ip = this.publicUrl ? '' : cleanIp(req.socket.remoteAddress)
+    const c: Client = { role: null, ip, loopback: this.trustsLocal(req.socket.remoteAddress), isAlive: true }
+    this.clients.set(ws, c)
+    ws.on('pong', () => (c.isAlive = true))
+    // stamp the receive time before any parsing: it bounds when a press can have happened (spec §5.4)
+    ws.on('message', (data) => this.onMessage(ws, c, data.toString(), performance.now()))
+    ws.on('error', () => {}) // ws emits 'error' for frames over maxPayload before closing; unhandled it would crash the server
+    ws.on('close', () => {
+      this.clients.delete(ws)
+      if (c.playerId && !this.connectedIds().includes(c.playerId)) this.health.delete(c.playerId)
+      if (ws === this.boardSocket) this.boardSocket = this.boardHealth = null // the broadcast below reaches the hosts
+      if (c.playerId) this.afterDisconnect(c.playerId)
+      if (c.role) this.broadcast()
     })
   }
 
