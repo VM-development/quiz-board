@@ -45,6 +45,7 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cmd'), cmd: EventPayloadSchema }),
   z.object({ type: z.literal('settings'), patch: SettingsPatchSchema }),
   z.object({ type: z.literal('buzzTest'), action: z.enum(['on', 'off', 'arm']) }),
+  z.object({ type: z.literal('newRoom') }),
 ])
 export type ClientMsg = z.infer<typeof ClientMsgSchema>
 
@@ -83,6 +84,8 @@ export interface Runtime {
   timer: { endsAt: number | null }
   buzzTest: { openAt: number | null; presses: TestPress[] } | null
   glass: AppSettings['glass']
+  /** Accounts on: what comes before `/games/<id>/images/...` in a picture address (`/u/<userId>`). Absent otherwise. */
+  imageBase?: string
   host?: {
     lanIps: string[]
     lanIp: string

@@ -2,6 +2,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { createApiHandler } from './api'
+import { sessionCookie, type AccountsCtx } from './authApi'
 import { allowedUpgrade } from './origin'
 import type { Tenant } from './tenants'
 
@@ -36,13 +37,20 @@ function file(res: ServerResponse, path: string, extra: Record<string, string> =
 }
 
 /** Serves the API (the only non-GET routes), the built web app, game images, and the host-screen gate. */
-export function createHttpHandler(webDir: string, tenant: (req: IncomingMessage) => Tenant) {
+export function createHttpHandler(webDir: string, tenant: (req: IncomingMessage) => Tenant | null, acc?: AccountsCtx) {
   const root = resolve(webDir)
-  const api = createApiHandler(tenant)
+  const api = createApiHandler(tenant, acc)
+  const image = (res: ServerResponse, path: () => string) => {
+    try {
+      const p = path()
+      return existsSync(p) ? file(res, p, IMAGE_HEADERS) : text(res, 404, 'Not found')
+    } catch {
+      return text(res, 404, 'Not found') // an unsafe name
+    }
+  }
   return (req: IncomingMessage, res: ServerResponse): void => {
     if (api(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed')
-    const { store, hub } = tenant(req)
     let path: string
     try {
       path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)
@@ -50,21 +58,35 @@ export function createHttpHandler(webDir: string, tenant: (req: IncomingMessage)
       return text(res, 400, 'Bad request')
     }
 
-    const img = /^\/games\/([^/]+)\/images\/([^/]+)$/.exec(path)
-    if (img) {
-      if (!allowedUpgrade(req.headers.host, undefined, hub.publicUrl?.host)) return text(res, 403, 'Forbidden') // DNS rebinding
-      try {
-        const p = store.imagePath(img[1]!, img[2]!)
-        return existsSync(p) ? file(res, p, IMAGE_HEADERS) : text(res, 404, 'Not found')
-      } catch {
-        return text(res, 404, 'Not found')
+    if (acc) {
+      if (path === '/') {
+        res.writeHead(302, { Location: '/host' })
+        return void res.end()
       }
+      const img = /^\/u\/([^/]+)\/games\/([^/]+)\/images\/([^/]+)$/.exec(path)
+      if (img) {
+        if (!allowedUpgrade(req.headers.host, undefined, acc.publicUrl.host)) return text(res, 403, 'Forbidden') // DNS rebinding
+        const [, userId, gameId, name] = img as unknown as [string, string, string, string]
+        const t = acc.tenants.ofUser(userId)
+        const mine = acc.accounts.session(sessionCookie(req))?.user.id === userId
+        // Without the owner's sign-in only what a phone or the board needs right now: the game being played.
+        // File names are guessable (content hashes, or names kept from an imported zip), so a draft must not open by address.
+        // shortcut: during a live game a player can still probe that game's not-yet-shown pictures by name; random names on import would close it.
+        if (!t || !(mine || (t.hub.live() && t.hub.activeId() === gameId))) return text(res, 404, 'Not found')
+        return image(res, () => t.store.imagePath(gameId, name))
+      }
+    } else {
+      const { store, hub } = tenant(req)!
+      const img = /^\/games\/([^/]+)\/images\/([^/]+)$/.exec(path)
+      if (img) {
+        if (!allowedUpgrade(req.headers.host, undefined, hub.publicUrl?.host)) return text(res, 403, 'Forbidden') // DNS rebinding
+        return image(res, () => store.imagePath(img[1]!, img[2]!))
+      }
+      if (path === '/host' && !hub.trustsLocal(req.socket.remoteAddress) && !hub.settings.hostPin)
+        return text(res, 403, 'The host screen only opens on the quiz Mac. Set a host PIN there to allow other devices.')
     }
 
-    if (path === '/host' && !hub.trustsLocal(req.socket.remoteAddress) && !hub.settings.hostPin)
-      return text(res, 403, 'The host screen only opens on the quiz Mac. Set a host PIN there to allow other devices.')
-
-    if (APP_ROUTES.has(path)) {
+    if (APP_ROUTES.has(path) || (acc && path.startsWith('/invite/'))) {
       const index = join(root, 'index.html')
       return existsSync(index) ? file(res, index) : text(res, 503, 'The web app is not built yet. Run: npm run build')
     }

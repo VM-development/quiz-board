@@ -3,26 +3,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { blankGame, GameSchema, imageRefs, referencedImages } from '@quiz/shared'
 import { pinCheck, type HostAccess, type Hub } from './hub'
+import { authRoute, sessionCookie, type AccountsCtx } from './authApi'
 import { allowedUpgrade } from './origin'
+import { HttpError, issuesOf, MB, readBody, readJson, send } from './respond'
 import { gameRev, SAFE_FILE } from './store'
 import type { Tenant } from './tenants'
 import { exportZip, importZip, ZipError } from './zip'
 
-const MB = 1024 * 1024
-const JSON_LIMIT = 2 * MB
 const IMAGE_LIMIT = 10 * MB
 const ZIP_LIMIT = 100 * MB
 const IMAGE_EXT: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/svg+xml': 'svg' }
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly error: string,
-    readonly issues?: string[],
-  ) {
-    super(error)
-  }
-}
 
 /** A trusted local request, or a host PIN that passes `pinCheck` (with its lockout). `error` is null when allowed. */
 export function apiAuth(
@@ -37,56 +27,41 @@ export function apiAuth(
   return { error: r.access === 'ok' ? null : r.access, lockUntil: r.lockUntil }
 }
 
-/** Reads the whole body; past `limit` it stops listening and rejects 413 (the error handler drains a bounded rest). */
-function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    req.on('data', (c: Buffer) => {
-      size += c.length
-      if (size <= limit) return void chunks.push(c)
-      req.removeAllListeners('data')
-      reject(new HttpError(413, 'too-large'))
-    })
-    req.on('end', () => resolve(Buffer.concat(chunks)))
-    req.on('error', reject)
-  })
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const buf = await readBody(req, JSON_LIMIT)
-  try {
-    return JSON.parse(buf.toString('utf8'))
-  } catch {
-    throw new HttpError(400, 'invalid', ['The body is not valid JSON'])
-  }
-}
-
-const issuesOf = (e: z.ZodError) => e.issues.map((i) => `${i.path.join('.') || '(body)'}: ${i.message}`)
-
-function send(res: ServerResponse, status: number, body: unknown, extra: Record<string, string> = {}, done?: () => void): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra })
-  res.end(JSON.stringify(body), done)
-}
-
 const CreateSchema = z.object({ title: z.string().max(200).optional(), from: z.string().optional() })
 
-/** Answers `/api/*` (spec §11, API contract) and returns true; returns false for any other path. `tenant` says whose library a request is for. */
-export function createApiHandler(tenant: (req: IncomingMessage) => Tenant) {
+const ZIP_LIMIT_ACCOUNTS = 30 * MB // file writes are synchronous: a big import pauses every running game
+
+/**
+ * Answers `/api/*` (spec §11, API contract) and returns true; returns false for any other path.
+ * `tenant` says whose library a request is for (null: nobody is signed in). `acc` is set when accounts are on.
+ */
+export function createApiHandler(tenant: (req: IncomingMessage) => Tenant | null, acc?: AccountsCtx) {
   async function route(req: IncomingMessage, res: ServerResponse, parts: string[]): Promise<void> {
-    const { store, hub } = tenant(req)
+    const method = req.method === 'HEAD' ? 'GET' : req.method
+    if (acc) {
+      // The Host and Origin checks come first, for sign-in too: another site must not sign anyone in or out.
+      if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin, acc.publicUrl.host)) throw new HttpError(403, 'origin')
+      if (parts[0] === 'auth' || parts[0] === 'admin') return authRoute(acc, req, res, method, parts)
+    }
+    const tn = tenant(req)
+    if (!tn) {
+      if (acc?.accounts.session(sessionCookie(req))) throw new HttpError(500, 'no-library') // signed in, but the library failed to open at start
+      throw new HttpError(401, 'signed-out')
+    }
+    const { store, hub } = tn
     const need = (id: string) => {
       if (!store.listGames().includes(id)) throw new HttpError(404, 'not-found')
     }
-    const pin = req.headers['x-host-pin']
-    const auth = apiAuth(hub.trustsLocal(req.socket.remoteAddress), typeof pin === 'string' ? pin : undefined, hub.settings.hostPin, Date.now(), hub.pinLockUntil, hub.pinDelayMs)
-    hub.pinLockUntil = auth.lockUntil
-    if (auth.error) throw new HttpError(auth.error === 'local-only' ? 403 : 401, auth.error)
-    const method = req.method === 'HEAD' ? 'GET' : req.method
-    // The Host check covers GET too (DNS rebinding could otherwise read answers). A missing Origin is accepted on
-    // non-GET: browsers always send Origin cross-origin, curl from another device still needs the PIN above, and a
-    // loopback request without Origin is the local user.
-    if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin, hub.publicUrl?.host)) throw new HttpError(403, 'origin')
+    if (!acc) {
+      const pin = req.headers['x-host-pin']
+      const auth = apiAuth(hub.trustsLocal(req.socket.remoteAddress), typeof pin === 'string' ? pin : undefined, hub.settings.hostPin, Date.now(), hub.pinLockUntil, hub.pinDelayMs)
+      hub.pinLockUntil = auth.lockUntil
+      if (auth.error) throw new HttpError(auth.error === 'local-only' ? 403 : 401, auth.error)
+      // The Host check covers GET too (DNS rebinding could otherwise read answers). A missing Origin is accepted on
+      // non-GET: browsers always send Origin cross-origin, curl from another device still needs the PIN above, and a
+      // loopback request without Origin is the local user.
+      if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin, hub.publicUrl?.host)) throw new HttpError(403, 'origin')
+    }
 
     const id = parts[1]!
     /** Method and path match; `*` matches any one segment. */
@@ -119,6 +94,8 @@ export function createApiHandler(tenant: (req: IncomingMessage) => Tenant) {
       const bad = imageRefs(parsed.data).filter((r) => !r.startsWith('images/') || !SAFE_FILE.test(r.slice('images/'.length)))
       if (bad.length) throw new HttpError(400, 'invalid', bad.map((r) => `image: unsafe file name or not under images/: ${r}`))
       const base = req.headers['x-base']
+      // accounts: two people (the author and, later, the admin) can have one game open, so every save says what it was based on
+      if (acc && typeof base !== 'string') throw new HttpError(400, 'invalid', ['X-Base: required'])
       const refused = hub.setGame(parsed.data, typeof base === 'string' ? base : undefined)
       if (refused) throw new HttpError(409, refused)
       return send(res, 200, { ok: true, rev: gameRev(parsed.data) })
@@ -162,10 +139,10 @@ export function createApiHandler(tenant: (req: IncomingMessage) => Tenant) {
       return void res.end(zip)
     }
     if (at('POST', 'import')) {
-      const bytes = await readBody(req, ZIP_LIMIT)
+      const bytes = await readBody(req, acc ? ZIP_LIMIT_ACCOUNTS : ZIP_LIMIT)
       let out: ReturnType<typeof importZip>
       try {
-        out = importZip(bytes, new Set(store.listGames()))
+        out = importZip(bytes, new Set(store.listGames()), acc ? 2 * ZIP_LIMIT_ACCOUNTS : undefined) // unpacking is synchronous too
       } catch (e) {
         if (e instanceof ZipError) throw new HttpError(400, 'invalid', [e.message])
         throw e

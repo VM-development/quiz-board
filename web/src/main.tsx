@@ -10,6 +10,7 @@ import { StylePage } from './style/StylePage'
 import './app.css'
 import { BoardPage } from './board/BoardPage'
 import { HostPage } from './host/HostPage'
+import { InvitePage } from './account/InvitePage'
 import { LangProvider, useT } from './i18n'
 import { PlayPage } from './play/PlayPage'
 
@@ -39,6 +40,8 @@ const page =
     <BoardPage host={new URLSearchParams(location.search).get('host') === '1'} />
   ) : path === '/play' ? (
     <PlayPage />
+  ) : path.startsWith('/invite/') ? (
+    <InvitePage token={path.slice('/invite/'.length)} />
   ) : path === '/style' ? (
     <StylePage />
   ) : (

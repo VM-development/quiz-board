@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClockSync, PROTOCOL_VERSION, type ClientMsg, type Role, type Runtime, type ServerMsg, type View } from '@quiz/shared'
+import { setImageBase } from './imageBase'
 
 export type ConnStatus = 'connecting' | 'open' | 'closed' | 'kicked' | 'refused'
 
@@ -22,7 +23,7 @@ export interface ServerClock {
 const INITIAL: ServerState = { status: 'connecting', view: null, runtime: null, playerId: null, resumeOffer: null, error: null, rttMs: null }
 
 /** Error codes after which the server closes the socket and retrying cannot help. */
-const REFUSED = new Set(['version', 'room', 'local-only', 'pin-required', 'bad-pin'])
+const REFUSED = new Set(['version', 'room', 'local-only', 'pin-required', 'bad-pin', 'signed-out', 'no-library'])
 
 export const PRESS_MAX_AGE_MS = 2000
 const OFFSET_WINDOW_MS = 30_000
@@ -150,7 +151,9 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
 
     const connect = () => {
       window.clearTimeout(retryTimer)
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+      // accounts on: the server picks the hub before the first message, from the cookie (hosts) or the room (boards, phones)
+      const q = role === 'host' ? '?role=host' : room ? `?room=${encodeURIComponent(room)}` : ''
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${q}`)
       wsRef.current = ws
       setState((s) => ({ ...s, status: 'connecting' }))
       // a half-dead network can leave CONNECTING hanging for minutes: give up after 4 s so the retry loop runs
@@ -178,6 +181,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
         } catch {
           return // ignore bad frames
         }
+        if (m.type === 'welcome' || m.type === 'view') setImageBase(m.runtime.imageBase) // before the state update that renders pictures
         switch (m.type) {
           case 'welcome': {
             lastPong = performance.now()

@@ -292,7 +292,7 @@ The existing `pi/deploy.sh` covers it. `pi/quiz.service` gets one more line, `En
 Each step is usable on its own.
 
 1. **Groundwork, accounts off.** Add `Tenants`, split `Hub.attach` into `accept`, pass the room code generator in, share `gameRev`, and make the editor load a quiz by id. All tests pass; the only visible change is that editing a quiz no longer switches the active one. Done: see `docs/superpowers/plans/2026-12-11-accounts-step1-groundwork.md`.
-2. **Accounts.** Invites, sign-in, cookie-bound host role, per-user folders and settings, room routing, revisions on every game, image prefix and access rule. Two hosts live at once. Move the Pi's data.
+2. **Accounts.** Invites, sign-in, cookie-bound host role, per-user folders and settings, room routing, revisions on every game, image prefix and access rule. Two hosts live at once. Move the Pi's data. Built; the move of the Pi's data waits for the owner: see `docs/superpowers/plans/2026-12-11-accounts-step2-accounts.md`.
 3. **Admin.** Users, invites, live now, open as user.
 4. **Publish, catalog, copy, results.** `meta.json`, popular and new.
 5. **Author pages and hall of fame.**

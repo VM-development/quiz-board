@@ -5,7 +5,8 @@ import { useT } from '../i18n'
 
 type HostRuntime = NonNullable<Runtime['host']>
 
-export function SettingsForm({ host, phase, send }: { host: HostRuntime; phase: Phase; send: (m: ClientMsg) => void }) {
+/** `ownServer` false = accounts on: Wi-Fi, network, host PIN and captive portal are the server's, so they are not shown. */
+export function SettingsForm({ host, phase, send, ownServer }: { host: HostRuntime; phase: Phase; send: (m: ClientMsg) => void; ownServer: boolean }) {
   const { lang, t } = useT()
   const st = host.settings
   const [ssid, setSsid] = useState(st.wifi?.ssid ?? '')
@@ -23,13 +24,15 @@ export function SettingsForm({ host, phase, send }: { host: HostRuntime; phase: 
     e.preventDefault()
     send({
       type: 'settings',
-      patch: {
-        lanIp,
-        wifi: ssid.trim() ? { ssid: ssid.trim(), password } : null,
-        hostPin: pin.trim() || null,
-        captivePortal: { enabled: captive, markOnlineAfterJoin: online },
-        glass: { tier: glassTier, highContrast, theme },
-      },
+      patch: ownServer
+        ? {
+            lanIp,
+            wifi: ssid.trim() ? { ssid: ssid.trim(), password } : null,
+            hostPin: pin.trim() || null,
+            captivePortal: { enabled: captive, markOnlineAfterJoin: online },
+            glass: { tier: glassTier, highContrast, theme },
+          }
+        : { glass: { tier: glassTier, highContrast, theme } },
     })
     setSaved(true)
   }
@@ -50,44 +53,48 @@ export function SettingsForm({ host, phase, send }: { host: HostRuntime; phase: 
         </select>
         {phase !== 'lobby' && <small className="muted">{t('host.languageLocked')}</small>}
       </label>
-      <fieldset>
-        <legend>{t('host.wifi')}</legend>
-        <label>
-          {t('host.wifiName')}
-          <input value={ssid} onChange={(e) => setSsid(e.target.value)} />
-        </label>
-        <label>
-          {t('host.wifiPassword')}
-          <input value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-      </fieldset>
-      <fieldset>
-        <legend>{t('host.network')}</legend>
-        <label>
-          {t('host.lanIp')}
-          <select value={lanIp} onChange={(e) => setLanIp(e.target.value)}>
-            {[...new Set([host.lanIp, ...host.lanIps])].map((ip) => (
-              <option key={ip}>{ip}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('host.hostPin')}
-          <input value={pin} inputMode="numeric" minLength={4} maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder={t('host.hostPinNone')} />
-        </label>
-      </fieldset>
-      <fieldset>
-        <legend>{t('host.captive')}</legend>
-        <label className="check">
-          <input type="checkbox" checked={captive} onChange={(e) => setCaptive(e.target.checked)} /> {t('host.captiveOpen')}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> {t('host.captiveOnline')}
-        </label>
-        <p className="muted">
-          DNS: {t(`host.status.${host.captive.dns}`)} · HTTP: {t(`host.status.${host.captive.http}`)}
-        </p>
-      </fieldset>
+      {ownServer && (
+        <>
+          <fieldset>
+            <legend>{t('host.wifi')}</legend>
+            <label>
+              {t('host.wifiName')}
+              <input value={ssid} onChange={(e) => setSsid(e.target.value)} />
+            </label>
+            <label>
+              {t('host.wifiPassword')}
+              <input value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>{t('host.network')}</legend>
+            <label>
+              {t('host.lanIp')}
+              <select value={lanIp} onChange={(e) => setLanIp(e.target.value)}>
+                {[...new Set([host.lanIp, ...host.lanIps])].map((ip) => (
+                  <option key={ip}>{ip}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('host.hostPin')}
+              <input value={pin} inputMode="numeric" minLength={4} maxLength={32} onChange={(e) => setPin(e.target.value)} placeholder={t('host.hostPinNone')} />
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>{t('host.captive')}</legend>
+            <label className="check">
+              <input type="checkbox" checked={captive} onChange={(e) => setCaptive(e.target.checked)} /> {t('host.captiveOpen')}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> {t('host.captiveOnline')}
+            </label>
+            <p className="muted">
+              DNS: {t(`host.status.${host.captive.dns}`)} · HTTP: {t(`host.status.${host.captive.http}`)}
+            </p>
+          </fieldset>
+        </>
+      )}
       <fieldset>
         <legend>{t('host.look')}</legend>
         <label>

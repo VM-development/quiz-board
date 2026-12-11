@@ -27,7 +27,7 @@ const SessionFileSchema = z.object({ gameId: z.string(), roomCode: z.string().re
 export type SessionFile = z.infer<typeof SessionFileSchema>
 
 /** Write to a temp file, fsync, then rename over the target, so a crash never leaves a half-written file. */
-function atomicWrite(path: string, data: string | Buffer): void {
+export function atomicWrite(path: string, data: string | Buffer): void {
   const tmp = `${path}.tmp`
   const fd = openSync(tmp, 'w')
   try {
@@ -39,51 +39,53 @@ function atomicWrite(path: string, data: string | Buffer): void {
   renameSync(tmp, path)
 }
 
+/** One server per data dir: `.lock` holds the owner's pid; a dead owner's lock is taken over. Returns the release function. */
+export function lockDir(dir: string): () => void {
+  const lockPath = join(dir, '.lock')
+  for (let i = 0; i < 2; i++) {
+    try {
+      const fd = openSync(lockPath, 'wx')
+      try {
+        writeFileSync(fd, String(process.pid))
+      } finally {
+        closeSync(fd)
+      }
+      return () => {
+        try {
+          unlinkSync(lockPath)
+        } catch {
+          // already gone
+        }
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+      const pid = Number(readFileSync(lockPath, 'utf8'))
+      let alive = false
+      try {
+        process.kill(pid, 0)
+        alive = true
+      } catch (k) {
+        alive = (k as NodeJS.ErrnoException).code === 'EPERM' // exists but not ours
+      }
+      if (alive && Number.isInteger(pid) && pid > 0) throw new Error(`Another Quiz Board server is already using ${dir}`)
+      unlinkSync(lockPath) // stale
+    }
+  }
+  throw new Error(`Could not lock ${dir}`)
+}
+
 // ponytail: synchronous fs on purpose; events arrive at human speed and must hit disk before the broadcast
 export class Store {
-  private lockPath: string
+  private unlock: () => void
 
   constructor(readonly dir: string) {
     mkdirSync(join(dir, 'games'), { recursive: true })
-    this.lockPath = join(dir, '.lock')
-    this.lock()
-  }
-
-  /** One server per data dir: `.lock` holds the owner's pid; a dead owner's lock is taken over. */
-  private lock(): void {
-    for (let i = 0; i < 2; i++) {
-      try {
-        const fd = openSync(this.lockPath, 'wx')
-        try {
-          writeFileSync(fd, String(process.pid))
-        } finally {
-          closeSync(fd)
-        }
-        return
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
-        const pid = Number(readFileSync(this.lockPath, 'utf8'))
-        let alive = false
-        try {
-          process.kill(pid, 0)
-          alive = true
-        } catch (k) {
-          alive = (k as NodeJS.ErrnoException).code === 'EPERM' // exists but not ours
-        }
-        if (alive && Number.isInteger(pid) && pid > 0) throw new Error(`Another Quiz Board server is already using ${this.dir}`)
-        unlinkSync(this.lockPath) // stale
-      }
-    }
-    throw new Error(`Could not lock ${this.dir}`)
+    this.unlock = lockDir(dir)
   }
 
   /** Release the data-dir lock. */
   close(): void {
-    try {
-      unlinkSync(this.lockPath)
-    } catch {
-      // already gone
-    }
+    this.unlock()
   }
 
   private gameDir(id: Id): string {
@@ -220,6 +222,14 @@ export class Store {
     renameSync(`${log}.next`, log)
     atomicWrite(join(d, 'session.json'), JSON.stringify(session, null, 2))
     return { session, events }
+  }
+
+  /** Give the session another room code; its events and players stay. */
+  setRoomCode(gameId: Id, code: string): SessionFile {
+    const p = join(this.sessionDir(gameId), 'session.json')
+    const session = SessionFileSchema.parse({ ...JSON.parse(readFileSync(p, 'utf8')), roomCode: code })
+    atomicWrite(p, JSON.stringify(session, null, 2))
+    return session
   }
 
   appendEvent(gameId: Id, e: Event): void {

@@ -26,6 +26,7 @@ import type { ServerClock } from '../net/useServer'
 import { Countdown } from '../ui/Countdown'
 import { OptionGrid, type OptionMark } from '../ui/OptionGrid'
 import { StepList, type StepDef } from './StepList'
+import { imageUrl } from '../net/imageBase'
 
 export type Send = (m: ClientMsg) => void
 
@@ -75,7 +76,7 @@ export function SideView({ game, side, label }: { game: Game; side: Side; label:
     <div className="h-side">
       <small className="muted">{label}</small>
       <p>{side.text}</p>
-      {side.image && <img src={`/games/${game.id}/${side.image}`} alt="" />}
+      {side.image && <img src={imageUrl(game.id, side.image) ?? undefined} alt="" />}
     </div>
   )
 }

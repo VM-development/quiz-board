@@ -26,7 +26,7 @@ test('a refused or lost vote does not stay highlighted, and the phone can vote a
     const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
     const phone = await (await browser.newContext({ ...iPhone })).newPage()
     const links: Link[] = []
-    await phone.routeWebSocket(/\/ws$/, (ws) => {
+    await phone.routeWebSocket(/\/ws(\?.*)?$/, (ws) => {
       const link: Link = { dropUp: false, holdDown: false, held: [] }
       links.push(link)
       const server = ws.connectToServer()

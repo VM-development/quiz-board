@@ -1,4 +1,4 @@
-import { roomCode } from '@quiz/shared'
+import { roomCode, type Id } from '@quiz/shared'
 import type { Hub } from './hub'
 import type { Store } from './store'
 
@@ -13,9 +13,16 @@ export class Tenants {
   private list: Tenant[] = []
   constructor(private gen: () => string = roomCode) {}
 
-  add(t: Tenant): Tenant {
+  private byUser = new Map<Id, Tenant>()
+
+  add(t: Tenant, userId?: Id): Tenant {
     this.list.push(t)
+    if (userId) this.byUser.set(userId, t)
     return t
+  }
+  /** Accounts on: the library of that user. */
+  ofUser(id: Id): Tenant | undefined {
+    return this.byUser.get(id)
   }
   all(): readonly Tenant[] {
     return this.list

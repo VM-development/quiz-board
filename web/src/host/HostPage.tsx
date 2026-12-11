@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { PALETTES, gameProblems, t, tp, type EventPayload, type MsgKey, type Values } from '@quiz/shared'
+import { PALETTES, gameProblems, t, tp, type EventPayload, type Me, type MsgKey, type Values } from '@quiz/shared'
+import { api } from '../net/api'
+import { SignInForm } from '../account/SignInForm'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
 import { LangProvider, pickLang, useT } from '../i18n'
@@ -61,6 +63,7 @@ export function HostPage() {
   }
   const [confirmStart, setConfirmStart] = useState(false)
   const [editId, setEditId] = useState<string | null>(null) // a library game open in the editor; null = the game on the board
+  const [me, setMe] = useState<Me | null>(null) // accounts on: who is signed in; null without accounts
   const anyway = useRef<HTMLElement>(null)
   const [pin, setPin] = useState(readPin)
   const s = useServer('host', { pin })
@@ -81,6 +84,11 @@ export function HostPage() {
     return () => window.clearTimeout(id)
   }, [err])
 
+  const signedIn = s.status === 'open' && s.view?.role === 'host' && !!s.runtime?.imageBase
+  useEffect(() => {
+    if (signedIn) api.me().then(setMe, () => setMe(null))
+  }, [signedIn])
+
   const shell = (node: ReactNode) => (
     <GlassShell settings={s.runtime?.glass} palette={PALETTES[0]}>
       <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
@@ -89,6 +97,7 @@ export function HostPage() {
 
   if (s.status === 'refused') {
     const code = s.error?.code
+    if (code === 'signed-out') return shell(<SignInForm />)
     if (code === 'pin-required' || code === 'bad-pin')
       return shell(
         <PinForm
@@ -134,9 +143,33 @@ export function HostPage() {
         <span>
           {T('host.room')} <b>{rt.roomCode}</b>
         </span>
-        <a href="/board" target="_blank" rel="noreferrer">
+        {s.runtime.imageBase && state.phase === 'lobby' && (
+          <Glass variant="button" as="button" pressable data-testid="host-new-room" onClick={() => window.confirm(T('host.newRoomConfirm')) && s.send({ type: 'newRoom' })}>
+            {T('host.newRoom')}
+          </Glass>
+        )}
+        <a href={`/board?room=${rt.roomCode}`} target="_blank" rel="noreferrer">
           {T('host.openBoard')}
         </a>
+        {me && (
+          <span className="host-me">
+            <b data-testid="host-me">{me.name}</b>{' '}
+            {me.role === 'admin' && (
+              <Glass
+                variant="button"
+                as="button"
+                pressable
+                data-testid="host-invite"
+                onClick={() => void api.invite().then(({ link }) => window.prompt(T('host.invitePrompt'), link), () => {})}
+              >
+                {T('host.invite')}
+              </Glass>
+            )}{' '}
+            <Glass variant="button" as="button" pressable data-testid="host-signout" onClick={() => void api.logout().then(() => location.reload())}>
+              {T('host.signOut')}
+            </Glass>
+          </span>
+        )}
         {board && (
           <Glass variant="pill" as="span" className="h-health" title={T('host.boardHealthHint')}>
             {T('host.boardHealth', { tier: board.tier, fps: Math.round(board.fps) })}
@@ -209,7 +242,7 @@ export function HostPage() {
       ) : (
         <GameControl view={s.view} runtime={rt} send={s.send} clock={s.clock} />
       )}
-      {tab === 'play' && <SettingsForm host={s.runtime.host} phase={state.phase} send={s.send} />}
+      {tab === 'play' && <SettingsForm host={s.runtime.host} phase={state.phase} send={s.send} ownServer={!s.runtime.imageBase} />}
     </main>,
   )
 }

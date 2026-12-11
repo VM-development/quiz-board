@@ -44,6 +44,8 @@ interface Client {
   ip: string
   loopback: boolean
   isAlive: boolean
+  userId?: Id // accounts: the signed-in user whose cookie opened this socket
+  session?: string // accounts: hash of that sign-in session, so sign-out can close its sockets
 }
 
 export type HostAccess = 'ok' | 'local-only' | 'pin-required' | 'bad-pin'
@@ -114,7 +116,8 @@ export class Hub {
     readonly pinDelayMs = 1000,
     private graceMs = DISCONNECT_GRACE_MS,
     readonly publicUrl?: URL, // set = online mode: reached through a tunnel or proxy at this address
-    newRoom: () => string = roomCode, // several hubs in one server must not share a code: Tenants passes its own
+    private newRoom: () => string = roomCode, // several hubs in one server must not share a code: Tenants passes its own
+    readonly owner?: Id, // set = accounts on: this is that user's hub, and only their cookie makes a host
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
@@ -247,6 +250,34 @@ export class Hub {
     return [...new Set([...this.clients.values()].flatMap((c) => (c.playerId ? [c.playerId] : [])))]
   }
 
+  /** Someone could be looking at this game right now: it has started, or a phone is in its lobby. */
+  live(): boolean {
+    return this.state.phase !== 'lobby' || this.connectedIds().length > 0
+  }
+
+  /**
+   * A new room code for the running session: phones and boards on the old one are sent away, hosts stay.
+   * shortcut: players who had joined stay in the list as disconnected; start a clean session instead if that confuses hosts.
+   */
+  changeRoom(code: string): void {
+    this.session = this.store.setRoomCode(this.game.id, code)
+    for (const [ws, c] of this.clients)
+      if (c.role !== 'host') {
+        this.error(ws, 'room')
+        ws.close()
+      }
+    this.broadcast()
+  }
+
+  /** Sign-out: close the host sockets that were opened with that sign-in session. */
+  dropSession(session: string): void {
+    for (const [ws, c] of this.clients)
+      if (c.session === session) {
+        this.error(ws, 'signed-out')
+        ws.close()
+      }
+  }
+
   rttOf(id: Id): number | undefined {
     return this.health.get(id)?.rttMs
   }
@@ -266,10 +297,10 @@ export class Hub {
   }
 
   /** Take over one accepted socket: track it, read its messages, clean up when it closes. */
-  accept(ws: WebSocket, req: IncomingMessage): void {
+  accept(ws: WebSocket, req: IncomingMessage, who: { userId?: Id; session?: string } = {}): void {
     // online every phone arrives from the proxy's address, so an IP says nothing about who it is
     const ip = this.publicUrl ? '' : cleanIp(req.socket.remoteAddress)
-    const c: Client = { role: null, ip, loopback: this.trustsLocal(req.socket.remoteAddress), isAlive: true }
+    const c: Client = { role: null, ip, loopback: this.trustsLocal(req.socket.remoteAddress), isAlive: true, userId: who.userId, session: who.session }
     this.clients.set(ws, c)
     ws.on('pong', () => (c.isAlive = true))
     // stamp the receive time before any parsing: it bounds when a press can have happened (spec §5.4)
@@ -371,6 +402,7 @@ export class Hub {
         buzzTest: this.buzzer.test,
         timer: { endsAt: this.flow.endsAt },
         glass: this.settings.glass,
+        ...(this.owner ? { imageBase: `/u/${this.owner}` } : {}),
       },
     }
   }
@@ -474,6 +506,10 @@ export class Hub {
         if (m.action !== 'off' && this.state.phase !== 'lobby') return this.error(ws, 'phase')
         this.buzzer.setTest(m.action)
         return this.broadcast()
+      case 'newRoom':
+        if (c.role !== 'host') return this.error(ws, 'host-only')
+        if (this.state.phase !== 'lobby') return this.error(ws, 'phase')
+        return this.changeRoom(this.newRoom())
       case 'cmd':
         return c.role === 'host' ? this.command(ws, m.cmd) : this.error(ws, 'host-only')
       case 'settings':
@@ -503,9 +539,14 @@ export class Hub {
     if (c.role) return this.error(ws, 'already-hello')
     if (m.v !== PROTOCOL_VERSION) return refuse('version', 'Please reload the page')
     if (m.role === 'host') {
-      const r = pinCheck(Date.now(), this.pinLockUntil, c.loopback, m.pin, this.settings.hostPin, this.pinDelayMs)
-      this.pinLockUntil = r.lockUntil
-      if (r.access !== 'ok') return refuse(r.access)
+      if (this.owner) {
+        // accounts: the upgrade handler read the cookie; a room code or a PIN never makes a host
+        if (c.userId !== this.owner) return refuse('signed-out')
+      } else {
+        const r = pinCheck(Date.now(), this.pinLockUntil, c.loopback, m.pin, this.settings.hostPin, this.pinDelayMs)
+        this.pinLockUntil = r.lockUntil
+        if (r.access !== 'ok') return refuse(r.access)
+      }
     }
     if (m.role === 'player') {
       if (m.room?.toUpperCase() !== this.session.roomCode) return refuse('room', 'This game code is not running here')
@@ -610,6 +651,12 @@ export class Hub {
     if (patch.language && patch.language !== this.settings.language && this.state.phase !== 'lobby') return this.error(ws, 'locked-language')
     const next: AppSettings = { ...this.settings }
     if (patch.language) next.language = patch.language
+    if (this.owner) {
+      // accounts: the network, Wi-Fi, host PIN and captive portal belong to the server, not to one user's library
+      if (patch.glass) next.glass = { ...next.glass, ...patch.glass }
+      this.saveSettings(next)
+      return this.broadcast()
+    }
     if (patch.lanIp !== undefined) next.lanIp = patch.lanIp
     if (patch.wifi === null) delete next.wifi
     else if (patch.wifi) next.wifi = patch.wifi

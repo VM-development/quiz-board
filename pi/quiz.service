@@ -8,6 +8,8 @@ Wants=network-online.target
 User=USER
 WorkingDirectory=/home/USER/quiz
 Environment=PUBLIC_URL=https://YOUR-ADDRESS
+# Accounts: every host signs in and has a library and a room of their own. Remove this line to use one host PIN instead.
+Environment=QUIZ_ACCOUNTS=1
 Environment=PORT=4000
 Environment=QUIZ_DATA_DIR=/home/USER/quiz/data
 ExecStart=/home/USER/quiz/node/bin/node --import tsx server/src/main.ts

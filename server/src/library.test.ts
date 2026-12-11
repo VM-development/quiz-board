@@ -6,6 +6,29 @@ import { host, hv, player, SimClient, useServer } from './testServer'
 const { boot } = useServer()
 
 describe('hub game swaps', () => {
+  it('changes the room code in the lobby: phones on the old code are sent away, the host stays', async () => {
+    const s = await boot()
+    const h = await host(s)
+    const anna = await player(s, 'Anna')
+    const old = s.hub.session.roomCode
+    expect(s.hub.live()).toBe(true) // a phone is connected
+    h.send({ type: 'newRoom' })
+    expect((await anna.c.next('error')).code).toBe('room')
+    const v = await h.next('view', (m) => m.runtime.roomCode !== old)
+    expect(v.runtime.roomCode).toBe(s.hub.session.roomCode)
+    expect(s.store.loadSession('sample')!.session.roomCode).toBe(s.hub.session.roomCode)
+    expect(s.hub.state.players.map((p) => p.name)).toEqual(['Anna']) // the list is kept
+    // not once the game has started
+    expect(s.hub.append('host', { type: 'gameStart' })).toBeNull()
+    h.send({ type: 'newRoom' })
+    expect((await h.next('error')).code).toBe('phase')
+  })
+
+  it('is not live with an empty lobby', async () => {
+    const s = await boot()
+    expect(s.hub.live()).toBe(false)
+  })
+
   it('refuses a save of a library game made from an older copy', async () => {
     const s = await boot()
     const hub = s.hub

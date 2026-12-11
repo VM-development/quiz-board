@@ -82,7 +82,9 @@ function useMorph(next: PublicView | null): PublicView | null {
 }
 
 export function BoardPage({ host }: { host: boolean }) {
-  const s = useServer(host ? 'host' : 'board', { pin: host ? readPin() : undefined })
+  // accounts on: the room in the address says whose board this is. Without accounts there is one game and no room is needed.
+  const room = host ? undefined : new URLSearchParams(location.search).get('room')?.toUpperCase() || undefined
+  const s = useServer(host ? 'host' : 'board', { pin: host ? readPin() : undefined, room })
   const onStepDown = useStepDownReport(s.send)
   const hostView = s.view?.role === 'host' ? s.view : null
   const pub = useMemo(() => (s.view?.role === 'host' ? (viewFor(s.view.game, s.view.state, 'board') as PublicView) : s.view), [s.view])

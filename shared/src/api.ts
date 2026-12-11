@@ -10,3 +10,10 @@ export interface GameSummary {
   hasFinal: boolean
   active: boolean
 }
+
+/** The signed-in user, as the server tells the page (accounts on). */
+export interface Me {
+  id: Id
+  name: string
+  role: 'admin' | 'user'
+}

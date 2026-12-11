@@ -253,13 +253,24 @@ Without `PUBLIC_URL` nothing changes: the app runs for your Wi-Fi only.
 
 ### On an always-on machine, for another host
 
-Quiz Board can stay running on a small Linux machine (a Raspberry Pi), so that someone else hosts a quiz with only a browser: you give them the address and the host PIN. They build their game in the editor at `/host` and share `/board` in the call. They can see and edit every game stored on that machine. To take access away, change the PIN.
+Quiz Board can stay running on a small Linux machine (a Raspberry Pi), so that other people host quizzes with only a browser. Each host signs in with a name and a password and gets a library and a room code of their own; several hosts can run a game at the same time. You are the admin and you invite the others.
 
 1. On the machine: unpack Node 22 for its processor from nodejs.org into `~/quiz/node`.
-2. On the Mac: `QUIZ_HOST=user@machine pi/deploy.sh` builds the app, copies it to `~/quiz` and installs its packages. Run it again after every update; games and settings in `~/quiz/data` stay.
-3. On the machine: put a host PIN of at least 8 characters in `~/quiz/data/settings.json`, as `{"hostPin": "..."}`, and make the file private (`chmod 600`).
-4. Fill in `pi/quiz.service` (the user name and the public address), copy it to `/etc/systemd/system/quiz.service`, then `sudo systemctl enable --now quiz`.
-5. Publish port 4000 at that address. With Tailscale Funnel: `sudo tailscale funnel --bg --https=8443 4000`. The name can take some minutes to appear on the internet.
+2. On the Mac: `QUIZ_HOST=user@machine pi/deploy.sh` builds the app, copies it to `~/quiz` and installs its packages. Run it again after every update; everything in `~/quiz/data` stays.
+3. Fill in `pi/quiz.service` (the user name and the public `https://` address), copy it to `/etc/systemd/system/quiz.service`, then `sudo systemctl enable --now quiz`.
+4. Publish port 4000 at that address. With Tailscale Funnel: `sudo tailscale funnel --bg --https=8443 4000`. The name can take some minutes to appear on the internet.
+5. Read the start-up message: `sudo journalctl -u quiz -n 20 --no-pager`. The first time it prints a link that creates the admin account. Open it, choose your name and a password.
+6. On the host screen press "Invite" and send the link to the person you are inviting. A link works once and for 7 days.
+
+What a host should know:
+
+- The admin of the server can see their quizzes.
+- Players need no account: they join with the room code on the board, as always.
+- The board address contains the room: open it with "Open board" on the host screen.
+- "New room code" in the lobby makes the old code stop working.
+- A forgotten password cannot be reset yet: invite the person again under a new name.
+
+Without the `QUIZ_ACCOUNTS=1` line in the service file the server has one host PIN and one library, as described in "Playing online" above; in that case put a host PIN of at least 8 characters in `~/quiz/data/settings.json` as `{"hostPin": "..."}` before the first start.
 
 To take it offline: `sudo tailscale funnel --https=8443 off`.
 

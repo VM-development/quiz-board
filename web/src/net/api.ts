@@ -1,4 +1,4 @@
-import { hasKey, t, type Game, type GameSummary, type Lang, type MsgKey } from '@quiz/shared'
+import { hasKey, t, type Game, type GameSummary, type Lang, type Me, type MsgKey } from '@quiz/shared'
 import { readPin } from '../host/pin'
 
 /** A refused API call: the HTTP status plus the server's `{ error, issues? }`. */
@@ -80,4 +80,12 @@ export const api = {
   importZip: (file: Blob) => call('POST', '/api/import', file).then(json<{ id: string }>),
   open: async (id: string) => void (await call('POST', `${g(id)}/open`)),
   reset: async () => void (await call('POST', '/api/session/reset')),
+  /** Accounts: who is signed in. Rejects when nobody is, and when the server has no accounts. */
+  me: () => call('GET', '/api/auth/me').then(json<Me>),
+  inviteInfo: (token: string) => call('GET', `/api/auth/invite/${encodeURIComponent(token)}`).then(json<{ role: Me['role'] }>),
+  accept: (token: string, name: string, password: string) => call('POST', '/api/auth/accept', { token, name, password }).then(json<Me>),
+  login: (name: string, password: string) => call('POST', '/api/auth/login', { name, password }).then(json<Me>),
+  logout: async () => void (await call('POST', '/api/auth/logout')),
+  /** Admin: a one-time sign-up link. */
+  invite: () => call('POST', '/api/admin/invites').then(json<{ link: string }>),
 }

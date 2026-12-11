@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useT } from '../i18n'
 
+export { imageUrl } from '../net/imageBase'
+
 /** Full-screen clue image (spec §7 Images). Click or Escape closes. Portalled: glass (backdrop-filter) would trap position: fixed. */
 export function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
   const { t } = useT()
@@ -18,11 +20,4 @@ export function ImageZoom({ src, onClose }: { src: string; onClose: () => void }
     </button>,
     document.body,
   )
-}
-
-/** Clue images are stored per game (`images/x.svg` → `/games/<id>/images/x.svg`); absolute paths pass through. */
-export function imageUrl(gameId: string | undefined, path: string | undefined): string | null {
-  if (!path) return null
-  if (/^(\/|https?:|data:|blob:)/.test(path)) return path
-  return gameId ? `/games/${encodeURIComponent(gameId)}/${path}` : null
 }

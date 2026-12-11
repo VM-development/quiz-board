@@ -56,6 +56,7 @@ input, select {
 .host { max-width: 960px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
 .host-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .host-bar h1 { font-size: 1.4rem; margin: 0 auto 0 0; }
+.host-me { display: inline-flex; align-items: center; gap: 8px; }
 .players-table { width: 100%; border-collapse: collapse; }
 .players-table td { padding: 8px; border-bottom: 1px solid var(--rim-lo); }
 .players-table td:last-child { text-align: right; white-space: nowrap; }

@@ -22,4 +22,12 @@ describe('Tenants', () => {
     t.add(fake('BBBB'))
     expect(t.newRoom()).toBe('CCCC')
   })
+
+  it('finds a tenant by its user', () => {
+    const t = new Tenants()
+    const a = t.add(fake('AAAA'), 'u1')
+    t.add(fake('BBBB'))
+    expect(t.ofUser('u1')).toBe(a)
+    expect(t.ofUser('u2')).toBeUndefined()
+  })
 })
