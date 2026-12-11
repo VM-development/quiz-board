@@ -27,7 +27,7 @@ async function signUp(page: Page, link: string, name: string) {
   await page.getByTestId('invite-submit').click()
   await expect(page.getByTestId('host-me')).toHaveText(name)
 }
-const roomOf = async (page: Page) => (await page.locator('.host-bar b').first().textContent())!.trim()
+const roomOf = async (page: Page) => (await page.getByTestId('host-room').textContent())!.trim()
 
 test('accounts: the admin invites a second host, both run a lobby at once, and signing out closes the host screen', async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
@@ -53,6 +53,7 @@ test('accounts: the admin invites a second host, both run a lobby at once, and s
       link = d.defaultValue()
       await d.accept()
     })
+    await admin.getByTestId('host-me').click() // the account menu
     await admin.getByTestId('host-invite').click()
     await expect.poll(() => link).toContain(`${site}/invite/`)
 
@@ -68,6 +69,7 @@ test('accounts: the admin invites a second host, both run a lobby at once, and s
     await expect(late.getByTestId('invite-dead')).toBeVisible()
 
     // a new host's screens are Ukrainian until they choose otherwise; the choice is theirs alone
+    await ben.getByTestId('host-settings-toggle').click() // settings are folded
     await ben.getByTestId('host-language').selectOption('en')
     await expect(ben.getByTestId('host-signout')).toHaveText('Sign out')
     await expect(admin.getByTestId('host-signout')).not.toHaveText('Sign out')
@@ -82,7 +84,7 @@ test('accounts: the admin invites a second host, both run a lobby at once, and s
 
     // Ben's board, opened from the link on his host screen, shows his join address
     const board = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
-    await board.goto(`${site}${await ben.locator('.host-bar a').first().getAttribute('href')}`)
+    await board.goto(`${site}${await ben.getByTestId('host-open-board').getAttribute('href')}`)
     await expect(board.getByText(`${site}/play?room=${benRoom}`)).toBeVisible()
 
     // a new room code sends the phone away and changes the board link
@@ -91,6 +93,7 @@ test('accounts: the admin invites a second host, both run a lobby at once, and s
     await expect.poll(() => roomOf(ben)).not.toBe(benRoom)
 
     // sign out, then back in with the password
+    await ben.getByTestId('host-me').click()
     await ben.getByTestId('host-signout').click()
     await expect(ben.getByTestId('signin-name')).toBeVisible()
     await ben.getByTestId('signin-name').fill('ben')

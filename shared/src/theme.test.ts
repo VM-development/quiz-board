@@ -71,3 +71,14 @@ describe('palettes', () => {
     expect(PLAYER_COLORS).toHaveLength(12)
   })
 })
+
+describe('filled button levels', () => {
+  for (const [name, hex] of Object.entries(STATE_COLORS)) {
+    it(`${name}: the text on a filled button reaches 4.5:1`, () => {
+      expect(contrastRatio(hexToRgb(onColorText(hex)), hexToRgb(hex))).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+  it('has an accent for the main action', () => {
+    expect(STATE_COLORS.accent).toMatch(/^#[0-9a-f]{6}$/)
+  })
+})

@@ -19,7 +19,7 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-step { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
 .h-step > .glass { justify-self: stretch; text-align: start; }
 .h-step-n { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; border: 1.5px solid var(--glass-muted); color: var(--glass-muted); }
-.h-step[data-status='current'] .h-step-n { background: #0a84ff; /* = CURRENT_TINT in StepList.tsx */ border-color: #0a84ff; color: #0b0d12; }
+.h-step[data-status='current'] .h-step-n { background: var(--accent); /* = CURRENT_TINT in StepList.tsx */ border-color: var(--accent); color: var(--on-accent); }
 .h-step[data-status='done'] .h-step-n { background: #34c759; /* = DONE_TINT in StepList.tsx */ border-color: #34c759; color: #0b0d12; }
 .h-step[data-status='current'] .h-act { font-weight: 800; }
 .h-step-text { font-weight: 700; padding: 8px 0; }
@@ -46,7 +46,8 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-tile-wrap { display: grid; }
 .h-tile { --pad: 4px; aspect-ratio: 4 / 3; font-size: 1rem; font-weight: 800; display: grid; place-items: center; position: relative; }
 .h-tile[data-played] { --a: 12%; }
-.h-tile[data-current]:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 2px; }
+/* the open question's tile; it is disabled while the question is open, so this must outrank the disabled look below */
+.h-tile[data-current], .host .glass.h-tile[data-current]:disabled, .h-dock .glass.h-tile[data-current]:disabled { --glass-surface: var(--accent); --a: 100%; --sheen: transparent; color: var(--on-accent); outline: none; cursor: default; }
 .h-dd-mark { position: absolute; top: 2px; right: 6px; font-size: 0.6rem; font-weight: 800; }
 .h-ask { display: flex; flex-direction: column; gap: 8px; }
 .h-ask p { margin: 0; font-weight: 700; }
@@ -55,6 +56,10 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-clue { display: flex; flex-direction: column; gap: 10px; }
 .h-clue-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
 .h-side p { margin: 2px 0 0; font-size: 1.15rem; }
+/* the two things the host reads aloud or checks against: large (readable-screens spec) */
+.h-side--q p { font-size: 1.85rem; font-weight: 800; line-height: 1.2; }
+.h-side--a { padding: 10px 14px; border-radius: 14px; outline: 1.5px dashed var(--rim-lo); outline-offset: -1.5px; }
+.h-side--a p { font-size: 1.5rem; font-weight: 800; color: var(--good-text); }
 .h-side img { max-width: 100%; max-height: 160px; border-radius: 12px; margin-top: 6px; }
 .h-note, .h-dd { margin: 0; }
 .h-clue small.muted { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -79,9 +84,9 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-adjust { display: flex; gap: 6px; margin-top: 6px; }
 .h-adjust input { flex: 1; min-width: 0; }
 .h-players { margin-top: 12px; }
-.h-players summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.h-players > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .h-game .players-table td:last-child { white-space: normal; }
-.h-merge { width: auto; margin-left: 8px; padding: 6px 8px; }
+.menu-items .h-merge { margin: 0; }
 
 /* Teams */
 .h-teams { display: flex; flex-direction: column; gap: 12px; }
@@ -116,7 +121,40 @@ kbd { font: inherit; font-size: 0.75em; padding: 0 0.4em; border: 1px solid curr
 .h-final-table .h-row-acts b { margin-right: 6px; }
 .h-teams .swatches { max-width: 360px; }
 
-.host-tabs { display: flex; gap: 0.5rem; }
-.host-tabs [aria-pressed='true'] { --glass-surface: var(--glass-text); color: var(--glass-base); text-decoration: none; }
 /* the editor needs the room: widen the host page on the Edit tab */
 .host.host--wide { max-width: 1440px; }
+
+/* Lobby: join here, players, ready */
+.h-lobby { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.h-lobby-main { display: grid; gap: 24px; }
+.h-join { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.h-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--glass-muted); }
+.h-code { font: 800 2.1rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.14em; }
+.h-joinlink { font: 600 0.8rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--glass-muted); overflow-wrap: anywhere; }
+.h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.h-join .h-row { justify-content: center; }
+.h-plist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.h-plist li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rim-lo); }
+.h-plist .name { font-size: 1.05rem; }
+.h-plist .h-state { color: var(--glass-muted); font-size: 0.9rem; }
+.h-plist .menu { margin-left: auto; }
+.h-ready { display: grid; gap: 14px; }
+.h-ready h2, .h-lobby h2 { margin: 0; font-size: 1.15rem; }
+.h-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-weight: 600; }
+.h-checks li span { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; font-weight: 800; font-size: 0.8rem; }
+.h-checks .ok span { background: var(--good); color: var(--on-good); }
+.h-checks .todo span { box-shadow: inset 0 0 0 2px var(--warn-text); color: var(--warn-text); }
+.h-fold > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.h-fold > summary::-webkit-details-marker { display: none; }
+.h-fold > summary::after { content: '▸'; color: var(--glass-muted); font-size: 1.1rem; }
+.h-fold[open] > summary::after { content: '▾'; }
+.h-fold > summary h2 { margin: 0; font-size: 1.15rem; }
+.h-fold[open] > summary { margin-bottom: 16px; }
+@media (max-width: 900px) { .h-lobby { grid-template-columns: 1fr; } }
+.h-startover { justify-content: flex-end; }
+
+/* The current step is the one big button of the question panel */
+.h-step[data-status='current'] .h-act[data-size='big'] { padding: 14px 22px; font-size: 1.15rem; min-height: 52px; }
+/* Whoever answers now: Correct and Wrong are the largest controls on the screen, on their own row of the pill */
+.h-queue .h-judge--big { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 2px; }
+.h-queue .h-judge--big .h-act { padding: 12px 10px; min-height: 52px; font-size: 1.1rem; text-align: center; }

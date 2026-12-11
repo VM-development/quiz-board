@@ -50,7 +50,7 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
       id = (await api.games()).games.find((g) => g.title === TITLE)!.id
       await expect(host.getByTestId(`lib-row-${id}`)).toContainText('25 clues')
       await host.getByTestId(`lib-open-${id}`).click()
-      await expect(host.getByTestId(`lib-row-${id}`)).toContainText('Active')
+      await expect(host.getByTestId(`lib-row-${id}`)).toContainText('On the board now')
       expect((await api.games()).activeId).toBe(id)
       await shot(host, 'host-library')
       const g = await api.game(id)
@@ -165,7 +165,7 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
 
     await test.step('4. export, delete, import: the same game and images', async () => {
       await host.getByTestId('tab-library').click()
-      const [download] = await Promise.all([host.waitForEvent('download'), host.getByTestId(`lib-export-${id}`).click()])
+      const [download] = await Promise.all([host.waitForEvent('download'), host.getByTestId(`lib-menu-${id}`).click().then(() => host.getByTestId(`lib-export-${id}`).click())])
       expect(download.suggestedFilename()).toBe(`${TITLE}.quizboard.zip`)
       const zipPath = join(dataDir, 'export.quizboard.zip')
       await download.saveAs(zipPath)
@@ -182,10 +182,13 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
 
       // opening another game needs the lobby or the podium
       await expect(host.getByTestId('lib-open-sample')).toBeDisabled()
-      await host.getByTestId('lib-reset').click()
+      await host.getByTestId('tab-play').click() // "Start over" lives with the game, not in the library
+      await host.getByTestId('host-start-over').click()
+      await host.getByTestId('tab-library').click()
       await expect(host.getByTestId('lib-open-sample')).toBeEnabled()
       await host.getByTestId('lib-open-sample').click()
-      await expect(host.getByTestId('lib-row-sample')).toContainText('Active')
+      await expect(host.getByTestId('lib-row-sample')).toContainText('On the board now')
+      await host.getByTestId(`lib-menu-${id}`).click()
       await host.getByTestId(`lib-delete-${id}`).click()
       await expect(host.getByTestId(`lib-row-${id}`)).toBeHidden()
       expect((await api.games()).games.map((g) => g.id)).not.toContain(id)

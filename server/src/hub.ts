@@ -46,6 +46,7 @@ interface Client {
   isAlive: boolean
   userId?: Id // accounts: the signed-in user whose cookie opened this socket
   session?: string // accounts: hash of that sign-in session, so sign-out can close its sockets
+  board?: boolean // a host socket that shows the board (/board?host=1)
 }
 
 export type HostAccess = 'ok' | 'local-only' | 'pin-required' | 'bad-pin'
@@ -422,6 +423,7 @@ export class Hub {
         gameRev: this.gameRev(),
         captive: this.captive,
         board: this.boardHealth,
+        boards: [...this.clients.values()].filter((x) => x.role === 'board' || x.board).length,
       }
     return rt
   }
@@ -560,6 +562,7 @@ export class Hub {
       }
     }
     c.role = m.role
+    if (m.role === 'host' && m.board) c.board = true
     this.welcome(ws, c)
     if (c.offered) this.send(ws, { type: 'resumeOffer', playerId: c.offered, name: playerById(this.state, c.offered)!.name })
     if (c.playerId) this.flow.checkAllAnswered()

@@ -6,6 +6,23 @@ import { host, hv, player, SimClient, useServer } from './testServer'
 const { boot } = useServer()
 
 describe('hub game swaps', () => {
+  it('tells the host how many board screens are connected', async () => {
+    const s = await boot()
+    const h = await host(s)
+    expect((await h.next('view', (m) => m.runtime.host?.boards === 0)).runtime.host?.boards).toBe(0)
+    const b = await SimClient.open(s.port)
+    b.send({ type: 'hello', v: 1, role: 'board' }, 0)
+    await b.next('welcome')
+    await h.next('view', (m) => m.runtime.host?.boards === 1)
+    b.ws.close()
+    await h.next('view', (m) => m.runtime.host?.boards === 0)
+    // a board the host shows on their own screen counts too
+    const own = await SimClient.open(s.port)
+    own.send({ type: 'hello', v: 1, role: 'host', board: true }, 0)
+    await own.next('welcome')
+    await h.next('view', (m) => m.runtime.host?.boards === 1)
+  })
+
   it('changes the room code in the lobby: phones on the old code are sent away, the host stays', async () => {
     const s = await boot()
     const h = await host(s)

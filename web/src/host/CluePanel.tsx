@@ -31,7 +31,7 @@ import { imageUrl } from '../net/imageBase'
 export type Send = (m: ClientMsg) => void
 
 /** A host control: sends `cmd`, disabled whenever `guard` would refuse it. */
-export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: string; off?: boolean; label?: string; tint?: string | undefined; children: ReactNode }) {
+export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: string; off?: boolean; label?: string; tint?: string | undefined; level?: 'primary' | 'good' | 'bad'; size?: 'big'; children: ReactNode }) {
   const { lang } = useT()
   const code = guard(p.view.game, p.view.state, p.cmd, 'host')
   const err = code && (hasKey(`error.${code}`) ? errorText(code, lang) : code) // internal guard codes (no-clue, dd-player…) stay as they are
@@ -41,6 +41,8 @@ export function Act(p: { view: HostView; send: Send; cmd: EventPayload; testId: 
       as="button"
       pressable
       {...(p.tint ? { tint: p.tint } : {})}
+      {...(p.level ? { level: p.level } : {})}
+      {...(p.size ? { size: p.size } : {})}
       className="h-act"
       data-testid={p.testId}
       disabled={!!err || p.off}
@@ -71,9 +73,9 @@ export function TimerControl({ view, send, runtime, clock }: { view: HostView; s
   )
 }
 
-export function SideView({ game, side, label }: { game: Game; side: Side; label: string }) {
+export function SideView({ game, side, label, kind }: { game: Game; side: Side; label: string; kind?: 'q' | 'a' }) {
   return (
-    <div className="h-side">
+    <div className={`h-side${kind ? ` h-side--${kind}` : ''}`}>
       <small className="muted">{label}</small>
       <p>{side.text}</p>
       {side.image && <img src={imageUrl(game.id, side.image) ?? undefined} alt="" />}
@@ -101,7 +103,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
   const pub = run.revealed ? (viewFor(game, state, 'board') as PublicView) : null
   const dist = pub?.current ? distribution(pub.current, pub.players) : null
   const a = { view, send }
-  const answer = <SideView game={game} side={clue.answer} label={t('host.answer')} />
+  const answer = <SideView game={game} side={clue.answer} label={t('host.answerPrivate')} kind="a" />
   const note = clue.hostNote && (
     <p className="h-note">
       <small className="muted">{t('host.note')}</small> {clue.hostNote}
@@ -147,7 +149,7 @@ export function CluePanel({ view, runtime, send, clock, hideSecrets }: { view: H
         </span>
       </header>
       {ddLine && !(hideSecrets && !run.ddConfirmed) && ddLine}
-      <SideView game={game} side={clue.question} label={t('host.question')} />
+      <SideView game={game} side={clue.question} label={t('host.question')} kind="q" />
       {!hideSecrets && answer}
       {!hideSecrets && note}
       {options.length > 0 && (

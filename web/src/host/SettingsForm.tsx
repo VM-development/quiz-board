@@ -39,8 +39,7 @@ export function SettingsForm({ host, phase, send, ownServer }: { host: HostRunti
   const changed = () => setSaved(false)
 
   return (
-    <Glass variant="panel" as="form" className="settings" onSubmit={save} onChange={changed}>
-      <h2>{t('host.settings')}</h2>
+    <form className="settings" onSubmit={save} onChange={changed}>
       <label>
         {t('host.languageLabel')}
         {/* applies at once (all screens switch); the server refuses it outside the lobby with `locked-language` */}
@@ -117,9 +116,9 @@ export function SettingsForm({ host, phase, send, ownServer }: { host: HostRunti
           </select>
         </label>
       </fieldset>
-      <Glass variant="button" as="button" type="submit" pressable hero>
+      <Glass variant="button" as="button" type="submit" pressable hero level="primary">
         {saved ? t('host.saved') : t('host.saveSettings')}
       </Glass>
-    </Glass>
+    </form>
   )
 }

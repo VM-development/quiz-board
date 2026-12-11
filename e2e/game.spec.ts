@@ -103,6 +103,8 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await shot(board, 'board-buzz-pills')
       await shot(host, 'host-buzz-pills')
       await shot(anna, 'phone-buzz-locked')
+      expect((await host.getByTestId(`judge-wrong-${id.Ben}`).boundingBox())!.height).toBeGreaterThanOrEqual(52) // the one who answers now gets large buttons
+      expect((await host.getByTestId(`judge-wrong-${id.Anna}`).boundingBox())!.height).toBeLessThan(52)
       await host.getByTestId(`judge-wrong-${id.Ben}`).click()
       await expectScores({ Ben: -100 })
       await expect(status(ben)).toHaveText('Anna is answering')

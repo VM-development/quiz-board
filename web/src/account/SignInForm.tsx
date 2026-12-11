@@ -39,7 +39,7 @@ export function SignInForm() {
             {apiErrorText(error, lang)}
           </p>
         )}
-        <Glass variant="button" as="button" type="submit" pressable disabled={busy} data-testid="signin-submit">
+        <Glass variant="button" as="button" type="submit" pressable level="primary" disabled={busy} data-testid="signin-submit">
           {t('host.signIn.submit')}
         </Glass>
       </Glass>

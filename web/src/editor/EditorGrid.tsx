@@ -113,7 +113,7 @@ export function EditorGrid({ game, ri, sel, readOnly, onChange, onRound, onSelec
                 )}
               </span>
             </Glass>
-            <Glass variant="button" as="button" pressable disabled={readOnly} onClick={delFinal}>
+            <Glass variant="button" as="button" pressable level="danger" disabled={readOnly} onClick={delFinal}>
               {t('editor.removeFinal')}
             </Glass>
           </>

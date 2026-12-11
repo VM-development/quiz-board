@@ -21,6 +21,9 @@
   --glass-alpha-pill: 75%;
   --glass-alpha-button: 75%;
   --glass-alpha-panel: 75%;
+  --danger-text: #ff8a8a; /* red as text on glass; the filled red is --bad */
+  --good-text: #5fe08f; /* green as text on glass; the filled green is --good */
+  --warn-text: #f5c542;
   color-scheme: dark;
 }
 :root[data-theme='light'] {
@@ -31,6 +34,9 @@
   --rim-hi: rgba(255, 255, 255, 0.95);
   --rim-lo: rgba(0, 0, 0, 0.06);
   --drop: 0 24px 60px -20px rgba(20, 30, 60, 0.35), 0 6px 18px -8px rgba(20, 30, 60, 0.25);
+  --danger-text: #b42323;
+  --good-text: #15803d;
+  --warn-text: #8a5a00;
   color-scheme: light;
 }
 
@@ -114,6 +120,25 @@ body { font-family: var(--font); background: var(--page); color: var(--glass-tex
   .glass, .glass[data-tinted] { --glass-surface: var(--glass-base); }
   .glass { background: linear-gradient(135deg, var(--sheen), transparent 42%), var(--glass-surface); }
 }
+
+/* Button levels (readable-screens spec): one filled main action per screen; green and red only for judging. */
+.glass[data-level='primary'] { --glass-surface: var(--accent); --a: 100%; --sheen: transparent; color: var(--on-accent); }
+.glass[data-level='good'] { --glass-surface: var(--good); --a: 100%; --sheen: transparent; color: var(--on-good); }
+.glass[data-level='bad'] { --glass-surface: var(--bad); --a: 100%; --sheen: transparent; color: var(--on-bad); }
+.glass[data-level='danger'] { color: var(--danger-text); }
+/* quiet: no surface at all. The one place that sets background and backdrop-filter directly: a quiet button must not
+   show as a blurred patch (tier 2) or a solid block (tier 1). */
+.glass[data-level='quiet'], :root[data-glass-tier] .glass[data-level='quiet'] {
+  background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--glass-muted);
+}
+.glass[data-level='quiet']:hover:not(:disabled) { color: var(--glass-text); background: color-mix(in srgb, var(--glass-text) 10%, transparent); }
+.glass--button[data-size='big'] { padding: 16px 30px; font-size: 1.2rem; min-height: 52px; }
+
+/* Calm (host screens): dimmer colour fields, more opaque panels. */
+:root[data-calm] .mesh .blob { opacity: 0.28; }
+:root[data-calm][data-theme='light'] .mesh .blob { opacity: 0.22; }
+:root[data-calm] .glass--panel { --a: max(88%, var(--glass-alpha-panel)); }
+:root[data-calm] .glass--card { --a: max(88%, var(--glass-alpha-card)); }
 
 /* Motion: liquid press */
 .glass[data-pressable] { transition: transform 420ms var(--spring), box-shadow 200ms ease-out; }

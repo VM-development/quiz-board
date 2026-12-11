@@ -31,7 +31,7 @@ test('online: the quiz Mac itself needs the host password, the board shows the p
     const password = host.locator('input[type="password"]') // the prompt comes before the server says which language to use
     await password.fill(PASS)
     await password.press('Enter')
-    const room = (await host.locator('.host-bar b').textContent())?.trim()
+    const room = (await host.getByTestId('host-room').textContent())?.trim()
     expect(room).toBe(srv.hub.session.roomCode)
 
     const board = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()

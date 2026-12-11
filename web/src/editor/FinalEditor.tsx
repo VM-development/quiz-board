@@ -63,7 +63,7 @@ export function FinalEditor({ game, readOnly, onChange, onClose }: { game: Game;
             paste
           />
           {f.kind === 'choice' && <OptionsEditor item={f} gameId={game.id} readOnly={readOnly} onChange={set} onLatest={setLatest} />}
-          <Btn
+          <Btn level="danger"
             className="danger"
             onClick={() => {
               if (confirm(t('editor.confirmFinal'))) {

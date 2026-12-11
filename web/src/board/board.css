@@ -38,6 +38,10 @@
 .b-card { font-size: 2.6vh; max-width: 80vw; display: flex; flex-direction: column; align-items: center; }
 .b-card-head { margin: 0; font-size: 2.8vh; font-weight: 700; }
 .b-q { margin: 1.5vh 0 0; font-size: 5vh; font-weight: 800; line-height: 1.2; }
+/* a question with no picture and no options has the screen to itself: larger text in a wider card (readable-screens spec) */
+.b-clue-main:not(:has(.g-options)):not(:has(.b-img)):not(:has(.b-ready)) .b-card { min-width: 64vw; padding: 5vh 4vw; }
+/* capped at 6.5vh: a long question with the buzz order and the answer under it must still fit the screen */
+.b-clue-main:not(:has(.g-options)):not(:has(.b-img)):not(:has(.b-ready)) .b-q:not(.b-final-cat) { font-size: clamp(5vh, 4vw, 6.5vh); }
 .b-final-cat { font-size: 7vh; }
 .b-img { display: block; max-width: 60vw; margin-top: 2vh; padding: 0; border: none; background: none; cursor: zoom-in; }
 /* a definite height: an SVG with only a viewBox has no intrinsic width and would collapse in the centred column */

@@ -98,7 +98,7 @@ export function ImageField(p: { gameId: string; value?: string; readOnly: boolea
           {p.value ? t('editor.image.replace') : t('editor.image.add')}
         </Btn>
         {p.value && (
-          <Btn disabled={off} onClick={() => p.onChange(undefined)}>
+          <Btn level="danger" disabled={off} onClick={() => p.onChange(undefined)}>
             {t('editor.remove')}
           </Btn>
         )}

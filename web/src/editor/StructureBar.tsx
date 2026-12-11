@@ -59,7 +59,7 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
         }}>
           {t('editor.addRound')}
         </Glass>
-        <Glass variant="button" as="button" pressable disabled={readOnly || game.rounds.length < 2} onClick={delRound}>
+        <Glass variant="button" as="button" pressable level="danger" disabled={readOnly || game.rounds.length < 2} onClick={delRound}>
           {t('editor.removeRound')}
         </Glass>
         <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-category" onClick={() => onChange((g) => addCategory(g, ri))}>
@@ -68,7 +68,7 @@ export function StructureBar({ game, ri, readOnly, onChange, onRound }: { game: 
         <Glass variant="button" as="button" pressable disabled={readOnly} data-testid="editor-add-row" onClick={() => onChange((g) => addRow(g, ri))}>
           {t('editor.addRow')}
         </Glass>
-        <Glass variant="button" as="button" pressable disabled={readOnly || first.length < 2} onClick={delRow}>
+        <Glass variant="button" as="button" pressable level="danger" disabled={readOnly || first.length < 2} onClick={delRow}>
           {t('editor.removeRow')}
         </Glass>
       </fieldset>

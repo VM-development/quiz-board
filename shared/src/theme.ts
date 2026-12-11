@@ -76,4 +76,5 @@ export const PALETTES: Palette[] = [
 export const paletteForRound = (roundIndex: number): Palette => PALETTES[((roundIndex % PALETTES.length) + PALETTES.length) % PALETTES.length]!
 
 /** State tints for option marks (correct / wrong); proven in theme.test.ts like the player colours. */
-export const STATE_COLORS = { good: '#1f9d55', bad: '#d64545' } as const
+/** Filled buttons: green and red only for judging an answer, the accent for the one main action of a screen. */
+export const STATE_COLORS = { good: '#1f9d55', bad: '#e25252', accent: '#4f8cff' } as const

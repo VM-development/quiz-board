@@ -55,13 +55,13 @@ export const local = {
 }
 
 /** One WebSocket to the quiz server: hello, reconnect with backoff, clock sync, health, token storage, offline presses. */
-export function useServer(role: Role, opts: { room?: string; pin?: string } = {}) {
+export function useServer(role: Role, opts: { room?: string; pin?: string; board?: boolean } = {}) {
   const [state, setState] = useState<ServerState>(INITIAL)
   const wsRef = useRef<WebSocket | null>(null)
   const syncRef = useRef(new ClockSync())
   const bootRef = useRef<string | null>(null)
   const pendingRef = useRef<{ msg: ClientMsg; at: number; boot: string | null }[]>([])
-  const { room, pin } = opts
+  const { room, pin, board } = opts
 
   const send = useCallback((m: ClientMsg) => {
     const ws = wsRef.current
@@ -166,7 +166,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
         retry = 500
         lastPong = performance.now()
         const token = room ? (local.get(tokenKey(room)) ?? undefined) : undefined
-        const hello: ClientMsg = { type: 'hello', v: PROTOCOL_VERSION, role, room, token, pin }
+        const hello: ClientMsg = { type: 'hello', v: PROTOCOL_VERSION, role, room, token, pin, ...(board ? { board: true } : {}) }
         ws.send(JSON.stringify(hello))
         pinger = window.setInterval(() => {
           if (performance.now() - lastPong > 6000) return dead()
@@ -300,7 +300,7 @@ export function useServer(role: Role, opts: { room?: string; pin?: string } = {}
       clearBursts()
       wsRef.current?.close()
     }
-  }, [role, room, pin])
+  }, [role, room, pin, board])
 
   return { ...state, send, sendPress, clock }
 }

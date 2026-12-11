@@ -3,6 +3,7 @@ import { scorerIds, type EventPayload, type MsgKey, type HostView, type Runtime,
 import { Glass } from '../glass/Glass'
 import { useT } from '../i18n'
 import { PLAYER_COLORS } from '../ui/colors'
+import { Menu } from '../ui/Menu'
 import type { Send } from './CluePanel'
 
 export function scorerInfo(s: State, id: string): { name: string; color: string } {
@@ -26,80 +27,82 @@ export function PlayersTable({ state, rt, send }: { state: State; rt: Runtime; s
     ;[order[i], order[i + d]] = [order[i + d]!, order[i]!]
     cmd({ type: 'playerReorder', order })
   }
-  const btn = (label: string, onClick: () => void, extra?: { disabled?: boolean; className?: string; title?: string }) => (
-    <Glass variant="button" as="button" pressable onClick={onClick} {...extra}>
-      {label}
-    </Glass>
-  )
   return (
     <>
-      <table className="players-table">
-        <tbody>
-          {state.players.map((p, i) => {
-            const h = health(rt, p.id)
-            return (
-              <tr key={p.id}>
-                <td>
-                  <select
-                    aria-label={t('host.colourFor', { name: p.name })}
-                    className="swatch-select"
-                    style={{ '--c': p.color } as CSSProperties}
-                    value={p.color}
-                    onChange={(e) => cmd({ type: 'playerColor', playerId: p.id, color: e.target.value })}
-                  >
-                    {[...new Set([p.color, ...PLAYER_COLORS])].map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="name">
-                  {i + 1}. {p.name}
-                </td>
-                <td>
-                  <span className={`dot ${h.cls}`} /> {t(h.label, { n: h.ms ?? '' })}
-                </td>
-                <td>
-                  {btn('↑', () => move(i, -1), { disabled: i === 0, title: t('host.moveUp') })}
-                  {btn('↓', () => move(i, 1), { disabled: i === ids.length - 1, title: t('host.moveDown') })}
-                  {btn(t('host.rename'), () => {
+      <ul className="h-plist">
+        {state.players.map((p, i) => {
+          const h = health(rt, p.id)
+          return (
+            <li key={p.id}>
+              <select
+                aria-label={t('host.colourFor', { name: p.name })}
+                className="swatch-select"
+                style={{ '--c': p.color } as CSSProperties}
+                value={p.color}
+                onChange={(e) => cmd({ type: 'playerColor', playerId: p.id, color: e.target.value })}
+              >
+                {[...new Set([p.color, ...PLAYER_COLORS])].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <b className="name">
+                {i + 1}. {p.name}
+              </b>
+              <span className="h-state">
+                <span className={`dot ${h.cls}`} /> {t(h.label, { n: h.ms ?? '' })}
+              </span>
+              <Menu label={t('host.more', { name: p.name })} testId={`player-menu-${p.id}`}>
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)}>
+                  {t('host.moveUp')}
+                </button>
+                <button type="button" disabled={i === ids.length - 1} onClick={() => move(i, 1)}>
+                  {t('host.moveDown')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const name = window.prompt(t('host.renamePrompt', { name: p.name }), p.name)
                     if (name && name.trim() !== p.name) cmd({ type: 'playerRename', playerId: p.id, name: name.trim() })
-                  })}
-                  <select
-                    className="h-merge"
-                    aria-label={t('host.mergeLabel', { name: p.name })}
-                    value=""
-                    disabled={state.players.length < 2}
-                    onChange={(e) => {
-                      const into = state.players.find((x) => x.id === e.target.value)
-                      if (into && window.confirm(t('host.mergeConfirm', { from: p.name, into: into.name })))
-                        cmd({ type: 'playerMerge', from: p.id, into: into.id })
-                    }}
-                  >
-                    <option value="">{t('host.mergeInto')}</option>
-                    {state.players
-                      .filter((x) => x.id !== p.id)
-                      .map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name}
-                        </option>
-                      ))}
-                  </select>
-                  {btn(
-                    t('host.kick'),
-                    () => {
-                      if (window.confirm(t('host.kickConfirm', { name: p.name }))) cmd({ type: 'playerKick', playerId: p.id })
-                    },
-                    { className: 'danger' },
-                  )}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  }}
+                >
+                  {t('host.rename')}
+                </button>
+                <select
+                  className="h-merge"
+                  aria-label={t('host.mergeLabel', { name: p.name })}
+                  value=""
+                  disabled={state.players.length < 2}
+                  onChange={(e) => {
+                    const into = state.players.find((x) => x.id === e.target.value)
+                    if (into && window.confirm(t('host.mergeConfirm', { from: p.name, into: into.name })))
+                      cmd({ type: 'playerMerge', from: p.id, into: into.id })
+                  }}
+                >
+                  <option value="">{t('host.mergeInto')}</option>
+                  {state.players
+                    .filter((x) => x.id !== p.id)
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    if (window.confirm(t('host.kickConfirm', { name: p.name }))) cmd({ type: 'playerKick', playerId: p.id })
+                  }}
+                >
+                  {t('host.kick')}
+                </button>
+              </Menu>
+            </li>
+          )
+        })}
+      </ul>
       {state.players.length === 0 && <p className="muted">{t('host.nobodyJoined', { url: rt.joinUrl })}</p>}
     </>
   )

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { guard, type EventPayload, type HostView, type Step, type StepId } from '@quiz/shared'
+import { guard, STATE_COLORS, type EventPayload, type HostView, type Step, type StepId } from '@quiz/shared'
 import { useT } from '../i18n'
 import { Act, type Send } from './CluePanel'
 
 export const DONE_TINT = '#34c759' // keep in sync with the green in host.css (.h-step-n)
-export const CURRENT_TINT = '#0a84ff' // keep in sync with the blue in host.css (.h-step-n)
+export const CURRENT_TINT = STATE_COLORS.accent // the one main action; host.css uses var(--accent) for the step number
 
 /** One step's control: a command button, or (no `cmd`) a text row that points to another panel. */
 export type StepDef = { label: ReactNode; hint: string } & ({ cmd: EventPayload; testId: string; off?: boolean } | { cmd?: undefined })
@@ -27,7 +27,7 @@ export function StepList({ view, send, steps, defs, other }: { view: HostView; s
                 {s.status === 'done' ? '✓' : i + 1}
               </span>
               {d.cmd ? (
-                <Act view={view} send={send} cmd={d.cmd} testId={d.testId} off={!!d.off} tint={tint}>
+                <Act view={view} send={send} cmd={d.cmd} testId={d.testId} off={!!d.off} tint={tint} {...(s.status === 'current' && live ? { size: 'big' as const } : {})}>
                   {d.label}
                 </Act>
               ) : (

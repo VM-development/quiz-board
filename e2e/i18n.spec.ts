@@ -27,6 +27,7 @@ test('Ukrainian by default with Wi-Fi as text; switching to English in the lobby
 
     await test.step('1. Ukrainian: board lobby with the Wi-Fi name and password, host, phone', async () => {
       await host.goto(`${base}/host`)
+      await host.getByTestId('host-settings-toggle').click() // settings are folded; the fold stays open for the rest of the test
       await board.goto(`${base}/board`)
       await expect(board.locator('.lobby-title')).toHaveText('Вікторина')
       await expect(board.locator('.lobby .tip')).toHaveText('Увімкніть режим польоту → увімкніть Wi-Fi → скануйте код')

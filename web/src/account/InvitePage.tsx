@@ -53,7 +53,7 @@ function InviteForm({ token }: { token: string }) {
             {apiErrorText(error, lang)}
           </p>
         )}
-        <Glass variant="button" as="button" type="submit" pressable disabled={busy} data-testid="invite-submit">
+        <Glass variant="button" as="button" type="submit" pressable level="primary" disabled={busy} data-testid="invite-submit">
           {t('host.signUp.submit')}
         </Glass>
       </Glass>
@@ -64,7 +64,7 @@ function InviteForm({ token }: { token: string }) {
 /** The page behind an invite link: choose a name and a password. The language follows the browser. */
 export function InvitePage({ token }: { token: string }) {
   return (
-    <GlassShell settings={undefined} palette={PALETTES[0]}>
+    <GlassShell settings={undefined} palette={PALETTES[0]} calm>
       <LangProvider lang={undefined}>
         <InviteForm token={token} />
       </LangProvider>

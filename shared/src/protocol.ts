@@ -32,6 +32,7 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
     room: z.string().max(8).optional(),
     token: z.string().max(64).optional(),
     pin: z.string().max(32).optional(),
+    board: z.boolean().optional(), // a host socket that is showing the board (/board?host=1): counted as a connected board
   }),
   z.object({ type: z.literal('ping'), t0: num() }),
   z.object({ type: z.literal('join'), name: z.string().max(64), color: z.string().max(32) }),
@@ -96,6 +97,8 @@ export interface Runtime {
     gameRev: string
     captive: CaptiveStatus
     board: { tier: 1 | 2 | 3; fps: number } | null
+    /** How many board screens are connected right now, including one the host runs with `?host=1`. */
+    boards: number
   }
 }
 

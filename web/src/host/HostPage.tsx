@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { PALETTES, gameProblems, t, tp, type EventPayload, type Me, type MsgKey, type Values } from '@quiz/shared'
-import { api } from '../net/api'
+import { PALETTES, gameProblems, scorerIds, t, tp, type EventPayload, type Me, type MsgKey, type Values } from '@quiz/shared'
+import { api, apiErrorText } from '../net/api'
 import { SignInForm } from '../account/SignInForm'
+import { Menu } from '../ui/Menu'
 import { useServer } from '../net/useServer'
 import { errorText } from '../ui/errors'
 import { LangProvider, pickLang, useT } from '../i18n'
@@ -15,6 +16,8 @@ import { PlayersTable } from './ScoresPanel'
 import { TeamsPanel } from './TeamsPanel'
 import { Editor } from '../editor/Editor'
 import { EditOther } from '../editor/EditOther'
+import { HostLobby } from './HostLobby'
+import { scorerInfo } from './ScoresPanel'
 import { Library } from './library/Library'
 import './host.css'
 import './library/library.css'
@@ -32,7 +35,7 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
         <h1>{t('host.pinTitle')}</h1>
         <input type="password" aria-label={t('host.pinTitle')} value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value)} autoFocus />
         {wrong && <p className="warn">{errorText('bad-pin', lang)}</p>}
-        <Glass variant="button" as="button" type="submit" pressable>
+        <Glass variant="button" as="button" type="submit" pressable level="primary">
           {t('host.pinOpen')}
         </Glass>
       </Glass>
@@ -90,7 +93,7 @@ export function HostPage() {
   }, [signedIn])
 
   const shell = (node: ReactNode) => (
-    <GlassShell settings={s.runtime?.glass} palette={PALETTES[0]}>
+    <GlassShell settings={s.runtime?.glass} palette={PALETTES[0]} calm>
       <LangProvider lang={s.runtime?.lang}>{node}</LangProvider>
     </GlassShell>
   )
@@ -125,12 +128,21 @@ export function HostPage() {
       </main>,
     )
 
-  const { state } = s.view
+  const { state, game: boardGame, scores: boardScores } = s.view
   const rt = s.runtime
   const board = rt.host?.board // set only after the board stepped its glass down
   const cmd = (c: EventPayload) => s.send({ type: 'cmd', cmd: c })
   const problems = gameProblems(s.view.game).length
   const boardGameId = s.view.game.id
+  /** "Reset board and scores": asks once, and once more with the scores when someone has points to lose. */
+  const startOver = () => {
+    if (!window.confirm(t(lang, 'library.resetConfirm'))) return
+    const scores = scorerIds(boardGame, state)
+      .filter((id) => (boardScores[id] ?? 0) !== 0)
+      .map((id) => `${scorerInfo(state, id).name} ${boardScores[id]}`)
+    if (scores.length && !window.confirm(T('host.startOverScores', { scores: scores.join(', ') }))) return
+    void api.reset().catch((e: unknown) => window.alert(apiErrorText(e, lang)))
+  }
   const start = () => {
     setConfirmStart(false)
     cmd({ type: 'gameStart' })
@@ -139,35 +151,21 @@ export function HostPage() {
   return shell(
     <main className={`host${state.phase === 'lobby' ? '' : ' host--game'}${tab === 'edit' ? ' host--wide' : ''}`}>
       <Glass variant="panel" as="header" hero className="host-bar">
-        <h1>{T('host.title')}</h1>
-        <span>
-          {T('host.room')} <b>{rt.roomCode}</b>
+        <h1>{s.view.game.title}</h1>
+        <span className="h-chip">
+          {T(state.phase === 'lobby' ? 'host.state.lobby' : state.phase === 'podium' ? 'host.state.over' : 'host.state.playing')} · {T('host.room')} <b data-testid="host-room">{rt.roomCode}</b>
         </span>
-        {s.runtime.imageBase && state.phase === 'lobby' && (
-          <Glass variant="button" as="button" pressable data-testid="host-new-room" onClick={() => window.confirm(T('host.newRoomConfirm')) && s.send({ type: 'newRoom' })}>
-            {T('host.newRoom')}
-          </Glass>
-        )}
-        <a href={`/board?room=${rt.roomCode}`} target="_blank" rel="noreferrer">
-          {T('host.openBoard')}
-        </a>
-        {me && (
-          <span className="host-me">
-            <b data-testid="host-me">{me.name}</b>{' '}
-            {me.role === 'admin' && (
-              <Glass
-                variant="button"
-                as="button"
-                pressable
-                data-testid="host-invite"
-                onClick={() => void api.invite().then(({ link }) => window.prompt(T('host.invitePrompt'), link), () => {})}
-              >
-                {T('host.invite')}
-              </Glass>
-            )}{' '}
-            <Glass variant="button" as="button" pressable data-testid="host-signout" onClick={() => void api.logout().then(() => location.reload())}>
-              {T('host.signOut')}
-            </Glass>
+        <nav className="host-tabs" aria-label={T('host.sections')}>
+          {(['play', 'edit', 'library'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={tab === k} data-testid={`tab-${k}`} onClick={() => setTab(k)}>
+              {T(`host.tab.${k}`)}
+            </button>
+          ))}
+        </nav>
+        <span className="grow" />
+        {s.runtime.host.boards > 0 && (
+          <span className="h-chip on" data-testid="host-board-on">
+            <span className="dot good" /> {T('host.boardOn')}
           </span>
         )}
         {board && (
@@ -175,25 +173,28 @@ export function HostPage() {
             {T('host.boardHealth', { tier: board.tier, fps: Math.round(board.fps) })}
           </Glass>
         )}
-        {state.phase === 'lobby' && (
-          <Glass variant="button" as="button" pressable hero data-testid="host-action-start" onClick={() => (problems ? setConfirmStart(true) : start())}>
-            {T('host.start')}
-          </Glass>
+        <a className="h-link" data-testid="host-open-board" href={`/board?room=${rt.roomCode}`} target="_blank" rel="noreferrer">
+          {T('host.openBoard')}
+        </a>
+        {me && (
+          <Menu label={T('host.account')} text={<><span data-testid="host-me">{me.name}</span> ▾</>}>
+            {me.role === 'admin' && (
+              <button type="button" data-testid="host-invite" onClick={() => void api.invite().then(({ link }) => window.prompt(T('host.invitePrompt'), link), () => {})}>
+                {T('host.invite')}
+              </button>
+            )}
+            <button type="button" data-testid="host-signout" onClick={() => void api.logout().then(() => location.reload())}>
+              {T('host.signOut')}
+            </button>
+          </Menu>
         )}
-      </Glass>
-      <Glass variant="panel" as="section" className="host-tabs" aria-label={T('host.sections')}>
-        {(['play', 'edit', 'library'] as const).map((k) => (
-          <Glass key={k} variant="button" as="button" pressable aria-pressed={tab === k} data-testid={`tab-${k}`} onClick={() => setTab(k)}>
-            {T(`host.tab.${k}`)}
-          </Glass>
-        ))}
       </Glass>
       {confirmStart && state.phase === 'lobby' && (
         <Glass variant="panel" as="section" role="group" aria-label={T('host.startWarning')}>
           <p>
             {tp(lang, 'host.problems', problems)}. {T('host.startAnywayAsk')}
           </p>
-          <Glass variant="button" as="button" pressable ref={anyway} data-testid="host-start-anyway" onClick={start}>
+          <Glass variant="button" as="button" pressable level="primary" ref={anyway} data-testid="host-start-anyway" onClick={start}>
             {T('host.startAnyway')}
           </Glass>{' '}
           <Glass
@@ -231,18 +232,27 @@ export function HostPage() {
           }}
         />
       ) : state.phase === 'lobby' ? (
-        <>
-          <Glass variant="panel" as="section">
-            <h2>{T('host.playersCount', { count: state.players.length })}</h2>
-            <PlayersTable state={state} rt={rt} send={s.send} />
-          </Glass>
-          {s.view.game.settings.teamMode && <TeamsPanel state={state} send={s.send} />}
-          <BuzzerTest state={state} rt={rt} send={s.send} />
-        </>
+        <HostLobby view={s.view} rt={rt} send={s.send} problems={problems} onStart={() => (problems ? setConfirmStart(true) : start())} accounts={!!s.runtime.imageBase} />
       ) : (
         <GameControl view={s.view} runtime={rt} send={s.send} clock={s.clock} />
       )}
-      {tab === 'play' && <SettingsForm host={s.runtime.host} phase={state.phase} send={s.send} ownServer={!s.runtime.imageBase} />}
+      {tab === 'play' && state.phase !== 'lobby' && (
+        <div className="h-row h-startover">
+          <Glass variant="button" as="button" level="quiet" data-testid="host-start-over" onClick={startOver}>
+            {T('host.startOver')}
+          </Glass>
+        </div>
+      )}
+      {tab === 'play' && (
+        <Glass variant="panel" as="section">
+          <details className="h-fold">
+            <summary data-testid="host-settings-toggle">
+              <h2>{T('host.settings')}</h2>
+            </summary>
+            <SettingsForm host={s.runtime.host} phase={state.phase} send={s.send} ownServer={!s.runtime.imageBase} />
+          </details>
+        </Glass>
+      )}
     </main>,
   )
 }

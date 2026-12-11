@@ -37,3 +37,23 @@
 .g-score[data-highlight]:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
 
 .style-game { display: grid; gap: 1rem; }
+
+/* "⋯" menu (Menu.tsx) */
+.menu { position: relative; display: inline-block; }
+.menu > summary { list-style: none; cursor: pointer; padding: 8px 14px; border-radius: 999px; color: var(--glass-muted); font-weight: 700; user-select: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary:hover, .menu[open] > summary { color: var(--glass-text); background: color-mix(in srgb, var(--glass-text) 12%, transparent); }
+.menu > summary:focus-visible { outline: 3px solid var(--glass-text); outline-offset: 2px; }
+.menu-items {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 210px; display: grid; gap: 2px; padding: 6px;
+  border-radius: 16px; background: var(--glass-base); box-shadow: inset 0 0 0 1px var(--rim-lo), var(--drop); text-align: left;
+}
+.menu-items button, .menu-items select {
+  appearance: none; border: 0; background: none; color: var(--glass-text); font: inherit; font-weight: 600; text-align: left;
+  width: 100%; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+}
+.menu-items button:hover:not(:disabled), .menu-items select:hover:not(:disabled) { background: color-mix(in srgb, var(--glass-text) 12%, transparent); }
+.menu-items button:disabled, .menu-items select:disabled { color: var(--glass-muted); cursor: default; }
+.menu-items .danger { color: var(--danger-text); }
+/* each glass surface is its own stacking context: lift the one whose menu is open above the panels after it */
+.glass:has(.menu[open]) { z-index: 5; }

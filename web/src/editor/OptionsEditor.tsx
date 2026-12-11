@@ -55,7 +55,7 @@ export function OptionsEditor(p: {
                 <Btn aria-label={t('editor.moveDown', { letter })} disabled={i === opts.length - 1} onClick={() => apply(moveOption(item, o.id, 1))}>
                   {t('editor.down')}
                 </Btn>
-                <Btn aria-label={t('editor.removeOption', { letter })} disabled={opts.length <= 2} onClick={() => apply(removeOption(item, o.id))}>
+                <Btn level="danger" aria-label={t('editor.removeOption', { letter })} disabled={opts.length <= 2} onClick={() => apply(removeOption(item, o.id))}>
                   {t('editor.remove')}
                 </Btn>
               </span>
