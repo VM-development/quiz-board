@@ -376,3 +376,82 @@ describe('server', () => {
     expect(v.runtime.glass).toEqual({ tier: 2, highContrast: true, theme: 'dark' })
   })
 })
+
+describe('online mode (publicUrl)', () => {
+  const PUB = 'https://quiz.example.com'
+  const PASS = 'quiz-night-pass'
+  let odir: string
+  let online: RunningServer | undefined
+  const bootOnline = (settings: object = { hostPin: PASS, wifi: { ssid: 'Home', password: 'pw' } }, publicUrl = PUB) => {
+    odir = mkdtempSync(join(tmpdir(), 'quiz-online-'))
+    writeFileSync(join(odir, 'settings.json'), JSON.stringify(settings))
+    return startServer({ dataDir: odir, webDir, port: 0, publicUrl, pinDelayMs: 50 })
+  }
+  afterEach(async () => {
+    await online?.close()
+    online = undefined
+    rmSync(odir, { recursive: true, force: true })
+  })
+  const hello = async (o: RunningServer, msg: Record<string, unknown>, opts: WebSocket.ClientOptions = {}) => {
+    const tc = await TC.open(o.port, opts)
+    tc.send({ type: 'hello', v: 1, ...msg })
+    return tc
+  }
+
+  it('refuses to start without a host password of 8+ characters, or with a bad address', async () => {
+    await expect(bootOnline({})).rejects.toThrow(/host password/)
+    rmSync(odir, { recursive: true, force: true })
+    await expect(bootOnline({ hostPin: '1234' })).rejects.toThrow(/host password/)
+    rmSync(odir, { recursive: true, force: true })
+    await expect(bootOnline(undefined, 'quiz.example.com')).rejects.toThrow(/PUBLIC_URL/)
+    rmSync(odir, { recursive: true, force: true })
+    await expect(bootOnline(undefined, 'https://quiz.example.com/quiz')).rejects.toThrow(/PUBLIC_URL/)
+    online = await startServer({ dataDir: odir, webDir, port: 0, publicUrl: `${PUB}/` }) // the refusals released the data folder
+  })
+
+  it('asks even the quiz Mac for the host password; the join link is the public address and Wi-Fi is hidden', async () => {
+    online = await bootOnline()
+    expect((await (await hello(online, { role: 'host' })).next('error')).code).toBe('pin-required')
+    const w = await (await hello(online, { role: 'host', pin: PASS })).next('welcome')
+    expect(w.runtime.joinUrl).toBe(`${PUB}/play?room=${online.hub.session.roomCode}`)
+    expect(w.runtime.wifi).toBeNull()
+    expect(online.hub.joinUrl()).toBe(w.runtime.joinUrl)
+    const api = `http://127.0.0.1:${online.port}/api/games`
+    expect((await fetch(api)).status).toBe(401)
+    expect((await fetch(api, { headers: { 'x-host-pin': PASS } })).status).toBe(200)
+  })
+
+  it('accepts the public hostname, also behind a proxy that rewrites Host; still refuses a foreign one', async () => {
+    online = await bootOnline()
+    const viaTunnel = await hello(online, { role: 'board' }, { headers: { Host: 'quiz.example.com', Origin: PUB } })
+    await viaTunnel.next('welcome')
+    const viaProxy = await hello(online, { role: 'board' }, { headers: { Origin: PUB } })
+    await viaProxy.next('welcome')
+    await expect(TC.open(online.port, { headers: { Host: 'evil.example' } })).rejects.toThrow()
+    await expect(TC.open(online.port, { headers: { Origin: 'https://evil.example' } })).rejects.toThrow()
+  })
+
+  it('never offers a phone without its token another player (every visitor shares the proxy address)', async () => {
+    online = await bootOnline()
+    const room = online.hub.session.roomCode
+    const a = await hello(online, { role: 'player', room })
+    a.send({ type: 'join', name: 'Anna', color: '#ef4444' })
+    await a.next('welcome', (m) => !!m.you.playerId)
+    const b = await hello(online, { role: 'player', room })
+    b.send({ type: 'join', name: 'Ben', color: '#3b82f6' })
+    await b.next('welcome', (m) => !!m.you.playerId)
+    expect(b.msgs.some((m) => m.type === 'resumeOffer')).toBe(false)
+    expect(online.hub.state.players.map((p) => p.name)).toEqual(['Anna', 'Ben'])
+  })
+
+  it('keeps the host password: it cannot be removed or shortened while online', async () => {
+    online = await bootOnline()
+    const h = await hello(online, { role: 'host', pin: PASS })
+    await h.next('welcome')
+    for (const hostPin of [null, '1234']) {
+      h.send({ type: 'settings', patch: { hostPin } })
+      expect((await h.next('error')).code).toBe('short-pin')
+    }
+    expect(online.hub.settings.hostPin).toBe(PASS)
+  })
+})

@@ -13,12 +13,14 @@ import './editor.css'
 const roundOf = (g: Game, clueId: string) => g.rounds.findIndex((r) => r.categories.some((c) => c.clues.some((x) => x.id === clueId)))
 
 /** The board-shaped editor of the active game (spec §8). Edits a local draft that autosaves; read-only once the game has started. */
-export function Editor({ view }: { view: HostView }) {
+export function Editor({ view, rev }: { view: HostView; rev?: string }) {
   const { lang, t, tp } = useT()
   const [draft, setDraft] = useState(view.game)
   const [ri, setRi] = useState(0)
   const [sel, setSel] = useState<string | null>(null) // a clue id or 'final'
   const [locked, setLocked] = useState(false) // the server refused a save: the game has started and those edits are lost
+  const [stale, setStale] = useState(false) // the server refused a save made from an older copy: that edit is lost
+  const base = useRef(rev) // revision of the server's copy this draft started from
   const phase = view.state.phase
   const readOnly = phase !== 'lobby' || locked
 
@@ -26,9 +28,18 @@ export function Editor({ view }: { view: HostView }) {
     draft,
     async (g: Game) => {
       try {
-        await api.save(g)
+        base.current = await api.save(g, base.current)
+        setStale(false)
       } catch (e) {
         if (e instanceof ApiError && e.status === 409 && e.error === 'locked') setLocked(true)
+        if (e instanceof ApiError && e.status === 409 && e.error === 'stale') {
+          // over HTTP, not from the view: a page whose live connection is dead has an old view too
+          const f = await api.fresh(g.id)
+          base.current = f.rev
+          auto.adopt(f.game)
+          setDraft(f.game)
+          setStale(true)
+        }
         throw e
       }
     },
@@ -45,6 +56,7 @@ export function Editor({ view }: { view: HostView }) {
       if (auto.dirty()) auto.retryNow() // adopt drops the pending save: send it first (a switch saves to the old game; a start gets 409 and shows the locked banner)
       auto.adopt(view.game)
       setDraft(view.game)
+      base.current = rev
       if (view.game.id !== draft.id) setSel(null)
     }
   }, [view.game, readOnly])
@@ -99,6 +111,11 @@ export function Editor({ view }: { view: HostView }) {
       {readOnly && (
         <Glass variant="pill" as="p" className="warn ed-banner" role="note" data-testid="editor-readonly">
           {locked ? t('editor.banner.locked') : t('editor.banner.started')}
+        </Glass>
+      )}
+      {stale && !readOnly && (
+        <Glass variant="pill" as="p" className="warn ed-banner" role="note" data-testid="editor-stale">
+          {t('editor.banner.stale')}
         </Glass>
       )}
       <StructureBar key={draft.rounds[r]!.id} game={draft} ri={r} readOnly={readOnly} onChange={update} onRound={setRi} />

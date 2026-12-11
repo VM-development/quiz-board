@@ -12,9 +12,11 @@ export function Lobby({ view, runtime }: { view: PublicView | HostView; runtime:
       <Glass variant="pill" hero as="header" className="lobby-title">
         {t('board.title')}
       </Glass>
-      <Glass variant="pill" as="p" className="tip">
-        {t('board.tip')}
-      </Glass>
+      {wifi && ( // the tip is about joining the Wi-Fi: nothing to say without that step (online)
+        <Glass variant="pill" as="p" className="tip">
+          {t('board.tip')}
+        </Glass>
+      )}
       <div className="qrs">
         {wifi && (
           <Glass variant="card" hero className="qr-card lobby-wifi" data-testid="lobby-wifi">

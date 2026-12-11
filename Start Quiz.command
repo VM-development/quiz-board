@@ -1,6 +1,7 @@
 #!/bin/bash
 # Quiz Board launcher: double-click in Finder. Runs with macOS /bin/bash 3.2.
-# Env: QUIZ_NO_OPEN=1 (no browsers), QUIZ_NO_SETUP=1 (skip install/build), QUIZ_DATA_DIR, PORT.
+# Env: QUIZ_NO_OPEN=1 (no browsers), QUIZ_NO_SETUP=1 (skip install/build), QUIZ_DATA_DIR, PORT,
+# PUBLIC_URL=https://... (play online through a tunnel, see README "Playing online").
 
 cd "$(dirname "$0")" || exit 1
 printf '\033]0;Quiz Board\007'

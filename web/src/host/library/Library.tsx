@@ -57,7 +57,8 @@ export function Library({ view }: { view: HostView }) {
     run(async () => {
       stopRename(id)
       if (!title.trim()) return
-      await api.save({ ...(await api.game(id)), title: title.trim() })
+      const f = await api.fresh(id)
+      await api.save({ ...f.game, title: title.trim() }, f.rev)
     })
 
   return (

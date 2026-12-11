@@ -3,7 +3,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { createApiHandler } from './api'
 import type { Hub } from './hub'
-import { isLoopback } from './lan'
 import { allowedUpgrade } from './origin'
 import type { Store } from './store'
 
@@ -53,7 +52,7 @@ export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
 
     const img = /^\/games\/([^/]+)\/images\/([^/]+)$/.exec(path)
     if (img) {
-      if (!allowedUpgrade(req.headers.host)) return text(res, 403, 'Forbidden') // DNS rebinding
+      if (!allowedUpgrade(req.headers.host, undefined, hub.publicUrl?.host)) return text(res, 403, 'Forbidden') // DNS rebinding
       try {
         const p = store.imagePath(img[1]!, img[2]!)
         return existsSync(p) ? file(res, p, IMAGE_HEADERS) : text(res, 404, 'Not found')
@@ -62,7 +61,7 @@ export function createHttpHandler(webDir: string, store: Store, hub: Hub) {
       }
     }
 
-    if (path === '/host' && !isLoopback(req.socket.remoteAddress) && !hub.settings.hostPin)
+    if (path === '/host' && !hub.trustsLocal(req.socket.remoteAddress) && !hub.settings.hostPin)
       return text(res, 403, 'The host screen only opens on the quiz Mac. Set a host PIN there to allow other devices.')
 
     if (APP_ROUTES.has(path)) {

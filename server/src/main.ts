@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws'
 import { startCaptive } from './captive'
 import { startDns } from './dns'
 import { createHttpHandler } from './http'
-import { Hub } from './hub'
+import { Hub, ONLINE_PIN_MIN } from './hub'
 import { allowedUpgrade } from './origin'
 import { Store } from './store'
 
@@ -15,6 +15,7 @@ export interface ServerOptions {
   port: number
   portTries?: number
   captive?: boolean
+  publicUrl?: string // online mode (env PUBLIC_URL): the https address a tunnel or proxy serves this server at
   heartbeatMs?: number
   pinDelayMs?: number
   graceMs?: number // how long a dropped phone is waited for before "everyone answered" is re-checked
@@ -45,10 +46,29 @@ function listen(server: Server, port: number, tries: number): Promise<number> {
   })
 }
 
+/** Online mode needs a real site address and a real host password: refuse to start half-open. */
+function onlineAddress(raw: string, hostPin: string | undefined): URL {
+  const u = URL.canParse(raw) ? new URL(raw) : undefined
+  if (!u || !/^https?:$/.test(u.protocol) || u.pathname !== '/' || u.search || u.hash)
+    throw new Error(`PUBLIC_URL must be the site address alone, like https://quiz.example.com (got "${raw}").`)
+  if ((hostPin ?? '').length < ONLINE_PIN_MIN)
+    throw new Error(
+      `Playing online (PUBLIC_URL) needs a host password of at least ${ONLINE_PIN_MIN} characters. Start once without PUBLIC_URL and set the host PIN in the host screen's settings.`,
+    )
+  return u
+}
+
 export async function startServer(o: ServerOptions): Promise<RunningServer> {
   const store = new Store(o.dataDir)
   let port = o.port
-  const hub = new Hub(store, () => port, o.pinDelayMs ?? 1000, o.graceMs)
+  let publicUrl: URL | undefined
+  try {
+    if (o.publicUrl) publicUrl = onlineAddress(o.publicUrl, store.loadSettings().hostPin)
+  } catch (e) {
+    store.close()
+    throw e
+  }
+  const hub = new Hub(store, () => port, o.pinDelayMs ?? (publicUrl ? 5000 : 1000), o.graceMs, publicUrl)
   const http = createServer(createHttpHandler(o.webDir, store, hub))
   const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 })
   hub.attach(wss)
@@ -60,7 +80,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
     } catch {
       /* malformed target: fall through and destroy */
     }
-    if (pathname !== '/ws' || !allowedUpgrade(req.headers.host, req.headers.origin)) return socket.destroy()
+    if (pathname !== '/ws' || !allowedUpgrade(req.headers.host, req.headers.origin, publicUrl?.host)) return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
   })
   try {
@@ -72,7 +92,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
   }
 
   const extras: { close(): void }[] = []
-  if (o.captive !== false && hub.settings.captivePortal.enabled) {
+  if (o.captive !== false && !publicUrl && hub.settings.captivePortal.enabled) {
     try {
       extras.push(await startDns(() => hub.lanIp()))
       hub.captive.dns = 'on'
@@ -120,7 +140,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const peek = new Store(dataDir) // also fails fast when another server holds the lock
     wanted = Number(process.env.PORT) || peek.loadSettings().port
     peek.close()
-    s = await startServer({ dataDir, webDir: join(root, 'web', 'dist'), port: wanted, portTries: 10 })
+    s = await startServer({ dataDir, webDir: join(root, 'web', 'dist'), port: wanted, portTries: 10, publicUrl: process.env.PUBLIC_URL })
   } catch (e) {
     console.error(`\n${(e as Error).message}\n`)
     process.exit(1)

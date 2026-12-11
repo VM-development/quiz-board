@@ -21,4 +21,13 @@ describe('allowedUpgrade', () => {
     expect(allowedUpgrade('localhost:4000', 'not a url')).toBe(false)
     expect(allowedUpgrade('localhost:4000', 'null')).toBe(false)
   })
+  it('online: also accepts the public hostname, as Host or as Origin behind a proxy that rewrites Host', () => {
+    const pub = 'quiz.example.com'
+    expect(allowedUpgrade(pub, 'https://quiz.example.com', pub)).toBe(true)
+    expect(allowedUpgrade('QUIZ.example.com', undefined, pub)).toBe(true)
+    expect(allowedUpgrade('127.0.0.1:4000', 'https://quiz.example.com', pub)).toBe(true)
+    expect(allowedUpgrade('evil.example', undefined, pub)).toBe(false)
+    expect(allowedUpgrade(pub, 'https://evil.example', pub)).toBe(false)
+    expect(allowedUpgrade('evil.example', 'https://quiz.example.com', pub)).toBe(false)
+  })
 })

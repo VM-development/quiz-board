@@ -108,6 +108,15 @@ The room code is 4 letters from an unambiguous alphabet (no I/O/0/1). It is save
 - **Host player controls:** rename, kick, reorder, change colour, merge a duplicate (the score and history of `from` are added into `into`; both phones stay signed in as `into`), and assign to a team.
 - **Connection health:** the host sees each player as connected or not, and their RTT in green (< 50 ms), amber (< 150 ms) or red.
 
+### 4.5 Online mode (`PUBLIC_URL`)
+For remote players: the server sits behind a tunnel or reverse proxy at a public address, and the board is shared in a video call. Starting with `PUBLIC_URL=https://host` (site address only, no path) switches these LAN assumptions; without it nothing changes.
+- **Start-up:** refused unless the address parses and the host PIN has at least 8 characters.
+- **Host access:** loopback is not trusted (a tunnel on the Mac makes every visitor loopback), so `/host`, the host WebSocket role and `/api` always need the PIN. A wrong PIN locks for 5 s. A settings patch that removes the PIN or makes it shorter than 8 characters is refused (`short-pin`).
+- **Host and Origin checks:** the public host is accepted as `Host`, and as `Origin` when a proxy rewrites `Host` to an IP. Everything else stays as on the LAN.
+- **Players:** client IPs are not recorded and there is no resume-by-IP offer (every phone arrives from the proxy's address); the token is the only identity.
+- **Lobby:** the join link and QR code use the public address; the Wi-Fi block is not sent; the captive portal does not start.
+- **Not done:** per-visitor PIN lockout (the lock is global, so a guesser who keeps going blocks host sign-in and the editor), a settings-form field for the address, question text on phones.
+
 ---
 
 ## 5. Buzzers and timing
@@ -179,7 +188,7 @@ Each clue has `kind: 'open' | 'choice'`. New clues default to `settings.defaultK
 - **Reveal** (Space):
   - The correct option glows and the wrong ones dim.
   - The board shows a distribution bar per option, with a count and player colour dots.
-  - Correct answers are ranked by speed: `1. Ben 1.204 s · 2. Anna +0.318 s`.
+  - Next to each name in the score strip the board shows ✓ (right) or ✗ (wrong); a player who did not answer gets no mark. The ranking by speed (`1. Ben 1.204 s · 2. Anna +0.318 s`) is on the host screen only.
 - **Host override:** `judgeOverride {playerId, correct}` flips any automatic judgement. Every judgement can be undone.
 - **Daily Double + MC:** only the chosen player's phone shows the options, after the wager is confirmed.
 - **Final round + MC:** phones show options instead of a text box, after the secret wager.
@@ -195,7 +204,7 @@ Each clue has `kind: 'open' | 'choice'`. New clues default to `settings.defaultK
 | Images | Upload, drag and drop, or paste. Downscaled in the browser so the long edge is ≤ 1920 px (WebP, quality 0.85; SVG is kept as is), then stored as `images/<sha256-12>.<ext>`. Clicking an image on the board zooms it to full screen. |
 | Scoring | ✓/✗ per player, which can be toggled. Clicking a score lets the host adjust it (`adjust {delta}`). Unlimited undo (Cmd/Ctrl+Z or Z). |
 | Daily Double | When the tile opens, the host picks the player. The wager is entered on that player's phone, from 0 to max(their score, the top value on the current round's board). The host confirms (`ddConfirm`), then the clue plays with only that player able to answer. The wagering player may change the amount until the host confirms. A wrong answer always subtracts the wager, whatever `wrongSubtracts` says. Team mode: any phone on the team can wager, and the first phone to wager owns it. |
-| Final round | Players (or teams) with a score > 0 take part. The category is shown first, then each phone enters a secret wager (0 to score). The board shows "3/4 locked in". The question appears, then answers come in (text, or MC options) under the timer. The host reveals each player's answer, then their wager, one by one, and marks them. It ends on a standings podium. |
+| Final round | Players (or teams) with a score > 0 take part. The category is shown first, then each phone enters a secret wager (0 to score). The board shows "3/4 locked in". The question appears, then answers come in (text, or MC options) under the timer. The host reveals each player's answer, then their wager, one by one, and marks them. It ends on the standings: one table sorted by score, the winner on top. Without a final round the standings appear by themselves when the last clue is closed (undo goes back). |
 | Timer | A per-clue countdown (default `timerSec` = 20), started with T or automatically when options are shown in `all` mode. It shows on the board and phones using `endsAt` in server time, with a WebAudio beep at zero. When it runs out, `all` mode answers close and the final round's answers lock. Starting the timer again before the reveal gives more time: answers reopen until it ends (picks already made stay locked). |
 | Team mode | Teams have a name and a colour. Players are assigned by the host. The team holds the score, and each clue gets one answer per team (D8). |
 | Persistence | Everything autosaves. Restarting the server restores the full state (§11). |
@@ -426,7 +435,7 @@ data/games/<id>/session/events.jsonl
 data/games/<id>/session/events-<timestamp>.jsonl      (archived by "Reset board and scores")
 data/trash/<id>-<timestamp>/                           (deleted games)
 ```
-- **JSON files:** written atomically (write a temp file, `fsync`, rename). The editor autosaves with a 500 ms debounce.
+- **JSON files:** written atomically (write a temp file, `fsync`, rename). The editor autosaves with a 500 ms debounce. A save of the active game carries the revision it was edited from (`X-Base`, a hash of the game the server handed out); if the server's copy is newer the save is refused with 409 `stale`, and the editor takes the server's copy and says so. This stops an out-of-date page from wiping newer edits.
 - **`events.jsonl`:** one JSON line per event, appended and `fsync`ed before the change is broadcast.
 - **On load:** files are checked with zod and migrated by `version`. A half-written last line is cut off and logged.
 - **Startup:** the server loads `lastGameId` and replays its log.

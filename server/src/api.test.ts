@@ -23,14 +23,14 @@ async function client() {
 
 describe('apiAuth', () => {
   it('lets loopback in and asks other devices for the host PIN, with a lockout', () => {
-    expect(apiAuth('127.0.0.1', undefined, undefined, 0, 0, 1000)).toEqual({ error: null, lockUntil: 0 })
-    expect(apiAuth('::ffff:127.0.0.1', undefined, '1234', 0, 0, 1000).error).toBeNull()
-    expect(apiAuth('192.168.1.5', undefined, undefined, 0, 0, 1000).error).toBe('local-only')
-    expect(apiAuth('192.168.1.5', undefined, '1234', 0, 0, 1000).error).toBe('pin-required')
-    const wrong = apiAuth('192.168.1.5', '0000', '1234', 10, 0, 1000)
+    expect(apiAuth(true, undefined, undefined, 0, 0, 1000)).toEqual({ error: null, lockUntil: 0 })
+    expect(apiAuth(true, undefined, '1234', 0, 0, 1000).error).toBeNull()
+    expect(apiAuth(false, undefined, undefined, 0, 0, 1000).error).toBe('local-only')
+    expect(apiAuth(false, undefined, '1234', 0, 0, 1000).error).toBe('pin-required')
+    const wrong = apiAuth(false, '0000', '1234', 10, 0, 1000)
     expect(wrong).toEqual({ error: 'bad-pin', lockUntil: 1010 })
-    expect(apiAuth('192.168.1.5', '1234', '1234', 500, wrong.lockUntil, 1000).error).toBe('bad-pin') // locked out
-    expect(apiAuth('192.168.1.5', '1234', '1234', 1010, wrong.lockUntil, 1000)).toEqual({ error: null, lockUntil: 1010 })
+    expect(apiAuth(false, '1234', '1234', 500, wrong.lockUntil, 1000).error).toBe('bad-pin') // locked out
+    expect(apiAuth(false, '1234', '1234', 1010, wrong.lockUntil, 1000)).toEqual({ error: null, lockUntil: 1010 })
   })
 })
 
@@ -163,6 +163,21 @@ describe('API', () => {
     expect(r.status).toBe(409)
     expect(await r.json()).toEqual({ error: 'active' })
     expect((await call('GET', '/api/nope')).status).toBe(404)
+  })
+
+  it('refuses a save based on an older copy, and hands out the revision to base the next save on', async () => {
+    const { call } = await client()
+    const first = await call('GET', '/api/games/sample')
+    const rev0 = first.headers.get('X-Rev')!
+    const game = (await first.json()) as Game
+    const ok = await call('PUT', '/api/games/sample', { ...game, title: 'One' }, { 'X-Base': rev0 })
+    const rev1 = ((await ok.json()) as { rev: string }).rev
+    expect(rev1).not.toBe(rev0)
+    const stale = await call('PUT', '/api/games/sample', { ...game, title: 'Old page' }, { 'X-Base': rev0 })
+    expect(stale.status).toBe(409)
+    expect(await stale.json()).toEqual({ error: 'stale' })
+    expect((await call('GET', '/api/games/sample')).headers.get('X-Rev')).toBe(rev1)
+    expect((await call('PUT', '/api/games/sample', { ...game, title: 'Two' }, { 'X-Base': rev1 })).status).toBe(200)
   })
 
   it('locks the active game once it has started', async () => {

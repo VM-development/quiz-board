@@ -65,9 +65,6 @@
 .b-pills { font-size: 3vh; }
 .b-pills .g-pills { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 1vh; }
 .b-pills .g-pill { padding: 1vh 2.6vh; }
-.b-speed { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh; font-size: 3vh; font-weight: 700; }
-.b-speed .glass { padding: 1vh 2.6vh; font-variant-numeric: tabular-nums; }
-
 /* Options at TV size */
 .board .g-option-face { padding: 2vh 3vh; }
 .board .g-option--correct .g-option-face {
@@ -103,13 +100,13 @@
 
 /* Podium */
 .b-podium { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
-.b-steps { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2vw; }
-.b-step { width: 24vw; display: flex; flex-direction: column; align-items: center; gap: 1.5vh; padding-top: 3vh; text-align: center; }
-.b-place { font-size: 8vh; font-weight: 800; line-height: 1; }
-.b-podium-name { font-size: 4.5vh; font-weight: 800; overflow-wrap: anywhere; }
-.b-podium-score { font-size: 4vh; font-weight: 800; font-variant-numeric: tabular-nums; }
-.b-rest { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 1vw; font-size: 3vh; font-weight: 700; }
-.b-rest-row { display: flex; align-items: baseline; gap: 1vh; }
+/* Final standings: one row per scorer, the winner first and larger. The font shrinks so every row fits the screen. */
+.b-table { flex: 1; min-height: 0; width: min(80vw, 130vh); list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.25em; font-size: min(5vh, calc(32vh / var(--rows))); font-weight: 800; }
+.b-row { display: flex; align-items: baseline; gap: 0.8em; padding: 0.35em 1em; }
+.b-row[data-winner] { font-size: 1.35em; }
+.b-place { width: 1.6em; text-align: right; }
+.b-podium-name { flex: 1; overflow-wrap: anywhere; }
+.b-podium-score { font-variant-numeric: tabular-nums; }
 
 /* Tile -> card morph (View Transitions); the FLIP fallback lives in BoardPage */
 ::view-transition-group(clue) { animation-duration: 400ms; animation-timing-function: var(--spring); }

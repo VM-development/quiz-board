@@ -89,6 +89,8 @@ export interface Runtime {
     port: number
     health: Record<Id, PlayerHealth>
     settings: AppSettings
+    /** Revision of the active game: the editor sends it back with a save, so an out-of-date page cannot overwrite newer edits. */
+    gameRev: string
     captive: CaptiveStatus
     board: { tier: 1 | 2 | 3; fps: number } | null
   }

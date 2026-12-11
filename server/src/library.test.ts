@@ -52,6 +52,34 @@ describe('hub game swaps', () => {
     expect((await again.next('welcome')).you.playerId).toBe(anna.id)
   })
 
+  it('a clue with "shuffle" gets a saved random option order when it opens, kept when it is reopened', async () => {
+    const s = await boot()
+    const hub = s.hub
+    hub.append('host', { type: 'gameStart' })
+    expect(hub.append('host', { type: 'open', clueId: 'science-400' })).toBeNull()
+    const order = hub.state.current!.optionOrder!
+    expect([...order].sort()).toEqual(hub.game.rounds.flatMap((r) => r.categories).flatMap((c) => c.clues).find((c) => c.id === 'science-400')!.options!.map((o) => o.id).sort())
+    hub.append('host', { type: 'close' })
+    hub.append('host', { type: 'open', clueId: 'science-400' })
+    expect(hub.state.current!.optionOrder).toEqual(order)
+    expect(hub.events.filter((e) => e.type === 'optionsOrder')).toHaveLength(1)
+    hub.append('host', { type: 'close' })
+    hub.append('host', { type: 'open', clueId: 'science-100' }) // no shuffle
+    expect(hub.state.current!.optionOrder).toBeNull()
+  })
+
+  it('setGame refuses a save made from an older copy of the active game', async () => {
+    const s = await boot()
+    const hub = s.hub
+    const rev0 = hub.gameRev()
+    expect(hub.setGame({ ...hub.game, title: 'First' }, rev0)).toBeNull()
+    expect(hub.gameRev()).not.toBe(rev0)
+    expect(hub.setGame({ ...hub.game, title: 'From an old page' }, rev0)).toBe('stale')
+    expect(hub.game.title).toBe('First')
+    expect(hub.setGame({ ...hub.game, title: 'Second' }, hub.gameRev())).toBeNull()
+    expect(hub.setGame({ ...hub.game, title: 'No base' })).toBeNull() // callers that just loaded the game
+  })
+
   it('setGame applies to the lobby and broadcasts, and is locked once the game starts', async () => {
     const s = await boot()
     const h = await host(s)

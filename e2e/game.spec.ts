@@ -157,10 +157,11 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       await shot(anna, 'phone-everyone-lockedin')
       expect(srv.hub.state.current?.answersClosed).toBe(true)
       await host.getByTestId('host-action-reveal').click()
-      const speed = board.locator('.b-speed li')
-      await expect(speed).toHaveCount(2)
-      await expect(speed.nth(0)).toContainText('Anna')
-      await expect(speed.nth(1)).toContainText('Ben')
+      // who was right and who was wrong, next to each player; no list of names with answer times
+      await expect(board.getByTestId(`mark-${id.Anna}`)).toHaveText('✓')
+      await expect(board.getByTestId(`mark-${id.Ben}`)).toHaveText('✓')
+      await expect(board.getByTestId(`mark-${id.Chris}`)).toHaveText('✗')
+      await expect(board.locator('.b-speed')).toHaveCount(0)
       await shot(board, 'board-everyone-revealed')
       await shot(host, 'host-everyone-picks')
       const picks = srv.hub.state.current!.picks
@@ -274,7 +275,8 @@ test('a full game: join, buzz race, both MC modes, Daily Double, undo, restart, 
       const podium = board.getByTestId('podium')
       await expect(podium).toBeVisible()
       await shot(board, 'board-podium')
-      await expect(podium.locator('.b-step', { has: board.locator('.b-place', { hasText: /^1$/ }) })).toContainText('Anna')
+      await expect(podium.locator('.b-row').first()).toContainText('Anna') // sorted by score, the winner on top
+      await expect(podium.locator('.b-row').first()).toHaveAttribute('data-winner', '')
       await expect(podium.getByTestId(`score-${id.Anna}`)).toHaveText(String(annaFinal + 300))
     })
   } finally {

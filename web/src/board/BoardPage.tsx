@@ -140,7 +140,7 @@ export function BoardPage({ host }: { host: boolean }) {
           {view.phase === 'clue' && cur && <ClueCard key={cur.clueId} view={view} runtime={rt} clock={s.clock} gameId={gameId} />}
           {view.phase === 'final' && view.final && <FinalStage view={view} runtime={rt} clock={s.clock} gameId={gameId} />}
           <div className="b-scores">
-            <ScoreStrip players={view.players} teams={view.teams} teamMode={view.board.teamMode} scores={view.scores} highlight={answerer ? [answerer] : undefined} />
+            <ScoreStrip players={view.players} teams={view.teams} teamMode={view.board.teamMode} scores={view.scores} highlight={answerer ? [answerer] : undefined} marks={cur?.revealed ? cur.judgments : undefined} />
           </div>
         </>
       )}

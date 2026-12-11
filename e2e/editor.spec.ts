@@ -201,3 +201,29 @@ test('build a game with images and MC in the editor, play it, round-trip it thro
     rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('an editor holding an older copy does not overwrite a newer save: it takes the new copy and says so', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'quiz-e2e-'))
+  writeSettings(dataDir, { language: 'en' })
+  const srv: RunningServer = await startServer({ dataDir, webDir, port: 0, captive: false })
+  try {
+    const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+    await host.goto(`http://127.0.0.1:${srv.port}/host`)
+    await host.getByTestId('tab-edit').click()
+    const title = host.getByTestId('editor-title')
+    await expect(title).toBeVisible()
+    // another window saves while this one has an unsaved edit (so it does not take the server's copy)
+    await title.fill('Mine')
+    expect(srv.hub.setGame({ ...srv.hub.game, title: 'Other window' })).toBeNull()
+    await expect(host.getByTestId('editor-stale')).toBeVisible()
+    await expect(title).toHaveValue('Other window')
+    expect(srv.hub.game.title).toBe('Other window')
+    // the next edit is based on the fresh copy and saves
+    await title.fill('Mine again')
+    await expect.poll(() => srv.hub.game.title).toBe('Mine again')
+    await expect(host.getByTestId('editor-stale')).toHaveCount(0)
+  } finally {
+    await srv.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})

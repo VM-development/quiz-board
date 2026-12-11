@@ -3,7 +3,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { blankGame, GameSchema, imageRefs, referencedImages } from '@quiz/shared'
 import { pinCheck, type HostAccess, type Hub } from './hub'
-import { isLoopback } from './lan'
 import { allowedUpgrade } from './origin'
 import { SAFE_FILE, type Store } from './store'
 import { exportZip, importZip, ZipError } from './zip'
@@ -24,16 +23,16 @@ class HttpError extends Error {
   }
 }
 
-/** Loopback, or a host PIN that passes `pinCheck` (with its lockout). `error` is null when allowed. */
+/** A trusted local request, or a host PIN that passes `pinCheck` (with its lockout). `error` is null when allowed. */
 export function apiAuth(
-  remoteAddress: string | undefined,
+  local: boolean,
   pin: string | undefined,
   hostPin: string | undefined,
   now: number,
   lockUntil: number,
   delayMs: number,
 ): { error: Exclude<HostAccess, 'ok'> | null; lockUntil: number } {
-  const r = pinCheck(now, lockUntil, isLoopback(remoteAddress), pin, hostPin, delayMs)
+  const r = pinCheck(now, lockUntil, local, pin, hostPin, delayMs)
   return { error: r.access === 'ok' ? null : r.access, lockUntil: r.lockUntil }
 }
 
@@ -80,14 +79,14 @@ export function createApiHandler(store: Store, hub: Hub) {
 
   async function route(req: IncomingMessage, res: ServerResponse, parts: string[]): Promise<void> {
     const pin = req.headers['x-host-pin']
-    const auth = apiAuth(req.socket.remoteAddress, typeof pin === 'string' ? pin : undefined, hub.settings.hostPin, Date.now(), hub.pinLockUntil, hub.pinDelayMs)
+    const auth = apiAuth(hub.trustsLocal(req.socket.remoteAddress), typeof pin === 'string' ? pin : undefined, hub.settings.hostPin, Date.now(), hub.pinLockUntil, hub.pinDelayMs)
     hub.pinLockUntil = auth.lockUntil
     if (auth.error) throw new HttpError(auth.error === 'local-only' ? 403 : 401, auth.error)
     const method = req.method === 'HEAD' ? 'GET' : req.method
     // The Host check covers GET too (DNS rebinding could otherwise read answers). A missing Origin is accepted on
     // non-GET: browsers always send Origin cross-origin, curl from another device still needs the PIN above, and a
     // loopback request without Origin is the local user.
-    if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin)) throw new HttpError(403, 'origin')
+    if (!allowedUpgrade(req.headers.host, method === 'GET' ? undefined : req.headers.origin, hub.publicUrl?.host)) throw new HttpError(403, 'origin')
 
     const id = parts[1]!
     /** Method and path match; `*` matches any one segment. */
@@ -108,7 +107,7 @@ export function createApiHandler(store: Store, hub: Hub) {
     }
     if (at('GET', 'games', '*')) {
       need(id)
-      return send(res, 200, store.loadGame(id))
+      return send(res, 200, store.loadGame(id), id === hub.activeId() ? { 'X-Rev': hub.gameRev() } : {})
     }
     if (at('PUT', 'games', '*')) {
       need(id)
@@ -117,8 +116,10 @@ export function createApiHandler(store: Store, hub: Hub) {
       if (parsed.data.id !== id) throw new HttpError(400, 'invalid', ['id: must match the URL'])
       const bad = imageRefs(parsed.data).filter((r) => !r.startsWith('images/') || !SAFE_FILE.test(r.slice('images/'.length)))
       if (bad.length) throw new HttpError(400, 'invalid', bad.map((r) => `image: unsafe file name or not under images/: ${r}`))
-      if (hub.setGame(parsed.data)) throw new HttpError(409, 'locked')
-      return send(res, 200, { ok: true })
+      const base = req.headers['x-base']
+      const refused = hub.setGame(parsed.data, typeof base === 'string' ? base : undefined)
+      if (refused) throw new HttpError(409, refused)
+      return send(res, 200, { ok: true, ...(id === hub.activeId() ? { rev: hub.gameRev() } : {}) })
     }
     if (at('DELETE', 'games', '*')) {
       need(id)

@@ -27,8 +27,8 @@ export const apiErrorText = (e: unknown, lang: Lang): string =>
       ? e.message
       : t(lang, 'error.unknown')
 
-async function call(method: string, path: string, body?: Blob | object): Promise<Response> {
-  const headers: Record<string, string> = {}
+async function call(method: string, path: string, body?: Blob | object, extra: Record<string, string> = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...extra }
   const pin = readPin()
   if (pin) headers['X-Host-Pin'] = pin
   let data: BodyInit | undefined
@@ -55,7 +55,13 @@ export const api = {
   games: () => call('GET', '/api/games').then(json<{ games: GameSummary[]; activeId: string }>),
   create: (body: { title?: string; from?: string }) => call('POST', '/api/games', body).then(json<{ id: string }>),
   game: (id: string) => call('GET', g(id)).then(json<Game>),
-  save: async (game: Game) => void (await call('PUT', g(game.id), game)),
+  /** The active game's copy on the server, with the revision to base a save on. */
+  fresh: async (id: string) => {
+    const res = await call('GET', g(id))
+    return { game: await json<Game>(res), rev: res.headers.get('X-Rev') ?? undefined }
+  },
+  /** `base` = the revision this copy was edited from; the server answers 409 `stale` if its copy is newer. Returns the new revision. */
+  save: async (game: Game, base?: string) => (await call('PUT', g(game.id), game, base ? { 'X-Base': base } : {}).then(json<{ rev?: string }>)).rev,
   remove: async (id: string) => void (await call('DELETE', g(id))),
   /** Returns the `images/<file>` path to put in the game. */
   uploadImage: async (gameId: string, blob: Blob) => (await json<{ path: string }>(await call('POST', `${g(gameId)}/images`, blob))).path,

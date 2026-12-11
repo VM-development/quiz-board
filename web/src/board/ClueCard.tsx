@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { distribution, optionMarks, progressLine, speedRanking, type CurrentView, type PublicView, type Runtime, type Side } from '@quiz/shared'
+import { distribution, optionMarks, progressLine, type CurrentView, type PublicView, type Runtime, type Side } from '@quiz/shared'
 import { Glass } from '../glass/Glass'
-import { secText, useT } from '../i18n'
+import { useT } from '../i18n'
 import { useAt } from '../net/useAt'
 import type { ServerClock } from '../net/useServer'
 import { BuzzPills } from '../ui/BuzzPills'
@@ -85,13 +85,11 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
   const optionsAt = useAt(runtime.buzz.optionsShownAt, clock)
   const buzzAt = useAt(runtime.buzz.openAt, clock)
   const ddHold = useDdHold(cur)
-  const { t, lang } = useT()
+  const { t } = useT()
   const category = view.board.rounds.flatMap((r) => r.categories).find((c) => c.clues.some((x) => x.id === cur.clueId))?.name
   const ddPlayer = view.players.find((p) => p.id === cur.ddPlayerId)
   const buzzing = cur.ddPlayerId === null && (cur.kind === 'open' || cur.choiceMode === 'buzz')
   const dist = distribution(cur, view.players)
-  const speed = speedRanking(cur)
-  const nameOf = (id: string) => view.players.find((p) => p.id === id)
   return (
     <section className="b-clue">
       <div className="b-clue-main">
@@ -122,16 +120,6 @@ export function ClueCard({ view, runtime, clock, gameId }: { view: PublicView; r
               {t('board.getReady')}
             </Glass>
           )
-        )}
-        {speed.length > 0 && (
-          <ol className="b-speed">
-            {speed.map((l, i) => (
-              <Glass key={l.playerId} variant="pill" as="li" tint={nameOf(l.playerId)?.color}>
-                {i + 1}. {nameOf(l.playerId)?.name ?? '?'} {l.tie ? '≈' : ''}
-                {secText(t, lang, l.text)}
-              </Glass>
-            ))}
-          </ol>
         )}
       </div>
       <aside className="b-side">

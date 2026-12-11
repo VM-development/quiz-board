@@ -32,6 +32,7 @@
 .g-scores { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .g-score { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 700; }
 .g-score-val { font-variant-numeric: tabular-nums; }
+.g-score-mark { font-size: 1.15em; line-height: 1; }
 .g-score-sub { font-weight: 500; }
 .g-score[data-highlight]:not(:focus-visible) { outline: 3px solid var(--glass-text); outline-offset: 3px; }
 

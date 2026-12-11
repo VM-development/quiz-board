@@ -113,7 +113,8 @@ export function applyEvent(game: Game, s: State, e: EventPayload): void {
       s.runs.push(run)
       if (!s.played.includes(run.clueId)) s.played.push(run.clueId)
       s.current = null
-      s.phase = 'board'
+      // nothing left to play and no final round: the game is over, show the standings
+      s.phase = !game.final && game.rounds.every((r) => r.categories.every((c) => c.clues.every((x) => s.played.includes(x.id)))) ? 'podium' : 'board'
       s.timer = idleTimer()
       return
     case 'optionsOrder':

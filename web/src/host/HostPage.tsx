@@ -27,7 +27,7 @@ function PinForm({ wrong, onPin }: { wrong: boolean; onPin: (pin: string) => voi
     <main className="center">
       <Glass variant="panel" as="form" onSubmit={submit} className="pin">
         <h1>{t('host.pinTitle')}</h1>
-        <input value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value)} autoFocus />
+        <input type="password" aria-label={t('host.pinTitle')} value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value)} autoFocus />
         {wrong && <p className="warn">{errorText('bad-pin', lang)}</p>}
         <Glass variant="button" as="button" type="submit" pressable>
           {t('host.pinOpen')}
@@ -179,7 +179,7 @@ export function HostPage() {
         </Glass>
       )}
       {tab === 'edit' ? (
-        <Editor view={s.view} />
+        <Editor view={s.view} rev={s.runtime.host?.gameRev} />
       ) : tab === 'library' ? (
         <Library view={s.view} />
       ) : state.phase === 'lobby' ? (

@@ -224,6 +224,45 @@ Captive portal (experimental, off by default):
 - "Report 'online' to phones that joined" tries to keep phones on Wi-Fi instead of mobile data.
 - Do not rely on it until you have run the phone test in `docs/captive-portal-test.md`. Joining with the Play code always works.
 
+## Playing online (remote players)
+
+Quiz Board can also run for players who are not on your Wi-Fi. You share the board in a video call (Meet, Zoom), and players join on their phones from anywhere.
+
+You need a public `https://` address that forwards to port 4000 on the Mac: a tunnel (Cloudflare Tunnel, Tailscale Funnel) or your own reverse proxy. It must pass WebSockets through.
+
+1. Once: start Quiz Board the normal way, open Settings on the host screen and set a host PIN of at least 8 characters. Online, this PIN is the only thing that protects the host screen.
+2. Start the tunnel and copy its address. For example, `cloudflared tunnel --url http://localhost:4000` prints an address ending in `trycloudflare.com`.
+3. Start Quiz Board with that address:
+
+   ```bash
+   PUBLIC_URL=https://your-address ./Start\ Quiz.command
+   ```
+
+4. Enter the host PIN in the host window. Online it is asked on the Mac too.
+5. Share the Board window in the call. Players scan the QR code, or you paste the link printed under it into the chat.
+
+What is different online:
+
+- The QR code and the join link use the public address. The Wi-Fi step is hidden and the captive portal is off.
+- A wrong host PIN blocks the next attempt for 5 seconds. The PIN cannot be removed or shortened below 8 characters.
+- A phone that lost its saved session is not asked "Continue as <name>?" (online the app cannot tell phones apart by address). The player joins again under a new name, and you merge the two on the host screen.
+- The shared video arrives a little late, and not equally for everyone. Buzzers do not depend on it: they open on every phone directly.
+- Anyone who has the address can open the board, and with the room code can join. Share it only with your players.
+
+Without `PUBLIC_URL` nothing changes: the app runs for your Wi-Fi only.
+
+### On an always-on machine, for another host
+
+Quiz Board can stay running on a small Linux machine (a Raspberry Pi), so that someone else hosts a quiz with only a browser: you give them the address and the host PIN. They build their game in the editor at `/host` and share `/board` in the call. They can see and edit every game stored on that machine. To take access away, change the PIN.
+
+1. On the machine: unpack Node 22 for its processor from nodejs.org into `~/quiz/node`.
+2. On the Mac: `QUIZ_HOST=user@machine pi/deploy.sh` builds the app, copies it to `~/quiz` and installs its packages. Run it again after every update; games and settings in `~/quiz/data` stay.
+3. On the machine: put a host PIN of at least 8 characters in `~/quiz/data/settings.json`, as `{"hostPin": "..."}`, and make the file private (`chmod 600`).
+4. Fill in `pi/quiz.service` (the user name and the public address), copy it to `/etc/systemd/system/quiz.service`, then `sudo systemctl enable --now quiz`.
+5. Publish port 4000 at that address. With Tailscale Funnel: `sudo tailscale funnel --bg --https=8443 4000`. The name can take some minutes to appear on the internet.
+
+To take it offline: `sudo tailscale funnel --https=8443 off`.
+
 ## Language
 
 The app is in Ukrainian by default. To switch to English, open the host screen, Play tab, Settings, and pick English under "Мова / Language" before the game starts. It applies at once to every screen: host, board and phones. Once the game has started the choice is locked; to change it later, use "Reset board and scores" in the Library tab. Your questions, answers and player names are shown as you typed them.

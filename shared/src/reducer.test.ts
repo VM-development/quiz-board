@@ -323,6 +323,25 @@ describe('team mode', () => {
   })
 })
 
+describe('end of the game', () => {
+  const playAll = (final: boolean) => {
+    const game = testGame()
+    if (!final) delete game.final
+    const l = new Log(game).join('Anna').host({ type: 'gameStart' })
+    for (const clueId of ['open100', 'all200', 'buzz100']) l.host({ type: 'open', clueId }).host({ type: 'close' })
+    expect(l.state.phase).toBe('board')
+    return l.host({ type: 'open', clueId: 'dd200', ddPlayerId: 'p1' }).host({ type: 'close' })
+  }
+  it('closing the last clue shows the standings when there is no final round; undo goes back', () => {
+    const l = playAll(false)
+    expect(l.state.phase).toBe('podium')
+    expect(l.undo().state.phase).toBe('clue')
+  })
+  it('with a final round the board stays, for the host to start the final', () => {
+    expect(playAll(true).state.phase).toBe('board')
+  })
+})
+
 describe('reopening a played tile', () => {
   it('resumes the earlier run, so points are not counted twice', () => {
     const l = started().host({ type: 'open', clueId: 'open100' }).host({ type: 'buzzOpen', leadMs: 0 }).buzz('p1', 300)

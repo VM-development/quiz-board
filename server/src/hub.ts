@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import { performance } from 'node:perf_hooks'
 import { WebSocket, type WebSocketServer } from 'ws'
 import {
   currentAnswerer,
+  findClue,
   guard,
   isDone,
   newId,
@@ -68,6 +70,9 @@ export function pinCheck(
   return { access, lockUntil: access === 'bad-pin' ? now + delayMs : lockUntil }
 }
 
+/** Online (PUBLIC_URL) the host password is the only thing between the internet and the host screen. */
+export const ONLINE_PIN_MIN = 8
+
 /** Computed once per broadcast and shared by every client's runtime. */
 interface SharedRuntime {
   ips: string[]
@@ -96,7 +101,10 @@ export class Hub {
   private health = new Map<Id, PlayerHealth>()
   private beat?: NodeJS.Timeout
   private graceTimers = new Map<Id, NodeJS.Timeout>() // per player: the everyone-answered re-check after a disconnect
-  pinLockUntil = 0 // shared by ws hello and the HTTP API. ponytail: global lock, not per-IP; a guesser can lock the real host out for pinDelayMs at a time (loopback is exempt)
+  // shared by ws hello and the HTTP API. ponytail: global lock, not per-IP; a guesser can lock the real host out for
+  // pinDelayMs at a time (loopback is exempt, but not online: there a guesser who keeps going blocks host sign-in and the
+  // editor; per-visitor locks keyed on the proxy's forwarded address if that ever happens)
+  pinLockUntil = 0
   private flushQueued = false
   private flushAll = false
 
@@ -105,6 +113,7 @@ export class Hub {
     private port: () => number,
     readonly pinDelayMs = 1000,
     private graceMs = DISCONNECT_GRACE_MS,
+    readonly publicUrl?: URL, // set = online mode: reached through a tunnel or proxy at this address
   ) {
     this.settings = store.loadSettings()
     const games = store.listGames()
@@ -151,13 +160,24 @@ export class Hub {
     return this.game.id
   }
 
-  /** Save a game. The active one only in the lobby: then it is re-reduced, timers re-synced and everyone re-sent a view. */
-  setGame(game: Game): 'locked' | null {
+  private revOf?: { game: Game; rev: string }
+  /** Changes whenever the active game's content does (also after an edit on disk and a restart). */
+  gameRev(): string {
+    if (this.revOf?.game !== this.game) this.revOf = { game: this.game, rev: createHash('sha256').update(JSON.stringify(this.game)).digest('hex').slice(0, 12) }
+    return this.revOf.rev
+  }
+
+  /**
+   * Save a game. The active one only in the lobby: then it is re-reduced, timers re-synced and everyone re-sent a view.
+   * `base` is the revision the caller edited from: an older one is refused, or that page would wipe out newer edits.
+   */
+  setGame(game: Game, base?: string): 'locked' | 'stale' | null {
     if (game.id !== this.game.id) {
       this.store.saveGame(game)
       return null
     }
     if (this.state.phase !== 'lobby') return 'locked'
+    if (base !== undefined && base !== this.gameRev()) return 'stale'
     this.store.saveGame(game)
     this.game = game
     this.state = reduce(game, this.events)
@@ -206,8 +226,12 @@ export class Hub {
     const ips = lanIps()
     return this.settings.lanIp && ips.includes(this.settings.lanIp) ? this.settings.lanIp : (ips[0] ?? '127.0.0.1')
   }
-  joinUrl(): string {
-    return `http://${this.lanIp()}:${this.port()}/play?room=${this.session.roomCode}`
+  joinUrl(lanIp = this.lanIp()): string {
+    return `${this.publicUrl?.origin ?? `http://${lanIp}:${this.port()}`}/play?room=${this.session.roomCode}`
+  }
+  /** The quiz Mac itself needs no PIN, but only on a home network: online, a tunnel on this Mac makes every visitor look local. */
+  trustsLocal(addr: string | undefined): boolean {
+    return !this.publicUrl && isLoopback(addr)
   }
   hasJoined(ip: string): boolean {
     return this.state.players.some((p) => p.ip === ip)
@@ -240,7 +264,9 @@ export class Hub {
 
   attach(wss: WebSocketServer): void {
     wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-      const c: Client = { role: null, ip: cleanIp(req.socket.remoteAddress), loopback: isLoopback(req.socket.remoteAddress), isAlive: true }
+      // online every phone arrives from the proxy's address, so an IP says nothing about who it is
+      const ip = this.publicUrl ? '' : cleanIp(req.socket.remoteAddress)
+      const c: Client = { role: null, ip, loopback: this.trustsLocal(req.socket.remoteAddress), isAlive: true }
       this.clients.set(ws, c)
       ws.on('pong', () => (c.isAlive = true))
       // stamp the receive time before any parsing: it bounds when a press can have happened (spec §5.4)
@@ -289,6 +315,18 @@ export class Hub {
     this.buzzer.afterEvent(e)
     this.flow.afterEvent(e)
     this.broadcast()
+    // spec §6.1: a clue with "shuffle" gets its option order once, when it first opens; the event keeps it across restarts and reopening
+    if (p.type === 'open' && !this.state.current?.optionOrder) {
+      const clue = findClue(this.game, p.clueId)?.clue
+      const order = clue?.shuffle ? clue.options?.map((o) => o.id) : undefined
+      if (order) {
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[order[i], order[j]] = [order[j]!, order[i]!]
+        }
+        this.append('server', { type: 'optionsOrder', order })
+      }
+    }
     return null
   }
 
@@ -320,12 +358,12 @@ export class Hub {
     return {
       ips,
       lanIp,
-      wifi: this.settings.wifi ? { ssid: this.settings.wifi.ssid, password: this.settings.wifi.password } : null,
+      wifi: this.settings.wifi && !this.publicUrl ? { ssid: this.settings.wifi.ssid, password: this.settings.wifi.password } : null,
       base: {
         bootId: this.bootId,
         roomCode: this.session.roomCode,
         lang: this.settings.language,
-        joinUrl: `http://${lanIp}:${this.port()}/play?room=${this.session.roomCode}`,
+        joinUrl: this.joinUrl(lanIp),
         connected: this.connectedIds(),
         buzz: { openAt: this.buzzer.openAt, optionsShownAt: this.buzzer.optionsShownAt },
         buzzTest: this.buzzer.test,
@@ -347,6 +385,7 @@ export class Hub {
         port: this.port(),
         health: Object.fromEntries(this.health),
         settings: this.settings,
+        gameRev: this.gameRev(),
         captive: this.captive,
         board: this.boardHealth,
       }
@@ -473,7 +512,7 @@ export class Hub {
         c.playerId = p.id
         c.token = m.token
         if (p.ip !== c.ip) this.append('server', { type: 'playerToken', playerId: p.id, token: p.token, ip: c.ip })
-      } else {
+      } else if (!this.publicUrl) {
         c.offered = this.state.players.find((x) => x.ip === c.ip && !this.connectedElsewhere(x.id, c.ip))?.id
       }
     }
@@ -574,6 +613,7 @@ export class Hub {
     else if (patch.wifi) next.wifi = patch.wifi
     if (patch.hostPin === null) delete next.hostPin
     else if (patch.hostPin) next.hostPin = patch.hostPin
+    if (this.publicUrl && (next.hostPin ?? '').length < ONLINE_PIN_MIN) return this.error(ws, 'short-pin')
     if (patch.captivePortal) next.captivePortal = patch.captivePortal
     if (patch.glass) next.glass = { ...next.glass, ...patch.glass }
     if (next.hostPin !== this.settings.hostPin)
